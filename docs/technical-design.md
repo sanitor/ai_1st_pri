@@ -40,7 +40,7 @@ AI 一小是一款常驻桌面的 AI Coding Agent 交互应用。
 | --- | --- | --- |
 | 桌面运行时与 UI | Flutter Desktop | 单一 Dart UI 代码覆盖 Windows、macOS、Linux，适合自绘像素角色和动画 |
 | 原生窗口能力 | Flutter desktop plugin + 平台代码 | 负责透明、置顶、贴边、鼠标穿透、托盘和窗口生命周期 |
-| 角色动画 | Flutter Widget / CustomPainter + Sprite Sheet | 不依赖 WebView 或 DOM |
+| 角色动画 | Flutter Widget / CustomPainter + high-resolution layered assets | 使用透明 WebP/PNG 与分层动画，不依赖像素 Sprite Sheet |
 | TUI | Windows Spike 使用 `xterm` 4.0.0 | 已覆盖 OMP 实际 VT 序列、同步屏幕更新、光标、选择和 resize；OMP 不使用标准 `?1049` alternate screen |
 | PTY | Windows Spike 使用 `pty2` 0.5.3 | 已通过 ConPTY 托管 PowerShell 和两个 OMP TUI；macOS/Linux 的 PTY 实现仍待验证 |
 | UI 状态 | Dart 事件模型 | 只承载 session 元数据和低频状态，不承载终端字节流 |
@@ -234,47 +234,74 @@ interface AgentAdapter {
 
 ## 8. 角色与动画系统
 
-首版使用 DOM + CSS Sprite Sheet。
+首版角色采用高分辨率、非像素化的 2D 手绘插画资产，不使用像素 Sprite Sheet 作为基础风格。
 
 建议资源结构：
 
 ```text
 assets/agents/
   claude/
-    character.png
-    desk.png
+    character.webp
+    states/
+      idle.webp
+      working.webp
+      waiting-user.webp
+      completed.webp
+      failed.webp
+    desk.webp
+    props/
     manifest.json
   codex/
-    character.png
-    desk.png
+    character.webp
+    states/
+    desk.webp
+    props/
     manifest.json
   oh-my-pi/
-    character.png
-    desk.png
+    character.webp
+    states/
+    desk.webp
+    props/
     manifest.json
 ```
 
-manifest 描述不同状态对应的帧区间、帧率、循环方式和角色命中区域：
+manifest 描述不同状态对应的资源、帧率、循环方式和角色命中区域：
 
 ```json
 {
+  "baseAspect": "2.5-head",
   "animations": {
-    "idle": { "row": 0, "frames": 6, "fps": 8, "loop": true },
-    "working": { "row": 1, "frames": 8, "fps": 10, "loop": true },
-    "attention": { "row": 2, "frames": 4, "fps": 8, "loop": true },
-    "failed": { "row": 3, "frames": 4, "fps": 6, "loop": true }
-  }
+    "idle": { "asset": "states/idle.webp", "fps": 4, "loop": true },
+    "working": { "asset": "states/working.webp", "fps": 8, "loop": true },
+    "waiting_user": { "asset": "states/waiting-user.webp", "fps": 6, "loop": true },
+    "completed": { "asset": "states/completed.webp", "fps": 5, "loop": false },
+    "failed": { "asset": "states/failed.webp", "fps": 5, "loop": true }
+  },
+  "hitArea": { "x": 0.2, "y": 0.08, "width": 0.6, "height": 0.86 }
 }
 ```
 
 推荐约束：
 
-- 像素资源使用整数倍缩放；
-- 角色帧率保持在 8–12 FPS，保留复古感；
-- 使用 CSS `steps()` 播放 sprite；
-- 只使用 `transform` 和 `opacity` 做附加动画，避免触发布局；
-- 气泡使用普通 DOM，保证文本清晰和可访问；
+- 基准角色约 2.5 头身，允许 2～3 头身角色在同一世界观内共存；
+- 原始资产至少按最大显示高度的 4 倍制作，再导出透明 WebP/PNG；
+- 轮廓使用深棕或蓝黑色的手绘线条，避免纯黑硬描边和像素锯齿；
+- 色彩以暖米白、砖红、墨蓝、苔绿和暖黄为主，整体情绪是温暖怪趣；
+- 吸收手绘动画、战棋 RPG 职业轮廓和高清荒诞校园 RPG 的高层特征，但不复刻具体创作者、游戏角色、素材或构图；
+- 角色、桌子、手臂、道具和状态特效允许拆层，方便在 Overlay、气泡和 Terminal 顶栏使用不同尺寸；
+- 只使用 `transform`、`opacity` 和受控的绘制更新做附加动画，避免触发布局；
+- 气泡使用普通 Flutter Widget，保证文本清晰和可访问；
 - 角色命中区域不应等于整个透明窗口。
+
+### 8.1 美术风格基线
+
+正式风格名暂定为 **Warm Whimsical Hand-drawn School RPG**（温暖怪趣手绘校园 RPG）。
+
+- 视觉核心：高清 2D 手绘角色、柔和材质、略带纸张或水彩感的色块；
+- 角色比例：约 2.5 头身，学生坐在桌后时保持脸、手和上半身清晰可见；
+- 情绪：温暖、日常、轻微荒诞，不做恐怖、赛博朋克或过度萌化；
+- 参考方向：手绘动画的人情味、战棋 RPG 的职业识别、90 年代怪趣 RPG 的夸张状态反馈；
+- 禁止方向：像素化基础资产、写实人体、过度二次元大眼、直接仿制具体艺术家或既有游戏角色。
 
 如果后续出现大量粒子、光效、场景运动或数十名角色，再评估 PixiJS；首版不提前引入。
 
@@ -467,12 +494,12 @@ Windows Terminal Spike 已在 `experiments/flutter_terminal_spike` 完成：
 - AI 一小托管 session；
 - 单右侧角色层 + 唯一 Terminal 窗口，同一时间只显示一个 session 的 TUI；
 - Compact Mode 同时显示所有 attention 学生，不进行优先级筛选或轮换；
-- Flutter Widget / CustomPainter + Sprite Sheet；
+- Flutter Widget / CustomPainter + high-resolution layered WebP/PNG assets；正式风格为 Warm Whimsical Hand-drawn School RPG；
 - Windows Spike 已确定使用 `pty2` 0.5.3 + `xterm` 4.0.0；macOS/Linux 的 PTY 和终端组件仍待验证。
 - 结构化 agent 信号优先，终端文本启发式仅作降级；
 - 先完整支持一种 agent；
 - 第一个完整接入的 agent：Oh My Pi；
-- 首轮先验证窗口穿透、PTY 和状态识别，不先制作完整美术。
+- 已完成角色美术风格对齐，正式资产制作放在第一个端到端 vertical slice 之后。
 
 ## 15. 参考资料
 

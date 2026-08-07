@@ -16,6 +16,18 @@ Each active coding-agent session is represented by a small student sitting behin
 
 The goal is not to replace coding agents. AI 1st Pri. provides a calm, glanceable coordination layer over agents such as Oh My Pi, Claude Code, and Codex.
 
+## Art Direction
+
+The initial visual baseline is **Warm Whimsical Hand-drawn School RPG**:
+
+- high-resolution, non-pixel 2D character illustrations;
+- approximately 2.5-head-tall students, with room for 2–3-head character variants;
+- warm, slightly surreal school humor;
+- hand-drawn animation warmth, clear tactical-RPG class silhouettes, and exaggerated state feedback;
+- transparent layered WebP/PNG assets that can scale across the overlay, bubbles, terminal header, and detail views.
+
+The direction uses high-level traits rather than copying any specific living artist, game, character, or existing composition. The full art baseline is documented in [the technical design](docs/technical-design.md).
+
 ## Project Status
 
 This repository currently contains architecture documentation and Windows-first feasibility spikes. It is not yet a production application.
