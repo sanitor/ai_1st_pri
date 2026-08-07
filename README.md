@@ -18,15 +18,17 @@ The goal is not to replace coding agents. AI 1st Pri. provides a calm, glanceabl
 
 ## Art Direction
 
-The initial visual baseline is **Warm Whimsical Hand-drawn School RPG**:
+The approved visual baseline is **Graphic Chibi Classroom JRPG**:
 
-- high-resolution, non-pixel 2D character illustrations;
-- approximately 2.5-head-tall students, with room for 2–3-head character variants;
-- warm, slightly surreal school humor;
-- hand-drawn animation warmth, clear tactical-RPG class silhouettes, and exaggerated state feedback;
-- transparent layered WebP/PNG assets that can scale across the overlay, bubbles, terminal header, and detail views.
+- high-resolution, non-pixel 2D cel illustrations;
+- large-headed, compact seated students at roughly 2–2.5 heads tall;
+- one complete session unit per agent: student, chair, narrow school desk, and laptop;
+- a near-orthographic elevated front view that keeps the face, desktop, laptop A-side, student legs, and desk legs readable;
+- an upright laptop physically resting on the desk, with a large blank A-side information area;
+- an equal-scale right-edge depth column where each front student may occlude the rear student's legs;
+- viewer-left raised hands for states requiring attention.
 
-The direction uses high-level traits rather than copying any specific living artist, game, character, or existing composition. The full art baseline is documented in [the technical design](docs/technical-design.md).
+Agent-specific clothing and accessories are intentionally deferred. The direction uses high-level chibi-JRPG drawing grammar without copying any existing character, costume, logo, UI, asset, palette, or composition. Approved reference and concept images live in [`art/style-baseline`](art/style-baseline); the full baseline is documented in [the technical design](docs/technical-design.md).
 
 ## Project Status
 
@@ -75,6 +77,9 @@ Terminal byte streams remain separate from low-frequency UI state. The character
 ## Repository Layout
 
 ```text
+art/
+  style-baseline/                   Approved art references and layout concepts
+
 docs/
   technical-design.md              Product and architecture decisions
 
