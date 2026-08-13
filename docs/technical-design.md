@@ -40,7 +40,8 @@ AI 一小是一款常驻桌面的 AI Coding Agent 交互应用。
 | --- | --- | --- |
 | 桌面运行时与 UI | Flutter Desktop | 单一 Dart UI 代码覆盖 Windows、macOS、Linux，适合自绘高清 2D 角色和动画 |
 | 原生窗口能力 | Flutter desktop plugin + 平台代码 | 负责透明、置顶、贴边、鼠标穿透、托盘和窗口生命周期 |
-| 角色动画 | Flutter Widget / CustomPainter + high-resolution layered assets | 使用透明 WebP/PNG 与分层动画，不依赖像素 Sprite Sheet |
+| 角色动画 | Flutter 分层 PNG + 项目内 JSON Rig | Flutter 预加载透明图层，在固定画布中组合角色；Dart 状态机驱动姿态与表情，不依赖付费编辑器或运行时 |
+| 气泡、班牌与操作按钮 | Flutter Widget | 保证任务摘要、班级名称和“添加学生”入口清晰、可访问、可本地化，不把动态文字烘焙进角色资产 |
 | TUI | Windows Spike 使用 `xterm` 4.0.0 | 已覆盖 OMP 实际 VT 序列、同步屏幕更新、光标、选择和 resize；OMP 不使用标准 `?1049` alternate screen |
 | PTY | Windows Spike 使用 `pty2` 0.5.3 | 已通过 ConPTY 托管 PowerShell 和两个 OMP TUI；macOS/Linux 的 PTY 实现仍待验证 |
 | UI 状态 | Dart 事件模型 | 只承载 session 元数据和低频状态，不承载终端字节流 |
@@ -235,92 +236,121 @@ interface AgentAdapter {
 
 ## 8. 角色与动画系统
 
-首版角色采用高分辨率、非像素化的 2D 赛璐璐插画资产，不使用像素 Sprite Sheet 作为基础风格。
+首版角色采用高分辨率、非像素化的低饱和彩铅手绘插画，并使用 **分层透明 PNG + 项目内 JSON Rig + Flutter 渲染** 作为免费生产链路。不依赖 Rive、DragonBones 或其他需要付费导出的编辑器。
 
-建议资源结构：
+Flutter 角色层负责：
 
-```text
-assets/agents/
-  claude/
-    character.webp
-    states/
-      idle.webp
-      working.webp
-      waiting-user.webp
-      completed.webp
-      failed.webp
-    desk.webp
-    props/
-    manifest.json
-  codex/
-    character.webp
-    states/
-    desk.webp
-    props/
-    manifest.json
-  oh-my-pi/
-    character.webp
-    states/
-    desk.webp
-    props/
-    manifest.json
-```
+- 预加载并缓存固定画布中的透明 PNG 图层；
+- 把统一 Session 状态映射到姿态、表情和状态效果；
+- 根据 agent 类型选择同一 rig 上的发型、服装和配色；
+- 在角色外部叠加任务气泡、班牌、命中区域和可访问语义；
+- 只使用资产合同中明确声明的锚点和遮挡顺序，不在运行时切割位图或猜测坐标。
 
-manifest 描述不同状态对应的资源、帧率、循环方式和角色命中区域：
+### 8.1 分层纸娃娃合同
 
-```json
-{
-  "baseAspect": "2-2.5-head-seated",
-  "animations": {
-    "idle": { "asset": "states/idle.webp", "fps": 4, "loop": true },
-    "working": { "asset": "states/working.webp", "fps": 8, "loop": true },
-    "waiting_user": { "asset": "states/waiting-user.webp", "fps": 6, "loop": true },
-    "completed": { "asset": "states/completed.webp", "fps": 5, "loop": false },
-    "failed": { "asset": "states/failed.webp", "fps": 5, "loop": true }
-  },
-  "hitArea": { "x": 0.2, "y": 0.08, "width": 0.6, "height": 0.86 }
-}
-```
-
-推荐约束：
-
-- 基准比例以批准参考图为准：大头、短躯干、短腿的紧凑坐姿，完整人物约 2～2.5 头身；
-- 原始资产至少按最大显示高度的 4 倍制作，再导出透明 WebP/PNG，并在 120～180 px 实际显示高度验证辨识度；
-- 轮廓使用深棕、蓝黑等有粗细变化的清晰线条，避免像素锯齿、蜡笔感和软弱无力的公益插画线条；
-- 色彩使用明确的大色块和受控赛璐璐阴影，避免纸张水彩纹理、塑料 3D 材质、霓虹电竞吉祥物和通用教育 App 插画；
-- 可以吸收 Q 版校园 JRPG 的高层比例、眼神、发型块和图形化线条，但不得复刻具体游戏角色、服装、标志、UI、素材或构图；
-- 角色、桌子、手臂、道具和状态特效允许拆层，方便在 Overlay、气泡和 Terminal 顶栏使用不同尺寸；
-- 只使用 `transform`、`opacity` 和受控的绘制更新做附加动画，避免触发布局；
-- 气泡使用普通 Flutter Widget，保证文本清晰和可访问；
-- 角色命中区域不应等于整个透明窗口。
-
-### 8.1 美术风格与座位构图基线
-
-正式风格名暂定为 **Graphic Chibi Classroom JRPG**（图形化 Q 版校园 JRPG）。
-
-批准基线：
-
-- 渲染：高清非像素 2D 赛璐璐插画；大头短身、清晰眼神、成块发型、深色变粗细轮廓和少量受控阴影；
-- 比例：以批准参考图的大头紧凑坐姿为准，完整学生约 2～2.5 头身，不使用修长的 3.5 头身人物；
-- 座位单元：一个 session 必须作为“学生 + 椅子 + 课桌 + 笔记本电脑”的整体设计，不能只画孤立角色；
-- 机位：正面偏高、接近正投影；用户能看到脸、桌面、笔记本 A 面、学生腿和桌腿，但课桌不做明显近大远小；
-- 课桌：宽度只比学生身体略宽，桌面、前挡板和两条桌腿均可辨认；
-- 笔记本：底座必须平放在可见桌面上，转轴落在桌面，A 面竖立朝向用户；A 面保留大块空白信息区，禁止把电脑放在学生怀里、贴在胸前或悬空；
-- 队列：所有座位保持相同尺寸并沿屏幕右侧纵深紧凑重叠；前排学生头部遮住后排学生的部分腿和桌腿，不使用独立卡片、货架式分隔或大段纵向空白；
-- 状态动作：举手固定出现在画面左侧；`waiting_user` 和需要注意的 `completed` 状态必须在 120～180 px 高度一眼可读；
-- Agent 区分：服装、发型、配饰和 agent 身份细节延后单独设计，不纳入本轮基线。
-
-批准的参考与概念资产：
+单个座位使用固定逻辑层级：
 
 ```text
-art/style-baseline/
-  approved-character-reference.webp     人物比例、脸型和桌椅关系参考
-  approved-waiting-user-reference.webp  左侧举手与笔记本信息面参考
-  approved-session-unit.webp            学生、课桌、笔记本和完整腿部单元
-  approved-right-column.webp            右侧纵向重叠队列的产品构图
+root
+└── seat
+    ├── chair
+    ├── legs_and_shoes
+    ├── body
+    ├── hair_back
+    ├── face_base
+    ├── eyes
+    ├── eyebrows
+    ├── mouth
+    ├── hair_front
+    ├── left_arm_complete
+    ├── right_arm_complete
+    ├── desk
+    ├── work_prop
+    └── state_effects
 ```
 
-这些图片是美术方向基线，不是可直接交付的生产 Sprite。生产资产仍需透明背景、拆层、状态变体、命中区域和实际尺寸验证。
+`eyes`、`eyebrows` 和 `mouth` 必须是独立透明层，支持眨眼与状态表情。左右手臂各自保持“袖子 + 胳膊 + 手掌”为一个连续美术部件，以肩膀为单一旋转锚点；只有未来动作明确要求弯肘时才允许增加肘部层级。
+
+Rig JSON 必须声明原始画布尺寸、每个部件的源文件、父级、锚点、默认变换、遮挡顺序和状态姿态。工作态与等待态复用同一人物身份、桌椅和 setup pose，状态切换只改变变换、表情层和工作物件。
+
+生产资源结构：
+
+```text
+assets/paper_doll/
+  session-seat-rig.json
+  shared-seat/
+  skins/
+    claude/
+    codex/
+    oh-my-pi/
+  review/
+    setup-pose.png
+    idle.png
+    working.png
+    waiting-user.png
+    transition-50-percent.png
+```
+
+### 8.2 免费拆层与验收流程
+
+唯一参考图中的可见像素优先直接裁切保留；GPT 视觉分析可以辅助定位部件边界，但不得被视为精确分割。肩膀、脖子、手腕和桌面遮挡下的隐藏区域只做最小补画，并由人工审批。
+
+生产检查至少包括：
+
+1. 原画先通过实际显示尺寸验收，再允许拆件；
+2. 每个部件声明名称、画布、锚点、父级和遮挡顺序；
+3. 工作态和等待态不得重新生成人物，只能驱动同一 rig；
+4. 手掌与胳膊使用同一来源，不拼接不同风格素材；
+5. 眼睛、眉毛、嘴分别成层，眨眼或表情变化不替换头型和发型；
+6. 每次资产更新捕获 setup、idle、working、waiting-user 和 50% 过渡帧；
+7. 在 120、150、180 px 显示高度验收肩膀接缝、身份一致性、桌椅稳定性和面部可读性；
+8. Flutter 资源声明、Rig JSON 和测试 fixture 必须一起升级。
+
+首次高质量拆件、肩膀锚点、面部层和遮挡顺序需要人工确认。自动分析能固定流程并减少机械工作，但不能替代美术判断。
+
+### 8.3 美术风格基线
+
+正式风格名暂定为 **Hand-drawn Colored Pencil Classroom Chibi**（彩铅手绘 Q 版教室）。
+
+- 渲染：高清非像素彩铅手绘插画；深棕线条主体必须实心，粗糙感来自整条边缘的毛糙、压力变化、宽度不均和局部重复描边；只允许在自然收笔或转折处出现少量较长断线，禁止均匀短虚线、寸草式点蚀和线条内部白色针孔；内部线条更细、更少；
+- 比例：完整学生约 2～2.5 头身，不使用修长人物；
+- 座位单元：一个 session 是“学生 + 椅子 + 紧凑课桌 + 工作物件”的整体；
+- 机位：面向用户的正面偏高视角，脸、桌面、工作物件、腿部均可读；
+- 动作：举手固定在画面左侧，整臂较直；四指并拢形成一个干净手掌轮廓；
+- 同一角色的工作态和等待态必须共用同一 rig、发型、脸、服装、比例和配色；
+- 原始资产至少按最大显示高度的 4 倍制作，并在 120～180 px 高度验证；头发取消高光碎线，眼睛简化为深色点／椭圆，写字笔按真实比例放大约 2 倍；
+- 颜色只使用赭黄、灰棕、暖奶油、暖灰、低饱和橄榄绿和退后的浅蓝；禁止高饱和冷色、光滑矢量感、精细动漫虹膜、纸张背景、塑料 3D 材质和霓虹电竞风格；
+- Agent 的差异通过同一 rig 的 skin、发型、服装和配饰表达，不为每个状态重新生成人物。
+- 彩铅颗粒只允许出现在不透明美术部件内部；人物、导轨、桌椅腿、班牌支架、气泡尾巴和相邻 session 之间的负空间必须保持真 RGBA 透明；
+
+### 8.4 手绘交互构图基线
+
+用户确认的最终参考图同时锁定 **交互与空间构图** 和 **彩铅渲染风格**，后续生产只允许从该图派生：
+
+1. 屏幕右缘是一根连续的教室立柱／座位导轨，所有元素依附于这条纵向骨架；
+2. 顶部有横向伸出的班牌，示例文字为 `Room 1`；正式文本由 Flutter 渲染，支持重命名和本地化；
+3. Session 沿导轨紧凑纵向排列；稿中上方学生举手，下方学生伏案写字，证明不同状态可以同时存在；
+4. 举手态桌面只需紧凑承托面，工作态可以显示打开的本子、键盘或笔记本电脑；两者仍使用同一人物 rig；
+5. 每个学生对应一个向左展开的任务气泡，尾部指向学生；`Recap`、`Write` 只是内容层级示例，不烘焙进美术；
+6. 气泡宽度显著大于角色宽度，摘要、当前动作和待用户决策应在负空间中清楚阅读；
+7. Session 列表底部固定一个“人物剪影 + 加号”的添加学生入口；它属于班级导轨，不伪装成普通 session；
+8. 新 session 从添加入口上方进入队列，删除 session 时队列沿导轨收拢；
+9. 班牌、气泡和添加入口使用 Flutter Widget；学生与状态动画使用分层 PNG 和 Dart Rig。
+
+### 8.5 唯一最终视觉参考
+
+```text
+art/style-baseline/classroom-overlay-final-reference.png
+```
+
+该 `880 × 1200` RGBA 图片是项目唯一有效的视觉基线。它锁定右侧导轨、顶部班牌、举手学生、写字学生、两个向左气泡、底部添加学生按钮、低饱和暖色彩铅质感和整体比例。
+
+- `art/style-baseline/` 不保留其他生成稿、旧批准稿、拆件试验或生图合同，避免实现和 AI 误选；
+- 正式纸娃娃资产必须从此图重新拆件，工作态与等待态共用同一人物 rig；
+- 班牌和气泡文字继续由 Flutter 渲染，不烘焙进角色图片；
+- 未经新的明确批准，不得重新生图替换该基线；
+- 该图是方向基线，不是可直接交付的生产 Sprite。
+
 
 ## 9. IPC 与安全边界
 

@@ -1,0 +1,180 @@
+{
+  "source": "art/style-baseline/classroom-overlay-final-reference.png",
+  "model": "gpt-5.6-sol",
+  "analysis": {
+    "source": {
+      "width": 880,
+      "height": 1200
+    },
+    "parts": [
+      {
+        "name": "chair",
+        "box": [
+          565,
+          848,
+          153,
+          111
+        ],
+        "zOrder": 1,
+        "visibleOnly": true
+      },
+      {
+        "name": "legs",
+        "box": [
+          585,
+          861,
+          117,
+          91
+        ],
+        "zOrder": 2,
+        "visibleOnly": true
+      },
+      {
+        "name": "shoes",
+        "box": [
+          578,
+          925,
+          123,
+          60
+        ],
+        "zOrder": 5,
+        "visibleOnly": true
+      },
+      {
+        "name": "body",
+        "box": [
+          538,
+          686,
+          213,
+          126
+        ],
+        "zOrder": 3,
+        "visibleOnly": true
+      },
+      {
+        "name": "head",
+        "box": [
+          547,
+          565,
+          203,
+          161
+        ],
+        "zOrder": 6,
+        "visibleOnly": true
+      },
+      {
+        "name": "hair",
+        "box": [
+          541,
+          511,
+          216,
+          156
+        ],
+        "zOrder": 7,
+        "visibleOnly": true
+      },
+      {
+        "name": "desk",
+        "box": [
+          512,
+          777,
+          255,
+          204
+        ],
+        "zOrder": 4,
+        "visibleOnly": true
+      },
+      {
+        "name": "image-left arm",
+        "box": [
+          540,
+          727,
+          78,
+          79
+        ],
+        "zOrder": 8,
+        "visibleOnly": true
+      },
+      {
+        "name": "image-right arm",
+        "box": [
+          647,
+          742,
+          75,
+          67
+        ],
+        "zOrder": 8,
+        "visibleOnly": true
+      },
+      {
+        "name": "notebook",
+        "box": [
+          546,
+          772,
+          174,
+          70
+        ],
+        "zOrder": 9,
+        "visibleOnly": true
+      },
+      {
+        "name": "pencil",
+        "box": [
+          530,
+          685,
+          89,
+          130
+        ],
+        "zOrder": 10,
+        "visibleOnly": true
+      }
+    ],
+    "hiddenAttachmentAreas": [
+      {
+        "name": "image-left shoulder under head and arm",
+        "box": [
+          548,
+          687,
+          54,
+          53
+        ]
+      },
+      {
+        "name": "image-right shoulder under head and arm",
+        "box": [
+          690,
+          687,
+          51,
+          59
+        ]
+      },
+      {
+        "name": "image-left hand-to-wrist attachment",
+        "box": [
+          563,
+          756,
+          37,
+          43
+        ]
+      },
+      {
+        "name": "image-right hand-to-wrist attachment",
+        "box": [
+          668,
+          763,
+          38,
+          39
+        ]
+      },
+      {
+        "name": "neck attachment under head and collar",
+        "box": [
+          618,
+          692,
+          62,
+          38
+        ]
+      }
+    ]
+  }
+}

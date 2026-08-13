@@ -18,9 +18,9 @@ The goal is not to replace coding agents. AI 1st Pri. provides a calm, glanceabl
 
 ## Art Direction
 
-The approved visual baseline is **Graphic Chibi Classroom JRPG**:
+The approved visual baseline is **Hand-drawn Colored Pencil Classroom Chibi**:
 
-- high-resolution, non-pixel 2D cel illustrations;
+- high-resolution, non-pixel colored-pencil illustrations with mostly solid dark strokes, naturally ragged edges, uneven pencil pressure, rare long breaks at pencil lifts, muted warm colors, and no stippled white pinholes inside contours;
 - large-headed, compact seated students at roughly 2–2.5 heads tall;
 - one complete session unit per agent: student, chair, narrow school desk, and laptop;
 - a near-orthographic elevated front view that keeps the face, desktop, laptop A-side, student legs, and desk legs readable;
@@ -28,7 +28,7 @@ The approved visual baseline is **Graphic Chibi Classroom JRPG**:
 - an equal-scale right-edge depth column where each front student may occlude the rear student's legs;
 - viewer-left raised hands for states requiring attention.
 
-Agent-specific clothing and accessories are intentionally deferred. The direction uses high-level chibi-JRPG drawing grammar without copying any existing character, costume, logo, UI, asset, palette, or composition. Approved reference and concept images live in [`art/style-baseline`](art/style-baseline); the full baseline is documented in [the technical design](docs/technical-design.md).
+Agent-specific clothing and accessories are intentionally deferred. The direction uses high-level chibi-JRPG drawing grammar without copying any existing character, costume, logo, UI, asset, palette, or composition. The single approved reference is [`art/style-baseline/classroom-overlay-final-reference.png`](art/style-baseline/classroom-overlay-final-reference.png); the full baseline is documented in [the technical design](docs/technical-design.md).
 
 ## Project Status
 

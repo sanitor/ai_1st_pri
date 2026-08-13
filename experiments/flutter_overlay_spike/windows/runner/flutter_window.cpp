@@ -139,27 +139,6 @@ void FlutterWindow::OnDestroy() {
 void FlutterWindow::SetInteractiveRegions(
     const std::vector<RECT>& regions) {
   interactive_regions_ = regions;
-  const HWND window = GetHandle();
-  if (window == nullptr) return;
-
-  POINT client_origin = {0, 0};
-  RECT window_bounds{};
-  ClientToScreen(window, &client_origin);
-  GetWindowRect(window, &window_bounds);
-  const LONG offset_x = client_origin.x - window_bounds.left;
-  const LONG offset_y = client_origin.y - window_bounds.top;
-
-  HRGN combined = CreateRectRgn(0, 0, 0, 0);
-  for (const auto& region : regions) {
-    HRGN rectangle = CreateRectRgn(
-        region.left + offset_x, region.top + offset_y,
-        region.right + offset_x, region.bottom + offset_y);
-    CombineRgn(combined, combined, rectangle, RGN_OR);
-    DeleteObject(rectangle);
-  }
-  if (SetWindowRgn(window, combined, TRUE) == 0) {
-    DeleteObject(combined);
-  }
 }
 
 bool FlutterWindow::IsInteractivePoint(POINT point) const {

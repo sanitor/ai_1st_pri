@@ -1,0 +1,89 @@
+{
+  "source": "art/style-baseline/classroom-overlay-final-reference.png",
+  "model": "gpt-5.6-sol",
+  "analysis": {
+    "source_size": {
+      "width": 880,
+      "height": 1200
+    },
+    "subject": "lower olive-green student",
+    "coordinate_space": "original source pixels; origin at top-left",
+    "components": {
+      "face_base": {
+        "bbox": [
+          547,
+          577,
+          203,
+          148
+        ],
+        "visibly_cropable_without_repainting": false,
+        "hidden_attachment_regions": [
+          "upper forehead and hairline beneath hair_front",
+          "side edges beneath hair and ears",
+          "face pixels beneath eyes",
+          "face pixels beneath eyebrows",
+          "face pixels beneath mouth",
+          "lower face and neck junction beneath collar"
+        ]
+      },
+      "eyes": {
+        "bbox": [
+          601,
+          653,
+          91,
+          37
+        ],
+        "visibly_cropable_without_repainting": true,
+        "hidden_attachment_regions": []
+      },
+      "eyebrows": {
+        "bbox": [
+          596,
+          627,
+          105,
+          20
+        ],
+        "visibly_cropable_without_repainting": true,
+        "hidden_attachment_regions": []
+      },
+      "mouth": {
+        "bbox": [
+          632,
+          695,
+          25,
+          12
+        ],
+        "visibly_cropable_without_repainting": true,
+        "hidden_attachment_regions": []
+      },
+      "hair_back": {
+        "bbox": [
+          541,
+          511,
+          219,
+          171
+        ],
+        "visibly_cropable_without_repainting": false,
+        "hidden_attachment_regions": [
+          "central and lower hair mass behind face_base",
+          "front boundary merged with hair_front",
+          "side regions behind both ears"
+        ]
+      },
+      "hair_front": {
+        "bbox": [
+          568,
+          565,
+          165,
+          89
+        ],
+        "visibly_cropable_without_repainting": false,
+        "hidden_attachment_regions": [
+          "upper attachment merged continuously into hair_back",
+          "lower edge overlaps the forehead",
+          "side attachments merge into temple hair"
+        ]
+      }
+    }
+  }
+}
