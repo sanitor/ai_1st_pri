@@ -12,7 +12,7 @@ Each active coding-agent session is represented by a small student sitting behin
 - **Completed** — the student presents the finished work and requests attention.
 - **Failed or stopped** — the student shows a distinct error or departure state.
 - **Hover** — a compact bubble summarizes the current task.
-- **Click** — the shared terminal window opens the session’s full native TUI.
+- **Click** — Orca opens and focuses the session’s exact native terminal pane.
 
 The goal is not to replace coding agents. AI 1st Pri. provides a calm, glanceable coordination layer over agents such as Oh My Pi, Claude Code, and Codex.
 
@@ -32,117 +32,106 @@ Agent-specific clothing and accessories are intentionally deferred. The directio
 
 ## Project Status
 
-This repository currently contains architecture documentation and Windows-first feasibility spikes. It is not yet a production application.
+This repository contains the companion-overlay design, art production inputs, and feasibility spikes. It is not yet a production application.
 
-The Windows experiments have validated the main architectural risks:
+The architecture now uses [Orca](https://github.com/stablyai/orca) as the complete agent/worktree/terminal backend. AI 1st Pri. is a low-attention transparent companion overlay: it reads Orca's structured worktree and agent state, renders each session as a student, and focuses the exact Orca terminal when that student is clicked.
 
-- transparent, borderless, always-on-top Flutter overlay;
-- native hit regions with click-through transparent areas;
+Validated risks include:
+
+- transparent, borderless, always-on-top Flutter overlay on Windows and macOS;
+- native hit regions with click-through transparent areas on Windows and macOS;
 - Expanded and Compact overlay layouts;
-- Windows ConPTY session ownership through `pty2`;
-- real Oh My Pi TUI rendering through `xterm`;
-- multiple live sessions sharing one switchable terminal window;
-- terminal hiding and restoration without stopping child sessions;
-- same-process Oh My Pi status events through an explicit extension sidechannel;
-- `idle`, `working`, `waiting_user`, `completed`, `failed`, and `stopped` state mapping;
-- clean process shutdown and non-zero-exit handling.
+- paper-doll composition in Flutter;
+- Windows PTY/TUI/session experiments retained as historical evidence;
+- Orca CLI coverage for worktree/agent snapshots, terminal discovery, exact terminal focus, multi-agent orchestration, and OMP/Claude/Codex/Pi support.
+- a real Orca 1.4.180 macOS loop from structured OMP state to a rendered student and back to the exact Orca terminal pane on click.
 
-See [the technical design](docs/technical-design.md) for the product boundaries, architecture, validation matrix, known limitations, and OMP upgrade checklist.
+The project no longer plans to ship its own PTY, terminal renderer, Session Manager, or per-agent status adapters. See [the technical design](docs/technical-design.md) for the Orca adapter contract, state mapping, validation evidence, known upstream risk, and vertical-slice acceptance criteria.
 
 ## Architecture Direction
 
 ```mermaid
 flowchart LR
-    Overlay[Flutter desktop overlay\nstudents, desks, bubbles] --> SessionManager[Session Manager]
-    Terminal[Shared Flutter terminal window] --> SessionManager
-    SessionManager --> PTY[Cross-platform PTY layer]
-    PTY --> Agent[AI coding agent TUI]
-    Agent --> Adapter[Agent-specific status adapter]
-    Adapter --> SessionManager
-    SessionManager --> Overlay
+    Overlay[AI 1st Pri. Flutter overlay\nstudents, desks, bubbles] -->|worktree/agent snapshots| CLI[Orca CLI]
+    CLI --> Runtime[Orca desktop runtime]
+    Runtime --> Agents[Agents, hooks, orchestration]
+    Runtime --> PTY[PTY, terminals, restore]
+    Runtime --> UI[Orca desktop UI]
+    Overlay -->|focus terminal handle| CLI
+    CLI --> UI
 ```
 
-The current Windows OMP path is:
+The intended runtime path is:
 
 ```text
-Flutter Desktop
-  + Windows native overlay integration
-  + pty2 / ConPTY
-  + xterm
-  + an OMP extension writing low-frequency JSONL status events
+AI 1st Pri. transparent companion overlay
+  → orca worktree ps --json
+  → orca terminal list --json
+  → render agent states as students
+  → click student
+  → orca terminal switch --terminal <handle>
+  → Orca opens the exact worktree/tab/pane
 ```
 
-Terminal byte streams remain separate from low-frequency UI state. The character layer never parses or stores the full terminal output.
+Orca remains the source of truth. The character layer never parses or stores terminal byte streams.
 
 ## Repository Layout
 
 ```text
 art/
-  style-baseline/                   Approved art references and layout concepts
+  style-baseline/                   Approved visual reference
+  rigging/student-olive/           Source-faithful visible layers and rig contract
 
 docs/
-  technical-design.md              Product and architecture decisions
+  technical-design.md              Orca-backed product and architecture decisions
 
 experiments/
-  flutter_overlay_spike/           Transparent overlay and hit-region validation
-  flutter_terminal_spike/          ConPTY, xterm, OMP TUI, and status validation
+  flutter_overlay_spike/           Windows/macOS transparent overlay validation
+  flutter_terminal_spike/          Retained Windows historical PTY/TUI evidence
 ```
 
-## Running the Windows Spikes
+## Running the Overlay Spike
 
 Prerequisites:
 
-- Windows 11
-- Flutter Desktop with Windows support
-- Visual Studio C++ desktop build tools
-- Oh My Pi for the terminal and status experiments
+- Flutter Desktop;
+- Windows 11 or macOS.
 
-### Overlay spike
-
-```powershell
+```text
 cd experiments/flutter_overlay_spike
 flutter pub get
-flutter run -d windows
+flutter run -d windows   # Windows
+flutter run -d macos     # macOS
 ```
 
-### Terminal and OMP spike
-
-```powershell
-cd experiments/flutter_terminal_spike
-flutter pub get
-flutter run -d windows
-```
-
-The terminal spike was validated against OMP `17.1.8`. OMP is an external runtime dependency; review the upgrade checklist in the technical design before changing versions.
+The terminal spike is historical validation only; production direction uses Orca's terminal/runtime.
 
 ## Verification
 
-Run each spike’s checks from its directory:
+Run the overlay checks from its directory:
 
-```powershell
-flutter analyze
+```text
 flutter test
+flutter build macos --debug   # macOS smoke build
 ```
 
-The terminal suite covers PowerShell ConPTY, OMP startup and shutdown, VT screen behavior, same-process status events, managed-session state consumption, failure mapping, and multi-session switching.
+The six tests cover Expanded/Compact layout, student-to-session click mapping, raised-arm composition, Orca pane-handle joining, and stale-handle refresh. The macOS native spike has also been smoke-tested for transparent-area click-through and for a real student click focusing the exact Orca terminal.
 
 ## Next Milestone
 
-Build the first end-to-end Windows vertical slice:
+Build the first Orca-backed vertical slice:
 
 ```text
-launch OMP
-→ show an idle student
-→ submit a real temporary coding task
-→ animate working
-→ raise a hand for approval
-→ complete the task
-→ raise a hand for completion
-→ click the student to restore the exact TUI
-→ clear attention after the user reviews it
+launch Claude, Codex, and OMP sessions in Orca
+→ discover worktrees, agents, and terminal panes through Orca CLI JSON
+→ render one student per agent
+→ animate working / waiting / done
+→ click any student
+→ bring Orca forward at the exact worktree, tab, and pane
+→ survive an Orca restart without reusing stale terminal handles
 ```
 
-After that slice is stable, the next validation areas are mixed-DPI multi-monitor behavior, controlled provider failures, real built-in write approvals, long-running resource usage, packaging, signing, and recovery.
+After that slice is stable, validate mixed-DPI multi-monitor behavior, Linux X11/Wayland, lower-latency Orca status streaming, long-running resource usage, packaging, signing, and the completed production paper-doll rig.
 
 ## Naming
 

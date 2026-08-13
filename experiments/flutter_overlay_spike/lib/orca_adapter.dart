@@ -1,0 +1,300 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+abstract interface class OrcaCommandRunner {
+  Future<OrcaCommandResult> run(List<String> arguments);
+}
+
+class OrcaCommandResult {
+  const OrcaCommandResult({required this.exitCode, required this.stdout, required this.stderr});
+
+  final int exitCode;
+  final String stdout;
+  final String stderr;
+}
+
+class ProcessOrcaCommandRunner implements OrcaCommandRunner {
+  const ProcessOrcaCommandRunner({this.executable = 'orca'});
+
+  final String executable;
+
+  @override
+  Future<OrcaCommandResult> run(List<String> arguments) async {
+    final result = await Process.run(executable, arguments);
+    return OrcaCommandResult(
+      exitCode: result.exitCode,
+      stdout: result.stdout.toString(),
+      stderr: result.stderr.toString(),
+    );
+  }
+}
+
+class OrcaAdapterException implements Exception {
+  const OrcaAdapterException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'OrcaAdapterException: $message';
+}
+
+enum OrcaAgentState { working, blocked, waiting, done }
+
+class OrcaAgentSnapshot {
+  const OrcaAgentSnapshot({
+    required this.paneKey,
+    required this.parentPaneKey,
+    required this.state,
+    required this.agentType,
+    required this.prompt,
+    required this.taskTitle,
+    required this.displayName,
+    required this.lastAssistantMessage,
+    required this.toolName,
+    required this.toolInput,
+    required this.interrupted,
+    required this.stateStartedAt,
+    required this.updatedAt,
+  });
+
+  factory OrcaAgentSnapshot.fromJson(Map<String, Object?> json) => OrcaAgentSnapshot(
+    paneKey: _requiredString(json, 'paneKey'),
+    parentPaneKey: _optionalString(json['parentPaneKey']),
+    state: OrcaAgentState.values.byName(_requiredString(json, 'state')),
+    agentType: _optionalString(json['agentType']),
+    prompt: _optionalString(json['prompt']) ?? '',
+    taskTitle: _optionalString(json['taskTitle']),
+    displayName: _optionalString(json['displayName']),
+    lastAssistantMessage: _optionalString(json['lastAssistantMessage']),
+    toolName: _optionalString(json['toolName']),
+    toolInput: _optionalString(json['toolInput']),
+    interrupted: json['interrupted'] == true,
+    stateStartedAt: _requiredInt(json, 'stateStartedAt'),
+    updatedAt: _requiredInt(json, 'updatedAt'),
+  );
+
+  final String paneKey;
+  final String? parentPaneKey;
+  final OrcaAgentState state;
+  final String? agentType;
+  final String prompt;
+  final String? taskTitle;
+  final String? displayName;
+  final String? lastAssistantMessage;
+  final String? toolName;
+  final String? toolInput;
+  final bool interrupted;
+  final int stateStartedAt;
+  final int updatedAt;
+}
+
+class OrcaWorktreeSnapshot {
+  const OrcaWorktreeSnapshot({
+    required this.worktreeId,
+    required this.displayName,
+    required this.status,
+    required this.unread,
+    required this.agents,
+  });
+
+  factory OrcaWorktreeSnapshot.fromJson(Map<String, Object?> json) => OrcaWorktreeSnapshot(
+    worktreeId: _requiredString(json, 'worktreeId'),
+    displayName: _requiredString(json, 'displayName'),
+    status: _requiredString(json, 'status'),
+    unread: json['unread'] == true,
+    agents: _jsonList(json, 'agents')
+        .map(_jsonObject)
+        .map(OrcaAgentSnapshot.fromJson)
+        .toList(growable: false),
+  );
+
+  final String worktreeId;
+  final String displayName;
+  final String status;
+  final bool unread;
+  final List<OrcaAgentSnapshot> agents;
+}
+
+class OrcaTerminalSnapshot {
+  const OrcaTerminalSnapshot({
+    required this.handle,
+    required this.worktreeId,
+    required this.tabId,
+    required this.leafId,
+    required this.connected,
+  });
+
+  factory OrcaTerminalSnapshot.fromJson(Map<String, Object?> json) => OrcaTerminalSnapshot(
+    handle: _requiredString(json, 'handle'),
+    worktreeId: _requiredString(json, 'worktreeId'),
+    tabId: _requiredString(json, 'tabId'),
+    leafId: _requiredString(json, 'leafId'),
+    connected: json['connected'] == true,
+  );
+
+  final String handle;
+  final String worktreeId;
+  final String tabId;
+  final String leafId;
+  final bool connected;
+
+  String get paneKey => '$tabId:$leafId';
+}
+
+class OrcaSessionSnapshot {
+  const OrcaSessionSnapshot({
+    required this.worktree,
+    required this.agent,
+    required this.terminalHandle,
+  });
+
+  final OrcaWorktreeSnapshot worktree;
+  final OrcaAgentSnapshot agent;
+  final String? terminalHandle;
+
+  String get id => '${worktree.worktreeId}:${agent.paneKey}';
+}
+
+class OrcaSnapshot {
+  const OrcaSnapshot({required this.sessions});
+
+  final List<OrcaSessionSnapshot> sessions;
+}
+
+class OrcaAdapter {
+  OrcaAdapter({OrcaCommandRunner? runner, this.commandTimeout = const Duration(seconds: 30)})
+    : _runner = runner ?? const ProcessOrcaCommandRunner();
+
+  final OrcaCommandRunner _runner;
+  final Duration commandTimeout;
+
+  Future<void> ensureRuntime() async {
+    final status = await _run(const ['status', '--json'], allowFailure: true);
+    if (status.exitCode == 0 && _runtimeReachable(status.stdout)) return;
+    await _run(const ['open', '--json']);
+    final ready = await _run(const ['status', '--json']);
+    if (!_runtimeReachable(ready.stdout)) {
+      throw const OrcaAdapterException('Orca runtime did not become reachable.');
+    }
+  }
+
+  bool _runtimeReachable(String stdout) {
+    final envelope = _jsonObject(jsonDecode(stdout));
+    final result = _resultObject(envelope);
+    final runtime = _jsonObject(result['runtime']);
+    return runtime['reachable'] == true;
+  }
+  Future<OrcaSnapshot> loadSnapshot() async {
+    final results = await Future.wait([
+      _run(const ['worktree', 'ps', '--json']),
+      _run(const ['terminal', 'list', '--json']),
+    ]);
+    final worktreePayload = _resultObject(_jsonObject(jsonDecode(results[0].stdout)));
+    final terminalPayload = _resultObject(_jsonObject(jsonDecode(results[1].stdout)));
+    final worktrees = _jsonList(worktreePayload, 'worktrees')
+        .map(_jsonObject)
+        .map(OrcaWorktreeSnapshot.fromJson)
+        .toList(growable: false);
+    final terminals = _jsonList(terminalPayload, 'terminals')
+        .map(_jsonObject)
+        .map(OrcaTerminalSnapshot.fromJson)
+        .where((terminal) => terminal.connected)
+        .toList(growable: false);
+    final terminalByPane = <String, String>{
+      for (final terminal in terminals)
+        '${terminal.worktreeId}:${terminal.paneKey}': terminal.handle,
+    };
+    return OrcaSnapshot(
+      sessions: [
+        for (final worktree in worktrees)
+          for (final agent in worktree.agents)
+            OrcaSessionSnapshot(
+              worktree: worktree,
+              agent: agent,
+              terminalHandle: terminalByPane['${worktree.worktreeId}:${agent.paneKey}'],
+            ),
+      ],
+    );
+  }
+
+  Future<void> focusSession(OrcaSessionSnapshot session) async {
+    var handle = session.terminalHandle;
+    handle ??= await _resolveHandle(session);
+    var result = await _run(
+      ['terminal', 'switch', '--terminal', handle, '--json'],
+      allowFailure: true,
+    );
+    if (result.exitCode == 0) return;
+    handle = await _resolveHandle(session);
+    result = await _run(
+      ['terminal', 'switch', '--terminal', handle, '--json'],
+      allowFailure: true,
+    );
+    if (result.exitCode != 0) throw OrcaAdapterException(_errorMessage(result));
+  }
+
+  Future<String> _resolveHandle(OrcaSessionSnapshot session) async {
+    final snapshot = await loadSnapshot();
+    final current = snapshot.sessions.where((candidate) => candidate.id == session.id);
+    if (current.isEmpty || current.first.terminalHandle == null) {
+      throw const OrcaAdapterException('The Orca terminal no longer exists.');
+    }
+    return current.first.terminalHandle!;
+  }
+
+  Future<OrcaCommandResult> _run(List<String> arguments, {bool allowFailure = false}) async {
+    OrcaCommandResult result;
+    try {
+      result = await _runner.run(arguments).timeout(commandTimeout);
+    } on TimeoutException {
+      throw OrcaAdapterException('Orca command timed out: ${arguments.join(' ')}');
+    } on ProcessException catch (error) {
+      throw OrcaAdapterException(error.message);
+    }
+    if (!allowFailure && result.exitCode != 0) {
+      throw OrcaAdapterException(_errorMessage(result));
+    }
+    return result;
+  }
+
+  String _errorMessage(OrcaCommandResult result) {
+    final stderr = result.stderr.trim();
+    final stdout = result.stdout.trim();
+    if (stderr.isNotEmpty) return stderr;
+    if (stdout.isNotEmpty) return stdout;
+    return 'Orca command failed with exit code ${result.exitCode}.';
+  }
+}
+
+Map<String, Object?> _resultObject(Map<String, Object?> envelope) {
+  final result = envelope['result'];
+  return result == null ? envelope : _jsonObject(result);
+}
+
+Map<String, Object?> _jsonObject(Object? value) {
+  if (value is! Map<String, Object?>) {
+    throw const FormatException('Expected a JSON object from Orca.');
+  }
+  return value;
+}
+
+List<Object?> _jsonList(Map<String, Object?> json, String key) {
+  final value = json[key];
+  if (value is! List<Object?>) throw FormatException('Orca JSON is missing $key[].');
+  return value;
+}
+
+String _requiredString(Map<String, Object?> json, String key) {
+  final value = json[key];
+  if (value is! String || value.isEmpty) throw FormatException('Orca JSON is missing $key.');
+  return value;
+}
+
+String? _optionalString(Object? value) => value is String && value.isNotEmpty ? value : null;
+
+int _requiredInt(Map<String, Object?> json, String key) {
+  final value = json[key];
+  if (value is! int) throw FormatException('Orca JSON is missing $key.');
+  return value;
+}

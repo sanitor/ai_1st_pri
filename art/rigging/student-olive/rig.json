@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 880,
+    "height": 1200
+  },
+  "source": "../../style-baseline/classroom-overlay-final-reference.png",
+  "character": "student-olive",
+  "sourceBounds": [
+    505,
+    505,
+    265,
+    485
+  ],
+  "layers": [
+    {
+      "id": "chair",
+      "asset": "chair.png",
+      "z": 10,
+      "bounds": [
+        565,
+        848,
+        153,
+        111
+      ]
+    },
+    {
+      "id": "legs",
+      "asset": "legs.png",
+      "z": 20,
+      "bounds": [
+        585,
+        861,
+        117,
+        91
+      ]
+    },
+    {
+      "id": "body",
+      "asset": "body.png",
+      "z": 30,
+      "bounds": [
+        538,
+        686,
+        213,
+        126
+      ]
+    },
+    {
+      "id": "desk",
+      "asset": "desk.png",
+      "z": 40,
+      "bounds": [
+        512,
+        777,
+        255,
+        204
+      ]
+    },
+    {
+      "id": "shoes",
+      "asset": "shoes.png",
+      "z": 50,
+      "bounds": [
+        578,
+        925,
+        123,
+        60
+      ]
+    },
+    {
+      "id": "head",
+      "asset": "head.png",
+      "z": 60,
+      "bounds": [
+        547,
+        565,
+        203,
+        161
+      ]
+    },
+    {
+      "id": "hair",
+      "asset": "hair.png",
+      "z": 70,
+      "bounds": [
+        541,
+        511,
+        216,
+        156
+      ]
+    },
+    {
+      "id": "arm_left",
+      "asset": "arm_left.png",
+      "z": 80,
+      "bounds": [
+        540,
+        727,
+        78,
+        79
+      ]
+    },
+    {
+      "id": "arm_right",
+      "asset": "arm_right.png",
+      "z": 80,
+      "bounds": [
+        647,
+        742,
+        75,
+        67
+      ]
+    },
+    {
+      "id": "notebook",
+      "asset": "notebook.png",
+      "z": 90,
+      "bounds": [
+        546,
+        772,
+        174,
+        70
+      ]
+    },
+    {
+      "id": "pencil",
+      "asset": "pencil.png",
+      "z": 100,
+      "bounds": [
+        530,
+        685,
+        89,
+        130
+      ]
+    }
+  ],
+  "attachmentAreas": {
+    "shoulderLeft": [
+      548,
+      687,
+      54,
+      53
+    ],
+    "shoulderRight": [
+      690,
+      687,
+      51,
+      59
+    ],
+    "wristLeft": [
+      563,
+      756,
+      37,
+      43
+    ],
+    "wristRight": [
+      668,
+      763,
+      38,
+      39
+    ],
+    "neck": [
+      618,
+      692,
+      62,
+      38
+    ]
+  },
+  "limitations": [
+    "These are source-faithful visible-pixel crops on a shared canvas, not production-ready independently articulated sprites.",
+    "Hidden attachment pixels and a raised-arm state require AI inpainting/repainting while preserving the approved baseline.",
+    "Overlapping layers currently duplicate pixels; use source-visible.png as the exact visual reference."
+  ]
+}

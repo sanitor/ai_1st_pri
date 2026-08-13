@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'session_seat.dart';
+import 'orca_adapter.dart';
 
 const _windowSize = Size(300, 800);
 const _overlayChannel = MethodChannel('ai1st/overlay');
@@ -33,10 +34,88 @@ Future<void> main() async {
     await windowManager.show(inactive: true);
   });
 
-  runApp(const OverlayApp());
+  runApp(OrcaOverlayApp(adapter: OrcaAdapter()));
 }
 
 enum OverlayMode { expanded, compact }
+
+class OrcaOverlayApp extends StatefulWidget {
+  const OrcaOverlayApp({required this.adapter, super.key});
+
+  final OrcaAdapter adapter;
+
+  @override
+  State<OrcaOverlayApp> createState() => _OrcaOverlayAppState();
+}
+
+class _OrcaOverlayAppState extends State<OrcaOverlayApp> {
+  List<SessionPreview> _sessions = const [];
+  Timer? _pollTimer;
+  bool _loading = false;
+  String _snapshotSignature = '';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    try {
+      await widget.adapter.ensureRuntime();
+      await _refresh();
+      _pollTimer = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => unawaited(_refresh()),
+      );
+    } catch (error) {
+      debugPrint('Orca unavailable: $error');
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (_loading) return;
+    _loading = true;
+    try {
+      final snapshot = await widget.adapter.loadSnapshot();
+      if (!mounted) return;
+      final nextSessions = snapshot.sessions.map(SessionPreview.fromOrca).toList(growable: false);
+      final signature = nextSessions
+          .map((session) => '${session.id}:${session.state.name}:${session.attention}:${session.agent}')
+          .join('|');
+      if (signature == _snapshotSignature) return;
+      _snapshotSignature = signature;
+      setState(() => _sessions = nextSessions);
+    } catch (error) {
+      debugPrint('Orca snapshot failed: $error');
+    } finally {
+      _loading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => OverlayApp(
+    sessions: _sessions,
+    onSessionSelected: (session) async {
+      final source = session.orcaSession;
+      if (source == null) return;
+      try {
+        await widget.adapter.focusSession(source);
+        debugPrint('Focused Orca terminal for ${session.id}');
+      } catch (error) {
+        debugPrint('Orca focus failed: $error');
+      }
+    },
+  );
+}
+
+enum SessionVisualState { idle, working, waiting, completed, failed, stopped }
 
 class SessionPreview {
   const SessionPreview({
@@ -44,15 +123,48 @@ class SessionPreview {
     required this.name,
     required this.agent,
     required this.attention,
+    this.state = SessionVisualState.working,
+    this.orcaSession,
   });
+
+  factory SessionPreview.fromOrca(OrcaSessionSnapshot session) {
+    final agent = session.agent;
+    final visualState = agent.interrupted
+        ? SessionVisualState.failed
+        : switch (agent.state) {
+            OrcaAgentState.working => SessionVisualState.working,
+            OrcaAgentState.blocked || OrcaAgentState.waiting =>
+              SessionVisualState.waiting,
+            OrcaAgentState.done => SessionVisualState.completed,
+          };
+    return SessionPreview(
+      id: session.id,
+      name: agent.displayName ?? agent.taskTitle ?? session.worktree.displayName,
+      agent: agent.agentType ?? 'Agent',
+      attention: agent.interrupted ||
+          agent.state == OrcaAgentState.blocked ||
+          agent.state == OrcaAgentState.waiting ||
+          (agent.state == OrcaAgentState.done && session.worktree.unread),
+      state: visualState,
+      orcaSession: session,
+    );
+  }
 
   final String id;
   final String name;
   final String agent;
   final bool attention;
+  final SessionVisualState state;
+  final OrcaSessionSnapshot? orcaSession;
 
-  SessionPreview withAttention(bool value) =>
-      SessionPreview(id: id, name: name, agent: agent, attention: value);
+  SessionPreview withAttention(bool value) => SessionPreview(
+    id: id,
+    name: name,
+    agent: agent,
+    attention: value,
+    state: value ? SessionVisualState.waiting : state,
+    orcaSession: orcaSession,
+  );
 }
 
 const _sessionNames = ['小派', '阿码', '克劳德', '小欧'];
@@ -73,12 +185,15 @@ class OverlayApp extends StatelessWidget {
     this.initialMode = OverlayMode.expanded,
     this.initialAttentionCount = 3,
     this.showDebugControls = false,
+    this.sessions,
+    this.onSessionSelected,
   });
 
   final OverlayMode initialMode;
   final int initialAttentionCount;
   final bool showDebugControls;
-
+  final List<SessionPreview>? sessions;
+  final ValueChanged<SessionPreview>? onSessionSelected;
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -94,6 +209,8 @@ class OverlayApp extends StatelessWidget {
         initialMode: initialMode,
         initialAttentionCount: initialAttentionCount,
         showDebugControls: showDebugControls,
+        sessions: sessions,
+        onSessionSelected: onSessionSelected,
       ),
     );
   }
@@ -105,12 +222,15 @@ class OverlaySurface extends StatefulWidget {
     required this.initialMode,
     required this.initialAttentionCount,
     required this.showDebugControls,
+    required this.sessions,
+    required this.onSessionSelected,
   });
 
   final OverlayMode initialMode;
   final int initialAttentionCount;
   final bool showDebugControls;
-
+  final List<SessionPreview>? sessions;
+  final ValueChanged<SessionPreview>? onSessionSelected;
   @override
   State<OverlaySurface> createState() => _OverlaySurfaceState();
 }
@@ -143,6 +263,7 @@ class _OverlaySurfaceState extends State<OverlaySurface> with WindowListener {
 
   void _selectSession(SessionPreview session) {
     setState(() => _selectedSession = session.id);
+    widget.onSessionSelected?.call(session);
   }
 
   void _setMode(OverlayMode mode) {
@@ -150,6 +271,7 @@ class _OverlaySurfaceState extends State<OverlaySurface> with WindowListener {
   }
 
   void _setAttentionCount(int count) {
+    if (widget.sessions != null) return;
     setState(() => _attentionCount = count.clamp(0, _sessionNames.length));
   }
 
@@ -212,7 +334,7 @@ class _OverlaySurfaceState extends State<OverlaySurface> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
-    final sessions = _fakeSessions(_attentionCount);
+    final sessions = widget.sessions ?? _fakeSessions(_attentionCount);
     final visibleSessions = _mode == OverlayMode.expanded
         ? sessions
         : sessions.where((session) => session.attention).toList();
@@ -425,8 +547,10 @@ class StudentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waiting = session.attention;
-    final style = session.agent == 'Oh My Pi'
+    final waiting = session.state == SessionVisualState.waiting ||
+        session.state == SessionVisualState.completed ||
+        session.state == SessionVisualState.failed;
+    final style = session.agent.toLowerCase().contains('omp')
         ? const SessionSeatStyle.brick()
         : const SessionSeatStyle.oatmeal();
 
@@ -450,6 +574,8 @@ class StudentCard extends StatelessWidget {
               child: SessionSeat(
                 pose: waiting
                     ? SessionSeatPose.waitingUser
+                    : session.state == SessionVisualState.idle
+                    ? SessionSeatPose.idle
                     : SessionSeatPose.working,
                 label: session.agent,
                 style: style,
