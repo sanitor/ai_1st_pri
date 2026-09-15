@@ -16,7 +16,7 @@ void main() {
         initialAttentionCount: 4,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.byType(StudentCard), findsNWidgets(4));
     expect(find.byType(SessionSeat), findsNWidgets(4));
@@ -47,18 +47,18 @@ void main() {
         showDebugControls: true,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.byType(StudentCard), findsNWidgets(4));
     expect(find.byType(SessionSeat), findsNWidgets(4));
 
     await tester.tap(find.text('缩小'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(StudentCard), findsNWidgets(3));
     expect(find.byType(SessionSeat), findsNWidgets(3));
 
     await tester.tap(find.byKey(const Key('glow-edge')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(StudentCard), findsNWidgets(4));
   });
 
@@ -75,40 +75,57 @@ void main() {
         showDebugControls: true,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     final student = tester.widget<GestureDetector>(
       find.byKey(const Key('student-session-3')),
     );
     student.onTap!();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.byKey(const Key('selected-session-3')), findsOneWidget);
   });
 
-  testWidgets('desk hands switch to one raised arm', (
+  testWidgets('all states compose the seated source-locked rig', (
     WidgetTester tester,
   ) async {
-    Widget buildSeat(SessionSeatPose pose) {
-      return MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 160,
-            height: 200,
-            child: SessionSeat(pose: pose, label: 'OMP'),
+    for (final pose in SessionSeatPose.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 160,
+              height: 200,
+              child: SessionSeat(pose: pose, label: 'OMP', skin: 'blue'),
+            ),
           ),
         ),
       );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(Image), findsNWidgets(2));
+      expect(find.byKey(const Key('hidden-completion')), findsOneWidget);
+      expect(find.byKey(const Key('source-visible')), findsOneWidget);
+      expect(find.byKey(const Key('left-arm-raised')), findsNothing);
+      expect(find.byKey(const Key('eyes-closed')), findsNothing);
     }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 
-    await tester.pumpWidget(buildSeat(SessionSeatPose.working));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('desk-hands')), findsOneWidget);
-    expect(find.byKey(const Key('left-arm-raised')), findsNothing);
-
-    await tester.pumpWidget(buildSeat(SessionSeatPose.waitingUser));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('left-arm-raised')), findsOneWidget);
-    expect(find.byKey(const Key('desk-hands')), findsNothing);
+  testWidgets('cards select blue and olive skin assets by agent', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const OverlayApp(
+        initialMode: OverlayMode.expanded,
+        initialAttentionCount: 2,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    final seats = tester
+        .widgetList<SessionSeat>(find.byType(SessionSeat))
+        .toList();
+    expect(seats.first.skin, 'blue');
+    expect(seats[1].skin, 'olive');
   });
 }

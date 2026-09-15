@@ -1,6 +1,15 @@
 import Cocoa
 import FlutterMacOS
 
+func overlayFlutterPoint(_ point: NSPoint, in bounds: NSRect) -> NSPoint {
+  NSPoint(x: point.x, y: bounds.height - point.y)
+}
+
+func overlayAcceptsHit(_ point: NSPoint, in bounds: NSRect, regions: [NSRect]) -> Bool {
+  regions.contains { $0.contains(overlayFlutterPoint(point, in: bounds)) }
+}
+
+
 class MainFlutterWindow: NSWindow {
   private let hitTestView = OverlayHitTestView()
 
@@ -71,8 +80,7 @@ private final class OverlayHitTestView: NSView {
   var interactiveRegions: [NSRect] = []
 
   override func hitTest(_ point: NSPoint) -> NSView? {
-    let flutterPoint = NSPoint(x: point.x, y: bounds.height - point.y)
-    guard interactiveRegions.contains(where: { $0.contains(flutterPoint) }) else {
+    guard overlayAcceptsHit(point, in: bounds, regions: interactiveRegions) else {
       return nil
     }
     return super.hitTest(point) ?? self

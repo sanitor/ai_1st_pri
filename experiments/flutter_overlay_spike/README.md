@@ -1,6 +1,6 @@
 # Flutter Overlay Spike
 
-Validates the Flutter Desktop windowing and layout requirements for the AI 1st Pri. character overlay. The current spike covers Windows only; macOS, Linux, mixed-DPI multi-monitor setups, and additional desktop environments remain unverified.
+Validates the Flutter Desktop windowing, Orca adapter, and paper-doll requirements for the AI 1st Pri. character overlay. Windows and the macOS core path are verified; Linux, mixed-DPI multi-monitor setups, and additional desktop environments remain unverified.
 
 ## Verified
 
@@ -14,6 +14,8 @@ Validates the Flutter Desktop windowing and layout requirements for the AI 1st P
 - clicks inside student regions remain in Flutter.
 
 `window_manager.setIgnoreMouseEvents(true, forward: true)` cannot provide partial interactivity on Windows. Its Windows implementation marks the whole window with `WS_EX_TRANSPARENT` but does not forward mouse movement back to Flutter. This spike instead sends Flutter interaction rectangles to the Windows runner through a MethodChannel and uses `SetWindowRgn` to clip the top-level window to their union.
+
+On macOS, the runner uses a transparent non-opaque `NSWindow` and converts AppKit bottom-left hit coordinates to Flutter top-left coordinates before applying the same interactive rectangles. Native XCTest cases cover accepted student-region hits and transparent-region fall-through.
 
 ## Run
 
@@ -34,9 +36,10 @@ flutter run -d windows
 
 ## Verification
 
-```powershell
-flutter analyze
-flutter test
+```text
+flutter test --no-pub
+flutter build macos --debug --no-pub
+xcodebuild -project macos/Runner.xcodeproj -scheme Runner -configuration Debug -destination 'platform=macOS,arch=arm64' test
 ```
 
-Widget tests cover 15 simultaneous attention students, Expanded/Compact switching, and student-to-session click mapping.
+Flutter tests cover Expanded/Compact switching, student-to-session click mapping, paper-doll pose composition, Orca pane-handle joining, and stale-handle refresh. Native macOS tests cover coordinate conversion and transparent-region rejection. The built macOS app was launched successfully and published its native hit-test regions.

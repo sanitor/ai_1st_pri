@@ -1,0 +1,32 @@
+{
+  "version": 4,
+  "status": "spike-unapproved",
+  "baseline": "art/style-baseline/classroom-overlay-final-reference.png",
+  "warning": "The baseline contains two distinct students. Current PNGs are candidate full-pose references only; no candidate is production-approved.",
+  "skins": {
+    "blue": {
+      "sourcePose": "upper raised-hand student",
+      "assetRoot": "assets/paper_doll/skins/blue",
+      "identity": "blue long-sleeve uniform, side-swept hair, surprised expression"
+    },
+    "olive": {
+      "sourcePose": "lower writing student",
+      "assetRoot": "assets/paper_doll/skins/olive",
+      "identity": "olive short-sleeve uniform, bowl-cut hair, friendly expression"
+    }
+  },
+  "poseSet": ["idle", "working", "waiting_user", "completed", "failed"],
+  "invariants": [
+    "blue and olive skins never share identity pixels",
+    "each skin uses a featureless head_base plus mutually exclusive expression layers",
+    "desk, chair, legs, laptop, notebook and pencil are semantic atomic layers",
+    "every layer is straight RGBA on a shared canvas",
+    "candidate RGB images must not be copied into production without human matting approval"
+  ],
+  "approval": {
+    "required": true,
+    "approved": false,
+    "minimumDisplayTestPx": 120,
+    "maximumDisplayTestPx": 180
+  }
+}

@@ -281,27 +281,35 @@ art/style-baseline/classroom-overlay-final-reference.png
 - 文本由 Flutter 渲染，不烘焙进图片；
 - Agent 差异由同一 rig 的 skin、发型、服装和配饰表达。
 
-当前整理产物：
+当前资产状态：
 
 ```text
-art/rigging/student-olive/
-  source-visible.png
-  contact-sheet.png
-  rig.json
-  chair.png
-  legs.png
-  shoes.png
-  body.png
-  head.png
-  hair.png
-  desk.png
-  arm_left.png
-  arm_right.png
-  notebook.png
-  pencil.png
+art/style-baseline/classroom-overlay-final-reference.png  双角色批准视觉基线
+art/rigging/student-olive/                         橄榄写字学生的可见像素参考
+art/rigging/student-pose-candidates/               蓝色/橄榄完整姿态 AI 候选及 manifest
+art/rigging/student-pose-skins/                    双角色五姿态透明候选和小尺寸 review
+art/rigging/student-olive-production/               旧污染候选；NOT_APPROVED
+art/rigging/build_pose_skins.py                     双角色整姿态候选构建器
+art/rigging/build_paper_doll.py                     原子 RGBA 层验证器，当前拒绝旧层
+experiments/flutter_overlay_spike/assets/
+  paper_doll/skins/blue/                            蓝色学生 spike skin
+  paper_doll/skins/olive/                           橄榄学生 spike skin
+  paper_doll/rig.json                               双角色契约草案，approved=false
 ```
 
-这些是从批准图提取、放在统一 `880 × 1200` canvas 上的可见像素层，坐标和 z-order 已写入 `rig.json`。它们适合校验切图边界和 Flutter 合成，不是最终可独立关节动画的 production sprite：遮挡处没有隐藏像素，重叠层会重复像素，举手态与肩／腕连接仍需 AI inpainting/repainting。任何补绘都必须保持同一脸、发型、比例、线条、材质和配色，不得重新设计基准。
+参考图包含两个不同角色，不是同一角色的两个动作：上方是蓝色长袖举手学生，下方是橄榄色短袖写字学生。现已分别锁定 identity，不再把蓝色的动作直接套给橄榄、也不把两人的脸或服装混用。
+
+已生成并检查：
+
+- 蓝色举手全身候选、蓝色写字候选；
+- 橄榄写字全身候选、橄榄举手候选；
+- 两角色无家具身体候选；
+- 桌子、椅子、笔记本和铅笔候选；
+- 两角色 120/150/180 px 显示尺寸 review。
+
+这些候选说明 AI 能提供动作和隐藏区域的参考，但仍有身份、坐姿、家具比例、表情和 matte 漂移，因此全部保持 `productionApproved=false`。它们不是最终原子层，不能直接发布。
+
+生产要求仍是：每个 skin 各自拥有 featureless head base、互斥 open/closed eyes、独立眉毛和嘴、身体、动作手臂、desk、chair、legs、notebook、pencil 等真 RGBA 原子层。候选 RGB 图必须经过逐层抠图、重建统一 canvas、contact sheet 和五姿态人工批准，才可进入 `build_paper_doll.py`。
 
 ## 9. macOS 透明窗口验证
 

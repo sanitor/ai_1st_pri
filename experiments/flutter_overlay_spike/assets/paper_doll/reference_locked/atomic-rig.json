@@ -1,0 +1,295 @@
+{
+  "version": 3,
+  "status": "source-locked-complete-rig",
+  "source": "art/style-baseline/classroom-overlay-final-reference.png",
+  "canvas": [
+    880,
+    1200
+  ],
+  "posture": "seated",
+  "camera": "reference-locked",
+  "visiblePixelsAreImmutable": true,
+  "skins": {
+    "blue": {
+      "referencePose": "seated, raised hand",
+      "layers": {
+        "chair": {
+          "file": "blue-layers/chair.png",
+          "visibleBounds": [
+            555,
+            450,
+            748,
+            535
+          ],
+          "sourceVisiblePixels": 9943,
+          "sourcePixelMismatches": 0
+        },
+        "legs": {
+          "file": "blue-layers/legs.png",
+          "visibleBounds": [
+            736,
+            510,
+            748,
+            535
+          ],
+          "sourceVisiblePixels": 250,
+          "sourcePixelMismatches": 0
+        },
+        "torso": {
+          "file": "blue-layers/torso.png",
+          "visibleBounds": [
+            535,
+            285,
+            748,
+            455
+          ],
+          "sourceVisiblePixels": 30502,
+          "sourcePixelMismatches": 0
+        },
+        "arm_left_raised": {
+          "file": "blue-layers/arm_left_raised.png",
+          "visibleBounds": [
+            486,
+            168,
+            625,
+            410
+          ],
+          "sourceVisiblePixels": 17522,
+          "sourcePixelMismatches": 0
+        },
+        "arm_right_desk": {
+          "file": "blue-layers/arm_right_desk.png",
+          "visibleBounds": [
+            640,
+            315,
+            748,
+            455
+          ],
+          "sourceVisiblePixels": 13922,
+          "sourcePixelMismatches": 0
+        },
+        "head_base": {
+          "file": "blue-layers/head_base.png",
+          "visibleBounds": [
+            545,
+            145,
+            748,
+            365
+          ],
+          "sourceVisiblePixels": 36199,
+          "sourcePixelMismatches": 0
+        },
+        "hair": {
+          "file": "blue-layers/hair.png",
+          "visibleBounds": [
+            535,
+            144,
+            748,
+            310
+          ],
+          "sourceVisiblePixels": 27868,
+          "sourcePixelMismatches": 0
+        },
+        "desk": {
+          "file": "blue-layers/desk.png",
+          "visibleBounds": [
+            544,
+            385,
+            748,
+            535
+          ],
+          "sourceVisiblePixels": 22172,
+          "sourcePixelMismatches": 0
+        },
+        "hidden_seated_lower_body": {
+          "file": "blue-layers/hidden_seated_lower_body.png",
+          "alphaBounds": [
+            564,
+            455,
+            756,
+            642
+          ],
+          "generatedOnlyInsideHiddenMask": true,
+          "model": "FLUX.2-klein-4B local patch + U2NetP matte",
+          "seed": 81707,
+          "purpose": "seated hips, bent legs, shoes and chair hidden below the source desk"
+        }
+      }
+    },
+    "olive": {
+      "referencePose": "seated, writing",
+      "layers": {
+        "hair": {
+          "file": "olive-layers/hair.png",
+          "visibleBounds": [
+            541,
+            511,
+            757,
+            667
+          ],
+          "sourceVisiblePixels": 31090,
+          "sourcePixelMismatches": 0
+        },
+        "desk": {
+          "file": "olive-layers/desk.png",
+          "visibleBounds": [
+            513,
+            777,
+            767,
+            981
+          ],
+          "sourceVisiblePixels": 45696,
+          "sourcePixelMismatches": 0
+        },
+        "body": {
+          "file": "olive-layers/body.png",
+          "visibleBounds": [
+            538,
+            686,
+            751,
+            812
+          ],
+          "sourceVisiblePixels": 24029,
+          "sourcePixelMismatches": 0
+        },
+        "notebook": {
+          "file": "olive-layers/notebook.png",
+          "visibleBounds": [
+            546,
+            772,
+            720,
+            842
+          ],
+          "sourceVisiblePixels": 12179,
+          "sourcePixelMismatches": 0
+        },
+        "arm_right": {
+          "file": "olive-layers/arm_right.png",
+          "visibleBounds": [
+            647,
+            742,
+            722,
+            809
+          ],
+          "sourceVisiblePixels": 5025,
+          "sourcePixelMismatches": 0
+        },
+        "legs": {
+          "file": "olive-layers/legs.png",
+          "visibleBounds": [
+            585,
+            861,
+            702,
+            952
+          ],
+          "sourceVisiblePixels": 10647,
+          "sourcePixelMismatches": 0
+        },
+        "chair": {
+          "file": "olive-layers/chair.png",
+          "visibleBounds": [
+            565,
+            848,
+            718,
+            959
+          ],
+          "sourceVisiblePixels": 16690,
+          "sourcePixelMismatches": 0
+        },
+        "shoes": {
+          "file": "olive-layers/shoes.png",
+          "visibleBounds": [
+            578,
+            925,
+            701,
+            985
+          ],
+          "sourceVisiblePixels": 6694,
+          "sourcePixelMismatches": 0
+        },
+        "head": {
+          "file": "olive-layers/head.png",
+          "visibleBounds": [
+            547,
+            565,
+            750,
+            726
+          ],
+          "sourceVisiblePixels": 30362,
+          "sourcePixelMismatches": 0
+        },
+        "arm_left": {
+          "file": "olive-layers/arm_left.png",
+          "visibleBounds": [
+            540,
+            727,
+            618,
+            806
+          ],
+          "sourceVisiblePixels": 5916,
+          "sourcePixelMismatches": 0
+        },
+        "pencil": {
+          "file": "olive-layers/pencil.png",
+          "visibleBounds": [
+            530,
+            685,
+            619,
+            815
+          ],
+          "sourceVisiblePixels": 9876,
+          "sourcePixelMismatches": 0
+        },
+        "hidden_attachments": {
+          "file": "olive-layers/hidden_attachments.png",
+          "alphaBounds": [
+            548,
+            687,
+            742,
+            803
+          ],
+          "generatedOnlyInsideHiddenMask": true,
+          "model": "FLUX.2-klein-4B local masked patch",
+          "seed": 81706,
+          "purpose": "neck, shoulders and wrists hidden behind immutable source layers"
+        }
+      }
+    }
+  },
+  "completeComposites": {
+    "blue": {
+      "file": "blue-complete.png",
+      "sha256": "c3e5cdfbd75e4dd0dd2a681f7074f6e84f74b3e6c4136b5c87a132bef8fb2732",
+      "alphaBounds": [
+        486,
+        144,
+        756,
+        642
+      ]
+    },
+    "olive": {
+      "file": "olive-complete.png",
+      "sha256": "28dff251aa7573b363fff53415c83012f553807250888971ef2f0cf6d21e4044",
+      "alphaBounds": [
+        513,
+        505,
+        770,
+        990
+      ]
+    }
+  },
+  "hiddenCompletion": {
+    "allowed": [
+      "occluded attachment pixels only",
+      "explicitly approved defect corrections"
+    ],
+    "forbidden": [
+      "standing posture",
+      "pose change",
+      "camera change",
+      "whole-image restyle"
+    ],
+    "status": "completed-local-patches",
+    "visibleSourcePixelPolicy": "generated pixels are isolated to hidden layers behind immutable source layers"
+  }
+}

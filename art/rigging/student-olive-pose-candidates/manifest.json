@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "status": "candidate-reference",
+  "approved": false,
+  "identitySource": "art/style-baseline/classroom-overlay-final-reference.png lower olive-green writing student",
+  "motionSource": "art/style-baseline/classroom-overlay-final-reference.png upper blue raised-hand student",
+  "character": "student-olive",
+  "poses": {
+    "writing": {
+      "file": "writing-complete.png",
+      "seed": 81402,
+      "model": "black-forest-labs/FLUX.2-klein-4B",
+      "steps": 12,
+      "size": [768, 1024],
+      "alpha": false
+    },
+    "raisedHand": {
+      "file": "raised-hand-complete.png",
+      "seed": 81401,
+      "model": "black-forest-labs/FLUX.2-klein-4B",
+      "steps": 16,
+      "size": [768, 1024],
+      "alpha": false
+    }
+  },
+  "review": {
+    "strengths": [
+      "both poses use the olive short-sleeve uniform and brown-haired identity",
+      "complete desk, chair, legs, shoes and hands are visible",
+      "writing and raised-hand motion logic is coherent"
+    ],
+    "openIssues": [
+      "generated neutral background is RGB, not transparency",
+      "head shape, fringe and facial geometry drift between poses",
+      "desk and chair dimensions differ between poses",
+      "raised arm sleeve color and shoulder transition need repainting",
+      "writing pose pencil is oversized relative to the approved source",
+      "neither pose is approved for atomic layer extraction yet"
+    ]
+  }
+}

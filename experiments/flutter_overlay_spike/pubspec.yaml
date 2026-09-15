@@ -57,6 +57,13 @@ flutter:
   assets:
     - assets/paper_doll/generated/approved_doll_base.png
     - assets/paper_doll/generated/approved_arm_raised.png
+    - assets/paper_doll/production/
+    - assets/paper_doll/skins/blue/
+    - assets/paper_doll/skins/olive/
+    - assets/paper_doll/reference_locked/
+    - assets/paper_doll/reference_locked/blue/
+    - assets/paper_doll/reference_locked/olive/
+    - assets/paper_doll/rig.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

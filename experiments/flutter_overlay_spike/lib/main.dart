@@ -79,9 +79,14 @@ class _OrcaOverlayAppState extends State<OrcaOverlayApp> {
     try {
       final snapshot = await widget.adapter.loadSnapshot();
       if (!mounted) return;
-      final nextSessions = snapshot.sessions.map(SessionPreview.fromOrca).toList(growable: false);
+      final nextSessions = snapshot.sessions
+          .map(SessionPreview.fromOrca)
+          .toList(growable: false);
       final signature = nextSessions
-          .map((session) => '${session.id}:${session.state.name}:${session.attention}:${session.agent}')
+          .map(
+            (session) =>
+                '${session.id}:${session.state.name}:${session.attention}:${session.agent}',
+          )
           .join('|');
       if (signature == _snapshotSignature) return;
       _snapshotSignature = signature;
@@ -133,15 +138,17 @@ class SessionPreview {
         ? SessionVisualState.failed
         : switch (agent.state) {
             OrcaAgentState.working => SessionVisualState.working,
-            OrcaAgentState.blocked || OrcaAgentState.waiting =>
-              SessionVisualState.waiting,
+            OrcaAgentState.blocked ||
+            OrcaAgentState.waiting => SessionVisualState.waiting,
             OrcaAgentState.done => SessionVisualState.completed,
           };
     return SessionPreview(
       id: session.id,
-      name: agent.displayName ?? agent.taskTitle ?? session.worktree.displayName,
+      name:
+          agent.displayName ?? agent.taskTitle ?? session.worktree.displayName,
       agent: agent.agentType ?? 'Agent',
-      attention: agent.interrupted ||
+      attention:
+          agent.interrupted ||
           agent.state == OrcaAgentState.blocked ||
           agent.state == OrcaAgentState.waiting ||
           (agent.state == OrcaAgentState.done && session.worktree.unread),
@@ -547,12 +554,12 @@ class StudentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waiting = session.state == SessionVisualState.waiting ||
-        session.state == SessionVisualState.completed ||
-        session.state == SessionVisualState.failed;
-    final style = session.agent.toLowerCase().contains('omp')
+    final agentName = session.agent.toLowerCase();
+    final isOmp = agentName.contains('omp') || agentName.contains('oh my pi');
+    final style = isOmp
         ? const SessionSeatStyle.brick()
         : const SessionSeatStyle.oatmeal();
+    final skin = isOmp ? 'blue' : 'olive';
 
     return Semantics(
       button: true,
@@ -572,11 +579,15 @@ class StudentCard extends StatelessWidget {
             child: SizedBox(
               width: compact ? 92 : (dense ? 154 : 174),
               child: SessionSeat(
-                pose: waiting
-                    ? SessionSeatPose.waitingUser
-                    : session.state == SessionVisualState.idle
-                    ? SessionSeatPose.idle
-                    : SessionSeatPose.working,
+                pose: switch (session.state) {
+                  SessionVisualState.idle => SessionSeatPose.idle,
+                  SessionVisualState.working => SessionSeatPose.working,
+                  SessionVisualState.waiting => SessionSeatPose.waitingUser,
+                  SessionVisualState.completed => SessionSeatPose.completed,
+                  SessionVisualState.failed ||
+                  SessionVisualState.stopped => SessionSeatPose.failed,
+                },
+                skin: skin,
                 label: session.agent,
                 style: style,
               ),

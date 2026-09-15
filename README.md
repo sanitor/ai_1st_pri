@@ -41,7 +41,7 @@ Validated risks include:
 - transparent, borderless, always-on-top Flutter overlay on Windows and macOS;
 - native hit regions with click-through transparent areas on Windows and macOS;
 - Expanded and Compact overlay layouts;
-- paper-doll composition in Flutter;
+- paper-doll composition mechanics in Flutter; current art layers are unapproved spike assets;
 - Windows PTY/TUI/session experiments retained as historical evidence;
 - Orca CLI coverage for worktree/agent snapshots, terminal discovery, exact terminal focus, multi-agent orchestration, and OMP/Claude/Codex/Pi support.
 - a real Orca 1.4.180 macOS loop from structured OMP state to a rendered student and back to the exact Orca terminal pane on click.
@@ -79,8 +79,13 @@ Orca remains the source of truth. The character layer never parses or stores ter
 
 ```text
 art/
-  style-baseline/                   Approved visual reference
-  rigging/student-olive/           Source-faithful visible layers and rig contract
+  style-baseline/                   Approved visual reference with two students
+  rigging/student-pose-candidates/  Blue/olive AI pose candidates and review manifest
+  rigging/student-pose-skins/       Unapproved transparent full-pose spike skins
+  rigging/student-olive-production/ Rejected legacy candidate; marked NOT_APPROVED
+  rigging/build_pose_skins.py       Candidate full-pose skin builder
+  rigging/build_paper_doll.py       Validator for approved atomic RGBA layers
+  rigging/student-olive/            Source-faithful olive visible-layer reference
 
 docs/
   technical-design.md              Orca-backed product and architecture decisions
@@ -115,7 +120,9 @@ flutter test
 flutter build macos --debug   # macOS smoke build
 ```
 
-The six tests cover Expanded/Compact layout, student-to-session click mapping, raised-arm composition, Orca pane-handle joining, and stale-handle refresh. The macOS native spike has also been smoke-tested for transparent-area click-through and for a real student click focusing the exact Orca terminal.
+The six Flutter tests cover Expanded/Compact layout, student-to-session click mapping, raised-arm composition, Orca pane-handle joining, and stale-handle refresh. Two native macOS XCTest cases defend AppKit-to-Flutter hit-coordinate conversion and transparent-region fall-through. The macOS app has also been smoke-built and launched with a transparent, borderless, floating window and native interactive-region publication.
+
+The current paper-doll art is not production-approved. The baseline contains two distinct students—blue raised-hand and olive writing—not one skin with two actions. AI-generated full-pose candidates and transparent spike skins are retained for review only; the earlier box-crop output remains marked `NOT_APPROVED`.
 
 ## Next Milestone
 
@@ -131,7 +138,7 @@ launch Claude, Codex, and OMP sessions in Orca
 → survive an Orca restart without reusing stale terminal handles
 ```
 
-After that slice is stable, validate mixed-DPI multi-monitor behavior, Linux X11/Wayland, lower-latency Orca status streaming, long-running resource usage, packaging, signing, and the completed production paper-doll rig.
+After that slice is stable, validate mixed-DPI multi-monitor behavior, Linux X11/Wayland, lower-latency Orca status streaming, long-running resource usage, packaging, signing, and final human art approval across all poses.
 
 ## Naming
 

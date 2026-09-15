@@ -1,9 +1,12 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-const _paperDollAssetRoot = 'assets/paper_doll/generated';
+const _paperDollAssetRoot = 'assets/paper_doll/reference_locked';
 const _paperDollCanvasSize = Size(1024, 1536);
 
-enum SessionSeatPose { idle, working, waitingUser }
+enum SessionSeatPose { idle, working, waitingUser, completed, failed }
 
 class SessionSeatStyle {
   const SessionSeatStyle({required this.hair});
@@ -20,20 +23,79 @@ class SessionSeat extends StatefulWidget {
     required this.pose,
     required this.label,
     this.style = const SessionSeatStyle.brick(),
+    this.skin = 'olive',
   });
 
+  final SessionSeatStyle style;
+  final String skin;
   final SessionSeatPose pose;
   final String label;
-  final SessionSeatStyle style;
 
   @override
   State<SessionSeat> createState() => _SessionSeatState();
 }
 
-class _SessionSeatState extends State<SessionSeat> {
+class _SessionSeatState extends State<SessionSeat>
+    with TickerProviderStateMixin {
+  late final AnimationController _ambientController;
+  late final AnimationController _blinkController;
+  late final AnimationController _transitionController;
+  late final Animation<double> _transition;
+  Timer? _blinkTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+    _blinkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 120),
+    );
+    _transitionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    _transition = CurvedAnimation(
+      parent: _transitionController,
+      curve: Curves.easeOutCubic,
+    );
+    _scheduleBlink();
+  }
+
+  @override
+  void didUpdateWidget(SessionSeat oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pose != widget.pose) {
+      _transitionController.forward(from: 0);
+    }
+  }
+
+  void _scheduleBlink() {
+    final wait = 2600 + math.Random().nextInt(2600);
+    _blinkTimer = Timer(Duration(milliseconds: wait), () async {
+      if (!mounted) return;
+      if (widget.pose != SessionSeatPose.failed) {
+        await _blinkController.forward(from: 0);
+        if (mounted) await _blinkController.reverse();
+      }
+      if (mounted) _scheduleBlink();
+    });
+  }
+
+  @override
+  void dispose() {
+    _blinkTimer?.cancel();
+    _ambientController.dispose();
+    _blinkController.dispose();
+    _transitionController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final waiting = widget.pose == SessionSeatPose.waitingUser;
     return RepaintBoundary(
       child: IgnorePointer(
         child: AspectRatio(
@@ -42,18 +104,13 @@ class _SessionSeatState extends State<SessionSeat> {
             fit: BoxFit.contain,
             child: SizedBox.fromSize(
               size: _paperDollCanvasSize,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Image.asset(
-                      '$_paperDollAssetRoot/approved_doll_base.png',
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                    ),
-                  ),
-                  _armLayer(waiting),
-                  _LaptopStatusPanel(label: widget.label, waiting: waiting),
-                ],
+              child: AnimatedBuilder(
+                animation: Listenable.merge([
+                  _ambientController,
+                  _blinkController,
+                  _transitionController,
+                ]),
+                builder: (context, _) => _buildRig(),
               ),
             ),
           ),
@@ -62,78 +119,78 @@ class _SessionSeatState extends State<SessionSeat> {
     );
   }
 
-  Widget _armLayer(bool waiting) {
-    return Positioned.fill(
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        child: _PositionedArm(waiting: waiting, key: ValueKey(waiting)),
-      ),
-    );
-  }
-}
+  Widget _buildRig() {
+    final waiting =
+        widget.pose == SessionSeatPose.waitingUser ||
+        widget.pose == SessionSeatPose.completed;
+    final working = widget.pose == SessionSeatPose.working;
+    final failed = widget.pose == SessionSeatPose.failed;
+    final breath = math.sin(_ambientController.value * math.pi) * 3;
+    final bob = working
+        ? math.sin(_ambientController.value * math.pi * 2) * 5
+        : breath;
+    final failureDrop = failed ? 34.0 : 0.0;
+    final failureAngle = failed ? 0.08 : 0.0;
+    final transitionLift = (1 - _transition.value) * 8;
 
-class _PositionedArm extends StatelessWidget {
-  const _PositionedArm({required this.waiting, super.key});
-
-  final bool waiting;
-
-  @override
-  Widget build(BuildContext context) {
     return Stack(
-      key: Key(waiting ? 'raised-arm-layer' : 'desk-hands'),
+      key: Key('rig-${widget.pose.name}'),
       children: [
-        Positioned(
-          left: 145,
-          top: 290,
-          width: 250,
-          height: 385,
-          child: waiting
-              ? Image.asset(
-                  '$_paperDollAssetRoot/approved_arm_raised.png',
-                  key: const Key('left-arm-raised'),
-                  fit: BoxFit.fill,
-                  filterQuality: FilterQuality.medium,
-                )
-              : Transform.scale(
-                  scale: 0.55,
-                  alignment: Alignment.bottomRight,
-                  child: Transform.rotate(
-                    angle: 3.49,
-                    alignment: Alignment.bottomRight,
-                    child: Image.asset(
-                      '$_paperDollAssetRoot/approved_arm_raised.png',
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                    ),
-                  ),
-                ),
+        Transform.translate(
+          offset: Offset(0, bob + failureDrop - transitionLift),
+          child: Transform.rotate(
+            angle: failureAngle,
+            origin: const Offset(510, 493),
+            child: _poseImage,
+          ),
         ),
+        _StatusPanel(label: widget.label, attention: waiting || failed),
       ],
     );
   }
+
+  Widget get _poseImage => SizedBox.expand(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        _rigLayer('hidden', const Key('hidden-completion')),
+        _rigLayer('source', const Key('source-visible')),
+      ],
+    ),
+  );
+
+  Widget _rigLayer(String name, Key key) => Image.asset(
+    '$_paperDollAssetRoot/${widget.skin}/$name.png',
+    key: key,
+    fit: BoxFit.contain,
+    filterQuality: FilterQuality.medium,
+    gaplessPlayback: true,
+  );
 }
 
-class _LaptopStatusPanel extends StatelessWidget {
-  const _LaptopStatusPanel({required this.label, required this.waiting});
+class _StatusPanel extends StatelessWidget {
+  const _StatusPanel({required this.label, required this.attention});
 
   final String label;
-  final bool waiting;
+  final bool attention;
 
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      left: waiting ? 390 : 400,
-      top: waiting ? 700 : 875,
-      width: waiting ? 325 : 225,
-      height: waiting ? 125 : 85,
+      left: 360,
+      top: 958,
+      width: 304,
+      height: 96,
       child: Center(
         child: Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF3A2E29),
+          style: TextStyle(
+            color: attention
+                ? const Color(0xFF8A3F32)
+                : const Color(0xFF3A2E29),
             fontSize: 32,
             fontWeight: FontWeight.w700,
             height: 1,

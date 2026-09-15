@@ -1,0 +1,92 @@
+{
+  "canvas": [
+    1024,
+    1536
+  ],
+  "skins": {
+    "blue": {
+      "idle": {
+        "alphaBounds": [
+          203,
+          542,
+          820,
+          1494
+        ]
+      },
+      "working": {
+        "alphaBounds": [
+          203,
+          542,
+          820,
+          1494
+        ]
+      },
+      "waiting_user": {
+        "alphaBounds": [
+          203,
+          542,
+          820,
+          1494
+        ]
+      },
+      "completed": {
+        "alphaBounds": [
+          203,
+          542,
+          820,
+          1494
+        ]
+      },
+      "failed": {
+        "alphaBounds": [
+          203,
+          542,
+          820,
+          1494
+        ]
+      }
+    },
+    "olive": {
+      "idle": {
+        "alphaBounds": [
+          275,
+          514,
+          748,
+          1494
+        ]
+      },
+      "working": {
+        "alphaBounds": [
+          275,
+          514,
+          748,
+          1494
+        ]
+      },
+      "waiting_user": {
+        "alphaBounds": [
+          275,
+          514,
+          748,
+          1494
+        ]
+      },
+      "completed": {
+        "alphaBounds": [
+          275,
+          514,
+          748,
+          1494
+        ]
+      },
+      "failed": {
+        "alphaBounds": [
+          275,
+          514,
+          748,
+          1494
+        ]
+      }
+    }
+  }
+}

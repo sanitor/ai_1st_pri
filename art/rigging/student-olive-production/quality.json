@@ -1,0 +1,113 @@
+{
+  "canvas": [
+    1024,
+    1536
+  ],
+  "sourceAlphaBounds": [
+    265,
+    58,
+    840,
+    1478
+  ],
+  "layers": {
+    "chair": {
+      "alphaBounds": [
+        270,
+        825,
+        840,
+        1478
+      ],
+      "nonEmpty": true
+    },
+    "legs": {
+      "alphaBounds": [
+        363,
+        985,
+        750,
+        1478
+      ],
+      "nonEmpty": true
+    },
+    "torso": {
+      "alphaBounds": [
+        274,
+        478,
+        818,
+        905
+      ],
+      "nonEmpty": true
+    },
+    "arm_right": {
+      "alphaBounds": [
+        702,
+        478,
+        821,
+        900
+      ],
+      "nonEmpty": true
+    },
+    "arm_left_desk": {
+      "alphaBounds": [
+        275,
+        390,
+        465,
+        900
+      ],
+      "nonEmpty": true
+    },
+    "head": {
+      "alphaBounds": [
+        281,
+        58,
+        819,
+        625
+      ],
+      "nonEmpty": true
+    },
+    "desk": {
+      "alphaBounds": [
+        265,
+        850,
+        840,
+        1478
+      ],
+      "nonEmpty": true
+    },
+    "laptop": {
+      "alphaBounds": [
+        304,
+        565,
+        787,
+        922
+      ],
+      "nonEmpty": true
+    },
+    "arm_left_raised": {
+      "alphaBounds": [
+        184,
+        334,
+        385,
+        651
+      ],
+      "nonEmpty": true
+    },
+    "face_eyes_open": {
+      "alphaBounds": [
+        390,
+        315,
+        655,
+        475
+      ],
+      "nonEmpty": true
+    },
+    "face_eyes_closed": {
+      "alphaBounds": [
+        406,
+        396,
+        638,
+        421
+      ],
+      "nonEmpty": true
+    }
+  }
+}

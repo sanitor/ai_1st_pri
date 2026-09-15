@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "status": "candidate-not-production",
+  "baseline": "art/style-baseline/classroom-overlay-final-reference.png",
+  "characters": {
+    "blue": {
+      "sourcePose": "upper student raised hand",
+      "identity": "blue long-sleeve uniform, side-swept hair, surprised expression",
+      "candidates": {
+        "raised": "art/rigging/student-pose-candidates/raised-hand-matched.png",
+        "writing": "/tmp/blue-writing-complete.png",
+        "body": "/tmp/blue-raised-body-only-v2.png"
+      }
+    },
+    "olive": {
+      "sourcePose": "lower student writing",
+      "identity": "olive short-sleeve uniform, bowl-cut hair, friendly expression",
+      "candidates": {
+        "writing": "art/rigging/student-pose-candidates/writing-matched.png",
+        "raised": "/tmp/olive-raised-complete-v2.png",
+        "body": "/tmp/olive-writing-body-only-v3.png"
+      }
+    }
+  },
+  "candidateReview": {
+    "blueRaisedBody": {
+      "acceptedAsCandidate": true,
+      "productionApproved": false,
+      "issues": ["standing rather than seated", "desk and chair absent", "generated face differs from exact source"]
+    },
+    "blueWriting": {
+      "acceptedAsCandidate": true,
+      "productionApproved": false,
+      "issues": ["desk geometry differs from source", "hair and facial geometry drift"]
+    },
+    "oliveWritingBody": {
+      "acceptedAsCandidate": true,
+      "productionApproved": false,
+      "issues": ["standing rather than seated", "furniture absent", "pencil hand remains attached to body layer"]
+    },
+    "oliveRaised": {
+      "acceptedAsCandidate": true,
+      "productionApproved": false,
+      "issues": ["identity and desk proportions drift from source", "RGB background requires matting"]
+    }
+  },
+  "reviewRules": [
+    "AI candidates are RGB reference images, not production transparency",
+    "each character keeps its own identity and skin; never transfer clothing or face between skins",
+    "desk, chair and stationery remain separate semantic layers",
+    "face base and expression layers require separate approved RGBA sources",
+    "no candidate is approved until all five poses pass 120/150/180px review"
+  ]
+}

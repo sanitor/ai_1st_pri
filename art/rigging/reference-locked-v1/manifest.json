@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "source": "art/style-baseline/classroom-overlay-final-reference.png",
+  "sourceSha256": "38e02d7e487b0d24cbf09845458800e96c45e39d2e10c7dd6cb9b67cfb1f940a",
+  "canvas": {
+    "width": 880,
+    "height": 1200,
+    "mode": "RGBA",
+    "coordinateSystem": "top-left source pixels"
+  },
+  "characters": {
+    "blue": {
+      "role": "upper student",
+      "visibleBounds": [485, 140, 770, 535],
+      "referencePose": "seated, viewer-left hand raised, viewer-right hand on desk"
+    },
+    "olive": {
+      "role": "lower student",
+      "visibleBounds": [513, 505, 770, 990],
+      "referencePose": "seated, writing at desk, both feet below desk"
+    }
+  },
+  "visibleCutouts": {
+    "blue": {
+      "file": "../student-olive-pose-candidates/blue-raised-visible.png",
+      "visiblePixelSourceMismatches": 0
+    },
+    "olive": {
+      "file": "../student-olive-pose-candidates/olive-writing-visible.png",
+      "visiblePixelSourceMismatches": 0
+    }
+  },
+  "artPolicy": {
+    "preserveVisibleSourcePixels": true,
+    "preservePose": true,
+    "preserveCamera": true,
+    "preserveSeatedPosture": true,
+    "allowedGeneration": [
+      "occluded attachment regions",
+      "hidden back-side geometry required by a layer split",
+      "explicitly identified minor source defects"
+    ],
+    "forbiddenGeneration": [
+      "standing characters",
+      "new pose or gesture",
+      "new camera angle or perspective",
+      "whole-image restyling",
+      "new character design",
+      "replacement of visible reference pixels"
+    ]
+  },
+  "status": "reference lock only; not yet connected to Flutter production assets"
+}
