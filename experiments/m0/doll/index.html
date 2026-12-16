@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 一小 · 纸娃娃实验室</title>
+<style>
+body{margin:4vh auto;padding:0 16px;max-width:880px;background:#f6f3eb;color:#443429;font:15px system-ui}
+h1{font-size:23px}a{color:#646d3d;float:right;font-weight:400;font-size:14px}
+main{background:#fffefa;border-radius:22px;padding:20px;display:flex;gap:22px;flex-wrap:wrap}
+section{background:#efe9db;border-radius:16px;text-align:center;flex:1;min-width:245px;padding:12px 0}
+aside{flex:1.35;min-width:265px}canvas{display:block;margin:auto;height:330px}
+button{cursor:pointer;background:#eeeae0;border:none;padding:8px 12px;border-radius:15px;font:inherit;color:inherit;margin:3px}
+button[aria-pressed=true]{background:#535d32;color:white}
+nav{margin:12px auto;text-align:center}strong{display:inline-block;min-width:52px}
+aside div{padding:8px 0;border-bottom:1px solid #eeeae0}
+footer{display:flex;flex-wrap:wrap;justify-content:space-evenly;margin-top:24px}
+footer canvas{height:150px}figure{margin:0;text-align:center}figcaption{margin:8px;color:#766953}
+</style>
+<h1><a href="room.html" style="margin-left:16px">双人教室 ↗</a><a href="../">查看锁定原版 ↗</a>AI 一小 · 纸娃娃实验室</h1>
+<main><section><canvas width="440" height="660"></canvas><output>加载中…</output></section><aside></aside></main>
+<nav></nav><footer></footer>
+<script src="../heads/head.js"></script><script src="rig.js"></script><script src="render.js"></script>
+<script>
+const skin={hair:0,face:0,shirt:0,pants:0,shoes:0}
+const labels=['空闲','写字','举手','完成','失败']
+const states=Object.keys(actions)
+const paper=document.querySelector('canvas')
+const thumbs=[]
+const player=new Player((key,blink)=>{
+  paint(paper.getContext('2d'),skin,key,blink)
+  document.querySelector('output').textContent=labels[states.indexOf(player.state)]
+  document.querySelector('#pause').textContent=player.running?'暂停':'播放'
+})
+function button(parent,label,fn){
+  const el=document.createElement('button')
+  el.textContent=label
+  el.onclick=fn
+  parent.append(el)
+  return el
+}
+function refresh(){
+  for(const el of document.querySelectorAll('[data-slot]'))el.setAttribute('aria-pressed',skin[el.dataset.slot]===+el.dataset.value)
+  thumbs.forEach(([canvas,key])=>paint(canvas.getContext('2d'),skin,key))
+  if(player.key)player.draw(player.key,player.frames[player.index][2])
+}
+function start(){
+  const panel=document.querySelector('aside')
+  for(const [key,title,...options] of [
+    ['hair','发型','碎发','侧分','短发'],
+    ['face','五官','圆眼','豆豆眼','红脸颊'],
+    ['shirt','上衣','橄榄绿','浅蓝','砖红'],
+    ['pants','裤子','卡其','牛仔蓝'],
+    ['shoes','鞋子','帆布鞋','棕皮鞋']
+  ]){
+    const row=document.createElement('div')
+    row.innerHTML='<strong>'+title+'</strong>'
+    panel.append(row)
+    options.forEach((name,i)=>{
+      const el=button(row,name,()=>{skin[key]=i;refresh()})
+      Object.assign(el.dataset,{slot:key,value:i})
+    })
+  }
+  for(const [i,name] of ['绿衣同学','蓝衣同学'].entries())button(panel,name,()=>{
+    Object.assign(skin,{hair:i,face:0,shirt:i,pants:i,shoes:i})
+    refresh()
+  })
+  const nav=document.querySelector('nav')
+  function choose(i){
+    Array.from(nav.children).forEach((el,j)=>{if(j<6)el.setAttribute('aria-pressed',i===j)})
+    player.set(states[i]??'idle',i===5)
+  }
+  labels.forEach((name,i)=>{
+    const figure=document.createElement('figure')
+    const canvas=paper.cloneNode()
+    thumbs.push([canvas,['idle','down','up','done','failed'][i]])
+    figure.append(canvas)
+    figure.insertAdjacentHTML('beforeend','<figcaption>'+name+'</figcaption>')
+    document.querySelector('footer').append(figure)
+    button(nav,name,()=>choose(i))
+  })
+  button(nav,'循环',()=>choose(5))
+  button(nav,'暂停',()=>player.play(!player.running)).id='pause'
+  button(nav,'下一帧',()=>player.next())
+  refresh()
+  choose(5)
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)player.play(false)
+}
+loadArt().then(start).catch(e=>{document.querySelector('output').textContent=e.message;console.error(e)})
+</script></html>

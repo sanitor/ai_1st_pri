@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 一小 · 双人教室</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f3eb;color:#40382e;font:15px/1.5 system-ui;margin:0}
+main{max-width:1100px;margin:5vh auto;padding:0 24px}
+header,nav,.line,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{margin-bottom:24px}
+h1{font-size:24px;margin:0 auto 0 0}h2{font-size:18px;margin:0}
+a{color:#52603a;text-underline-offset:4px}small,p{color:#766c5f}p{margin:7px 0 16px}
+button,select{color:inherit;font:inherit;cursor:pointer;border:1px solid #dcd7cb;border-radius:20px;background:#fffef9;padding:6px 13px}
+button:hover,select:hover{border-color:#737d54}
+button:not(.person)[aria-pressed=true]{color:white;background:#566438;border-color:#566438}
+button:focus-visible{outline:3px solid #bb8439}
+.layout{display:grid;grid-template-columns:minmax(385px,1fr) 1.1fr;gap:22px}
+section,article{background:#fffef9;border:1px solid #e5dfd1;border-radius:20px}
+section{padding:22px}
+.line{justify-content:space-between}
+.info{margin:18px 0 0;padding:21px 0 0;border-top:1px solid #ece6da}
+.info h2:before{content:'';display:inline-block;width:12px;height:12px;background:var(--tone);margin-right:10px;border-radius:50%}
+nav{gap:6px}nav button{padding:6px 10px;font-size:14px}
+output{font-size:13px;color:#655d51}
+article{display:flex;flex-direction:column;overflow:hidden}
+.tools{padding:14px 16px;font-size:13px}
+.tools strong{margin-right:auto}
+#desktop{--height:150px;--overlap:.16;flex:1;min-height:420px;padding:32px 18px;display:flex;justify-content:center;align-items:flex-end;flex-direction:column;background-color:#f0e9d8;background-image:radial-gradient(#99876738 1px, transparent 1px);background-size:18px 18px}
+#desktop.dark{background-color:#2b343b;background-image:radial-gradient(#ffffff12 1px,transparent 1px)}
+.seat{position:relative;display:flex;align-items:center;justify-content:flex-end;width:100%;pointer-events:none}
+.seat+.seat{margin-top:calc(-1 * var(--overlap) * var(--height))}
+.person{display:block;padding:0;background:none;border:0;pointer-events:auto;border-radius:10px}
+canvas{display:block;height:var(--height);width:auto}
+.note{position:relative;margin:-20px 14px 0 0;max-width:218px;border:2px solid #695039;background:#fff9e8;color:#473624;padding:10px 16px;border-radius:19px 16px 21px 15px;font-size:14px;box-shadow:0 3px #60452712}
+.note:after{content:'';position:absolute;width:12px;height:12px;background:inherit;border:solid #695039;border-width:2px 2px 0 0;right:-8px;top:40%;transform:rotate(45deg)}
+.note b{display:block;margin-bottom:3px}
+.seat:not(.attention,.pinned,:hover,:focus-within) .note{visibility:hidden}
+.seat[data-state=failed] .note{background:#ffede4}
+.seat[data-state=completed] .note{background:#eff5dc}
+footer{font-size:13px;color:#736957;margin:16px 0}
+@media(max-width:845px){.layout{grid-template-columns:1fr}article{grid-row:1}main{padding:0 12px;margin-top:20px}#desktop{min-height:340px;padding:15px 6px}.note{font-size:12px;max-width:160px;padding:7px 10px}section{padding:16px}}
+</style>
+<main>
+<header><h1>AI 一小 · 双人教室</h1><a href="./">纸娃娃</a><a href="review.html">动作对照</a></header>
+<div class="layout">
+<section>
+<div class="line"><strong>模拟会话</strong><select id="mode" aria-label="演示模式"><option value="cycle">顺序</option><option value="random">随机</option></select><button id="auto" aria-pressed="false">自动演示</button></div>
+<div id="controls"></div>
+</section>
+<article>
+<div class="tools"><strong>桌面右侧</strong>
+<select id="size" aria-label="角色高度"><option>120px</option><option selected>150px</option><option>180px</option></select>
+<button id="space" aria-pressed="true">前后叠放</button><button id="dark" aria-pressed="false">深色</button></div>
+<div id="desktop">正在加载教室…</div>
+</article>
+</div>
+<footer>悬停查看进度，点击学生固定气泡。手动选择状态会暂停自动切换。这里的会话均为模拟数据。</footer>
+</main>
+<script src="../heads/head.js"></script><script src="rig.js"></script><script src="render.js"></script>
+<script src="room.js"></script>
+</html>

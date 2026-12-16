@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 一小 · 头部校样</title>
+<style>
+body{font:15px system-ui;color:#41352a;background:#f6f3eb;max-width:900px;margin:32px auto;padding:0 14px}
+header,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:23px;margin:0 auto 0 0}a{color:#586036}
+nav{margin:20px 0}button{font:inherit;background:#eae4d8;color:inherit;border:none;border-radius:22px;padding:8px 14px;cursor:pointer}
+[aria-pressed=true]{background:#535d32;color:white}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#fffdf9;border-radius:20px;padding:14px 0}
+figure{margin:0;text-align:center;min-width:0}
+canvas{width:var(--size,190px);max-width:100%;display:block;margin:auto}
+figcaption{font-size:13px;color:#756955;padding:4px 0 12px}
+.dark{background:#303740}.dark figcaption{color:#ede5d8}
+@media(max-width:600px){button{padding:6px 10px}figcaption{font-size:11px}}
+</style>
+<header><h1>AI 一小 · 头部校样</h1><a href="../">锁定原版</a><a href="../doll/">纸娃娃</a></header>
+<nav><button>圆眼</button><button>豆豆眼</button><button>红脸颊</button><button>睁眼</button><button>闭眼</button><button>自动眨眼</button><button>桌面尺寸</button><button>深色</button></nav>
+<main></main>
+<script src="head.js"></script>
+<script>
+const grid=document.querySelector('main')
+const buttons=[...document.querySelectorAll('button')]
+const samples=[]
+let style=0,mode=3,closed=false,timer
+function draw(){
+  for(const [canvas,hair,view] of samples)head(canvas,hair,view,style,closed)
+  buttons.slice(0,6).forEach((b,i)=>b.setAttribute('aria-pressed',i===style||i===mode))
+}
+function eyes(){
+  clearTimeout(timer)
+  closed=mode===4 || (mode===5&&!closed)
+  draw()
+  if(mode===5)timer=setTimeout(eyes,closed?140:2600)
+}
+buttons.forEach((b,i)=>b.onclick=()=>{
+  if(i<3){style=i;draw()}
+  else if(i<6){mode=i;closed=true;eyes()}
+  else if(i===6){
+    const small=b.getAttribute('aria-pressed')!=='true'
+    grid.style.setProperty('--size',small?'80px':'190px')
+    b.setAttribute('aria-pressed',small)
+  }else b.setAttribute('aria-pressed',grid.classList.toggle('dark'))
+})
+function start(){
+  for(const [v,view] of ['平视','低头','趴桌','托腮'].entries()){
+    for(const [h,hair] of ['碎发','侧分','短发'].entries()){
+      const figure=document.createElement('figure')
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=418
+      samples.push([canvas,h,v])
+      figure.append(canvas)
+      figure.insertAdjacentHTML('beforeend','<figcaption>'+view+' · '+hair+'</figcaption>')
+      grid.append(figure)
+    }
+  }
+  draw()
+}
+sheet.onerror=()=>grid.textContent='头部图集加载失败'
+reading.onerror=sheet.onerror
+reading.onload=()=>{sheet.onload=start;sheet.src='views.png'}
+daydream.onerror=sheet.onerror
+daydream.onload=()=>{reading.src='reading.png'}
+daydream.src='daydream.png'
+</script></html>

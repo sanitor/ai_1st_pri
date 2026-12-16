@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 一小 · 动作对照</title>
+<style>
+body{margin:24px auto;max-width:1300px;background:#f6f3eb;color:#443429;font:15px system-ui;padding:0 15px}
+h1{font-size:21px}button,select{font:inherit;padding:6px 12px;background:white;color:#443429;border:1px solid #d7cdbd;border-radius:10px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--card)),1fr));gap:12px;margin-top:18px}
+figure{background:#fffefa;margin:0;padding:10px;border-radius:14px;text-align:center}
+div{display:flex;justify-content:center}canvas{width:min(49%,var(--size));height:auto;align-self:center}
+.dark figure{background:#303740;color:white}
+figcaption{padding:6px 0}
+</style>
+<header><h1>动作对照</h1>左侧为锁定绿衣原版，右侧为纸娃娃
+<select id="size"><option value="150">150 px</option><option value="330" selected>330 px</option><option value="660">660 px</option></select>
+<select id="preset"><option>绿衣</option><option>蓝衣</option><option>砖红短发</option></select>
+<button onclick="document.body.classList.toggle('dark')">切换背景</button></header>
+<main></main>
+<iframe hidden title="锁定版渲染" src="../"></iframe>
+<script src="../heads/head.js"></script><script src="rig.js"></script><script src="render.js"></script>
+<script>
+const list=[['idle','托腮'],['down','握笔'],['up','举手'],['done','展示作业'],['failed','趴桌'],['tired','垂头'],['left','左落笔'],['right','右落笔'],['look','抬头'],['put','放笔'],['free','松手'],['raise','抬臂'],['book','拿书'],['release','离开托腮 · 左为起始姿势'],['lowerPen','倾笔 · 左为放笔姿势']]
+const grid=document.querySelector('main'),size=document.querySelector('#size'),preset=document.querySelector('#preset')
+function layout(){
+  grid.style.setProperty('--card',Math.ceil(size.value*4/3+20)+'px')
+  grid.style.setProperty('--size',size.value*2/3+'px')
+}
+size.onchange=layout
+layout()
+async function review(){
+  await loadArt()
+  const ref=document.querySelector('iframe').contentWindow
+  if(ref.document.readyState!=='complete')await new Promise(resolve=>ref.addEventListener('load',resolve,{once:true}))
+  const pause=ref.document.querySelector("#pause")
+  if(pause.textContent==="暂停")pause.click()
+  const frames=ref.buildFrames()
+  function update(){
+    grid.replaceChildren()
+    const i=preset.selectedIndex
+    for(const [key,label] of list){
+      const fig=document.createElement('figure'),pair=document.createElement('div')
+      const canvas=document.createElement('canvas')
+      canvas.width=440;canvas.height=660
+      paint(canvas.getContext('2d'),{hair:i,shirt:i,pants:i%2,shoes:i%2,face:0},key)
+      const original=canvas.cloneNode()
+      original.getContext('2d').drawImage(frames[{release:'idle',lowerPen:'put'}[key]??key],0,0)
+      pair.append(original,canvas)
+      fig.append(pair)
+      fig.insertAdjacentHTML('beforeend','<figcaption>'+label+'</figcaption>')
+      grid.append(fig)
+    }
+  }
+  preset.onchange=update
+  update()
+}
+window.addEventListener('load',review)
+</script>
+</html>
