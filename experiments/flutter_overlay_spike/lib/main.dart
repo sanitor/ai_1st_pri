@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'session_seat.dart';
+import 'classroom.dart';
+import 'doll.dart';
 import 'orca_adapter.dart';
 
 const _windowSize = Size(300, 800);
@@ -17,24 +19,27 @@ Future<void> main() async {
 
   const options = WindowOptions(
     size: _windowSize,
-    minimumSize: _windowSize,
-    maximumSize: _windowSize,
     alwaysOnTop: true,
     backgroundColor: Colors.transparent,
     skipTaskbar: true,
-    title: 'AI 一小 Overlay Spike',
+    title: 'AI 一小',
     titleBarStyle: TitleBarStyle.hidden,
     windowButtonVisibility: false,
   );
 
   windowManager.waitUntilReadyToShow(options, () async {
-    await windowManager.setAlignment(Alignment.centerRight);
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      await _overlayChannel.invokeMethod('dockPrimary');
+    } else {
+      await windowManager.setSize(const Size(640, 800));
+      await windowManager.setAlignment(Alignment.centerRight);
+    }
     await windowManager.setResizable(false);
-    await windowManager.setPreventClose(true);
+
     await windowManager.show(inactive: true);
   });
 
-  runApp(OrcaOverlayApp(adapter: OrcaAdapter()));
+  runApp(DesktopClassroom(rig: await DollRig.load(), adapter: OrcaAdapter()));
 }
 
 enum OverlayMode { expanded, compact }

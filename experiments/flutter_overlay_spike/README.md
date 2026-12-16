@@ -1,4 +1,14 @@
-# Flutter Overlay Spike
+# Flutter 2D desktop classroom
+
+Run `flutter pub get` and `flutter run -d macos` with Orca running and its CLI on PATH. The app reads Orca directly. No browser or Node server is required.
+
+The main display has one right-edge row per active project. Click a multi-agent row to fan out its students to the left. Click the project nameplate again to collapse it. Click an individual student to focus its terminal. Hover a student to see its workspace, provider, seat number and state in a temporary bubble. The top counter toggles attention mode, and × closes the window. Only the current macOS path has been verified with this layout.
+
+After changes to the M0 artwork or rig, run `node tool/export.cjs` with Google Chrome installed or CHROME pointing to a Chromium executable. This exports transparent layers, per-layer alpha spans and shared motion data into `assets/classroom`. Flutter composes each outfit at runtime. Run `flutter test` to check the workspace interaction and adapter.
+
+The macOS app combines the current layers on a 36 × 54 grid per seat and sends the resulting hit rectangles to the native window. This leaves the transparent corners accessible to the underlying app. Hit testing is approximate near the outline.
+
+## Earlier overlay spike
 
 Validates the Flutter Desktop windowing, Orca adapter, and paper-doll requirements for the AI 1st Pri. character overlay. Windows and the macOS core path are verified; Linux, mixed-DPI multi-monitor setups, and additional desktop environments remain unverified.
 

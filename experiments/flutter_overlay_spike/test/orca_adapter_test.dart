@@ -56,39 +56,46 @@ void main() {
   test('refreshes a stale terminal handle once before focusing', () async {
     final runner = _StaleHandleRunner();
     final adapter = OrcaAdapter(runner: runner);
-    final session = OrcaSessionSnapshot(
-      worktree: const OrcaWorktreeSnapshot(
-        worktreeId: 'repo::/tmp/worktree',
-        displayName: 'Validation',
-        status: 'working',
-        unread: false,
-        agents: [],
-      ),
-      agent: const OrcaAgentSnapshot(
-        paneKey: 'tab-a:leaf-a',
-        parentPaneKey: null,
-        state: OrcaAgentState.working,
-        agentType: 'codex',
-        prompt: '',
-        taskTitle: null,
-        displayName: null,
-        lastAssistantMessage: null,
-        toolName: null,
-        toolInput: null,
-        interrupted: false,
-        stateStartedAt: 10,
-        updatedAt: 20,
-      ),
-      terminalHandle: 'term-stale',
-    );
-
+    final session = (await adapter.loadSnapshot()).sessions.single;
     await adapter.focusSession(session);
 
     expect(runner.focusedHandles, ['term-stale', 'term-fresh']);
+    expect(runner.reads, 3);
+  });
+
+  for (final receipt in [
+    '{}',
+    'bad json',
+    _json({'navigated': false}),
+    '{"ok":false,"result":{"navigated":true}}',
+  ]) {
+    test('rejects ambiguous switch receipt $receipt after one retry', () async {
+      final runner = _StaleHandleRunner()..receipt = receipt;
+      final adapter = OrcaAdapter(runner: runner);
+      final session = (await adapter.loadSnapshot()).sessions.single;
+      await expectLater(
+        adapter.focusSession(session),
+        throwsA(isA<OrcaAdapterException>()),
+      );
+      expect(runner.focusedHandles, hasLength(2));
+    });
+  }
+
+  test('duplicate live handles prevent any switch', () async {
+    final runner = _StaleHandleRunner();
+    final adapter = OrcaAdapter(runner: runner);
+    final session = (await adapter.loadSnapshot()).sessions.single;
+    runner.duplicate = true;
+    await expectLater(
+      adapter.focusSession(session),
+      throwsA(isA<OrcaAdapterException>()),
+    );
+    expect(runner.focusedHandles, isEmpty);
   });
 }
 
-String _json(Map<String, Object?> result) => jsonEncode({'ok': true, 'result': result});
+String _json(Map<String, Object?> result) =>
+    jsonEncode({'ok': true, 'result': result});
 
 class _FakeRunner implements OrcaCommandRunner {
   _FakeRunner(this.outputs);
@@ -103,6 +110,9 @@ class _FakeRunner implements OrcaCommandRunner {
 }
 
 class _StaleHandleRunner implements OrcaCommandRunner {
+  int reads = 0;
+  bool duplicate = false;
+  String? receipt;
   final List<String> focusedHandles = [];
 
   @override
@@ -110,10 +120,18 @@ class _StaleHandleRunner implements OrcaCommandRunner {
     if (arguments.take(2).join(' ') == 'terminal switch') {
       final handle = arguments[arguments.indexOf('--terminal') + 1];
       focusedHandles.add(handle);
-      if (handle == 'term-stale') {
-        return const OrcaCommandResult(exitCode: 1, stdout: '', stderr: 'stale');
+      if (receipt == null && handle == 'term-stale') {
+        return const OrcaCommandResult(
+          exitCode: 1,
+          stdout: '',
+          stderr: 'stale',
+        );
       }
-      return const OrcaCommandResult(exitCode: 0, stdout: '{}', stderr: '');
+      return OrcaCommandResult(
+        exitCode: 0,
+        stdout: receipt ?? _json({'navigated': true}),
+        stderr: '',
+      );
     }
     if (arguments.join(' ') == 'worktree ps --json') {
       return OrcaCommandResult(
@@ -149,17 +167,23 @@ class _StaleHandleRunner implements OrcaCommandRunner {
       );
     }
     if (arguments.join(' ') == 'terminal list --json') {
+      reads++;
       return OrcaCommandResult(
         exitCode: 0,
         stdout: _json({
           'terminals': [
-            {
-              'handle': 'term-fresh',
-              'worktreeId': 'repo::/tmp/worktree',
-              'tabId': 'tab-a',
-              'leafId': 'leaf-a',
-              'connected': true,
-            },
+            for (var n = 0; n < (duplicate ? 2 : 1); n++)
+              {
+                'handle': reads == 1
+                    ? 'term-cached'
+                    : reads == 2
+                    ? 'term-stale'
+                    : 'term-fresh',
+                'worktreeId': 'repo::/tmp/worktree',
+                'tabId': 'tab-a',
+                'leafId': 'leaf-a',
+                'connected': true,
+              },
           ],
         }),
         stderr: '',

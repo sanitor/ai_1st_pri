@@ -13,6 +13,31 @@ func overlayAcceptsHit(_ point: NSPoint, in bounds: NSRect, regions: [NSRect]) -
 class MainFlutterWindow: NSWindow {
   private let hitTestView = OverlayHitTestView()
 
+  private var tracking: Timer?
+  private var channel: FlutterMethodChannel?
+
+  @objc private func dockPrimary() {
+    guard let bounds = NSScreen.screens.first?.visibleFrame else { return }
+    let width = min(bounds.width, 640)
+    setFrame(NSRect(x: bounds.maxX - width, y: bounds.minY, width: width,
+                    height: bounds.height), display: true)
+  }
+
+  private func beginTracking() {
+    dockPrimary()
+    NotificationCenter.default.addObserver(self, selector: #selector(dockPrimary),
+      name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    tracking = Timer.scheduledTimer(withTimeInterval: 1/60, repeats: true) { [weak self] _ in
+      guard let self, NSEvent.pressedMouseButtons == 0 else { return }
+      let hit = overlayAcceptsHit(self.mouseLocationOutsideOfEventStream,
+        in: self.hitTestView.bounds, regions: self.hitTestView.interactiveRegions)
+      if self.ignoresMouseEvents == hit {
+        self.ignoresMouseEvents = !hit
+        if !hit { self.channel?.invokeMethod("pointerOutside", arguments: nil) }
+      }
+    }
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     flutterViewController.backgroundColor = .clear
@@ -38,7 +63,13 @@ class MainFlutterWindow: NSWindow {
       name: "ai1st/overlay",
       binaryMessenger: flutterViewController.engine.binaryMessenger
     )
+    channel = overlayChannel
     overlayChannel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "dockPrimary" {
+        self?.beginTracking()
+        result(nil)
+        return
+      }
       guard call.method == "setInteractiveRegions" else {
         result(FlutterMethodNotImplemented)
         return
