@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 一小 · 实时教室</title>
+<link rel="stylesheet" href="/live.css">
+<main>
+<header><h1>AI 一小 <span>实时教室</span></h1><output>连接 Orca…</output><button id="refresh">刷新</button></header>
+<nav><button aria-pressed="true">全部</button><button>需要关注</button><button>工作中</button><button>未连接</button></nav>
+<div id="notice" role="status"></div>
+<section></section>
+<p id="empty">正在读取会话…</p>
+<footer>点击学生可切换到对应的 Orca 终端。仅显示会话状态与工作区名称。<a href="http://127.0.0.1:8765/doll/room.html">模拟教室 ↗</a></footer>
+</main>
+<template><button class="seat"><small></small><canvas width="440" height="660"></canvas><strong></strong><span></span></button></template>
+<script src="/heads/head.js"></script><script src="/doll/rig.js"></script><script src="/doll/render.js"></script><script src="/live.js"></script>
+</html>
