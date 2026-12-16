@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 一小 · 绿衣同学</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f3eb;color:#40372f;font:15px system-ui}
+main{max-width:840px;margin:5vh auto;padding:20px}
+header,nav,section{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:24px;margin:0}small{font-size:13px;color:#746a59}
+article{background:#fffefa;border-radius:22px;margin:22px 0;padding:20px;box-shadow:0 5px 20px #57391209}
+section{justify-content:space-evenly;gap:0;background:#f3eddf;border-radius:14px;padding:24px 0;overflow:auto}
+section.dark{background:#253038}
+canvas{display:block;height:150px;width:auto}
+nav{margin-top:18px;justify-content:center}
+button{font:inherit;border:none;background:#eeeae0;color:inherit;border-radius:18px;padding:7px 15px;cursor:pointer}
+button[aria-pressed=true]{background:#535d32;color:white}
+figure{margin:0;text-align:center}figcaption{margin:10px 0;color:#817764;font-size:13px}
+aside{display:flex;justify-content:space-evenly;flex-wrap:wrap}
+</style>
+<main>
+<header><h1>AI 一小 · 绿衣同学</h1><small>M1.1　/　五种会话状态</small></header>
+<article>
+<section><canvas id="stage" width="440" height="660"></canvas></section>
+<nav id="poses"><button>空闲</button><button>写字</button><button>举手</button><button>完成</button><button>失败</button><button>抬头</button><button>循环播放</button></nav>
+<nav id="sizes"><button>120 px</button><button>150 px</button><button>180 px</button><button>330 px</button><button id="dark">深色背景</button></nav>
+<nav><button id="pause">暂停</button><button id="step">下一帧</button><strong id="state"></strong><output></output></nav>
+</article>
+<aside></aside>
+</main>
+<script>
+const atlas = new Image()
+const reach = new Image()
+const stage = document.querySelector('#stage')
+const poses = [...document.querySelectorAll('#poses button')]
+const sizes = [...document.querySelectorAll('#sizes button:not(#dark)')]
+const writing = new Image()
+// Anchor each desk at x=220. The notebook and hands change, the furniture stays fixed.
+function render(center,source=atlas) {
+  const frame = document.createElement('canvas')
+  frame.width = 440
+  frame.height = 660
+  const ctx = frame.getContext('2d')
+  const draw = (x,image) => ctx.drawImage(image,x-220,26,440,660,0,0,440,660)
+  draw(374,atlas)
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(0,0)
+  for (const [x,y] of [[440,0],[440,357],[354,357],[344,386],[329,390],
+    [319,425],[107,425],[99,387],[80,372],[0,363]]) ctx.lineTo(x,y)
+  ctx.closePath()
+  ctx.clip()
+  ctx.clearRect(0,0,440,660)
+  draw(center,source)
+  // Keep the deposited pencil horizontal during the final lift.
+  ctx.restore()
+  if (center === 1783) ctx.drawImage(reach,1657,397,181,73,60,371,181,73)
+  return frame
+}
+function patch(base,center,outline) {
+  const frame=base.cloneNode()
+  const ctx=frame.getContext('2d')
+  ctx.drawImage(base,0,0)
+  ctx.beginPath()
+  for(const [x,y] of outline) ctx.lineTo(x,y)
+  ctx.closePath()
+  ctx.clip()
+  ctx.clearRect(0,0,440,660)
+  ctx.drawImage(writing,center-220,26,440,660,0,0,440,660)
+  return frame
+}
+function blink(base,x,y) {
+  const frame=base.cloneNode()
+  const ctx=frame.getContext('2d')
+  ctx.drawImage(base,0,0)
+  for(const [sx,offset] of [[1756,0],[1847,87]]) {
+    ctx.drawImage(writing,sx-20,239,40,40,x+offset-20,y-20,40,40)
+  }
+  return frame
+}
+
+const moods=new Image(), changes=new Image()
+// Align the painted desk edge at y=456 and retain the original desk front and feet.
+function emotion(sheet,center,width) {
+  const frame=render(374)
+  const ctx=frame.getContext('2d')
+  ctx.clearRect(0,0,440,455)
+  ctx.drawImage(sheet,center-width/2,18,width,463,0,0,440,455)
+  return frame
+}
+function buildFrames() {
+  const down=render(374), look=render(1081), up=render(1783)
+  // Follow the left sleeve and notebook fold, retaining the original face.
+  const sleeve=[[0,250],[111,250],[147,269],[175,292],[200,309],
+    [201,427],[82,427],[0,427]]
+  return {
+    down,look,up,
+    idle:emotion(moods,377,456), doze:emotion(changes,377,456),
+    done:emotion(moods,1086,472), book:emotion(changes,1085,472),
+    failed:emotion(moods,1800,472), tired:emotion(changes,1801,472),
+    left:patch(down,1095,sleeve),
+    right:patch(down,372,sleeve),
+    lift:patch(down,1812,[[0,0],[440,0],[440,285],[308,293],[203,318],
+      [153,302],[121,251],[0,246]]),
+    eyes:blink(look,173,206),
+    wait:blink(up,182,191),
+    put:render(367,reach), free:render(1091,reach), raise:render(1817,reach)
+  }
+}
+const strokes=[
+  ['left',210],['down',155],['right',310],['down',150],['right',180],
+  ['down',230],['right',210],['down',480]
+]
+const read=[['look',1350],['eyes',110],['look',1700]]
+const ask=[['up',1170],['wait',110],['up',1330]]
+const hand=[['put',185],['free',110],['raise',100]]
+const idle=[['idle',1650],['doze',165],['idle',950]]
+const completed=[['book',360],['done',2800]]
+const failed=[['tired',650],['failed',2550]]
+const back=hand.slice().reverse()
+const loop=[...idle,['put',200],['look',310],['lift',115],...strokes,
+  ['lift',115],['look',680],...hand,...ask,...back,['look',420],['lift',120],
+  ...strokes,['lift',120],['look',300],['put',180],...completed,['book',240],
+  ['put',180],['look',320],['lift',120],...strokes,['put',190],...failed,
+  ['tired',380],['put',230]]
+const tracks=[idle,strokes,ask,completed,failed,read,loop]
+function select(group,index) {
+  group.forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
+}
+function start() {
+  const frames=buildFrames()
+  for(const [i,key] of ['idle','down','up','done','failed'].entries()) {
+    const figure=document.createElement('figure')
+    const caption=document.createElement('figcaption')
+    caption.textContent=poses[i].textContent+' · 150 px'
+    figure.append(frames[key],caption)
+    document.querySelector('aside').append(figure)
+  }
+  const pause=document.querySelector('#pause')
+  const ctx=stage.getContext('2d')
+  let track,position,timer,intro
+  function display(playing) {
+    clearTimeout(timer)
+    const [key,ms]=track[position]
+    const label=poses[tracks.slice(0,-1).findIndex(t=>t.some(([name])=>name===key))]?.textContent??"放笔抬手"
+    document.querySelector("#state").textContent=key==="lift"?"抬头":label
+    stage.setAttribute("aria-label",document.querySelector("#state").textContent)
+    ctx.clearRect(0,0,440,660)
+    ctx.drawImage(frames[key],0,0)
+    document.querySelector('output').textContent=(position+1)+' / '+track.length
+    pause.textContent=playing?'暂停':'播放'
+    timer=playing?setTimeout(()=>advance(true),ms):null
+  }
+  function advance(playing) {
+    position=position+1===track.length?intro:position+1
+    display(playing)
+  }
+  function play(i,playing=true) {
+    select(poses,i)
+    const entering=[
+      [['put',170]], [['look',210],['lift',110]], [['look',210],...hand],
+      [['put',180]], [['put',180]], []
+    ]
+    const exit={
+      up:back,wait:back,done:[['book',180]],failed:[['tired',190]],
+      down:[['lift',115]],left:[['down',120],['lift',115]],right:[['down',120],['lift',115]]
+    }
+    const previous=track?.[position][0]
+    const lead=previous && i!==6 ? [...(exit[previous]??[]),...entering[i]] : []
+    intro=lead.length
+    track=[...lead,...tracks[i]]
+    position=0
+    display(playing)
+  }
+  pause.onclick=()=>display(timer===null)
+  document.querySelector('#step').onclick=()=>advance(false)
+  poses.forEach((button,i)=>button.onclick=()=>play(i))
+  sizes.forEach((button,i)=>button.onclick=()=>{
+    select(sizes,i)
+    stage.style.height=parseInt(button.textContent)+'px'
+  })
+  document.querySelector('#dark').onclick=e=>{
+    e.target.setAttribute('aria-pressed',document.querySelector('section').classList.toggle('dark'))
+  }
+  sizes[1].click()
+  play(6,!matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
+function loadSheet(image,url) {
+  return new Promise((resolve,reject)=>{
+    image.onload=resolve
+    image.onerror=reject
+    image.src=url
+  })
+}
+Promise.all([
+  loadSheet(moods,'moods.png'),
+  loadSheet(changes,'changes.png'),
+  loadSheet(atlas,'olive.png'),
+  loadSheet(reach,'reach.png'),
+  loadSheet(writing,'writing.png')
+]).then(start).catch(()=>{
+  document.querySelector('output').textContent='动作图加载失败，请刷新重试'
+})
+</script>
+</html>
