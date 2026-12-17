@@ -201,15 +201,7 @@ bool FlutterWindow::OnCreate() {
       flutter_view_handle_, GWLP_WNDPROC,
       reinterpret_cast<LONG_PTR>(&FlutterWindow::ChildWindowProc)));
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
-  });
-
-  // Flutter can complete the first frame before the "show window" callback is
-  // registered. The following call ensures a frame is pending to ensure the
-  // window is shown. It is a no-op if the first frame hasn't completed yet.
-  flutter_controller_->ForceRedraw();
-
+  // Dart shows the window after configuring transparency and docking.
   return true;
 }
 
@@ -260,12 +252,19 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     POINT cursor;
     if (GetCursorPos(&cursor) && ScreenToClient(hwnd, &cursor)) {
       const auto style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-      const auto next = IsInteractivePoint(cursor)
+      RECT bounds{};
+      GetClientRect(hwnd, &bounds);
+      // Outside the overlay, stay ready for direct clicks and assistive
+      // technology. Do not interrupt an active drag across a transparent gap.
+      const bool receive = !PtInRect(&bounds, cursor) ||
+                           GetCapture() == flutter_view_handle_ ||
+                           IsInteractivePoint(cursor);
+      const auto next = receive
           ? style & ~WS_EX_TRANSPARENT
           : style | WS_EX_TRANSPARENT | WS_EX_LAYERED;
       if (style != next) {
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
-        if (!(style & WS_EX_LAYERED)) {
+        if (!(style & WS_EX_LAYERED) && (next & WS_EX_LAYERED)) {
           SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
         }
       }

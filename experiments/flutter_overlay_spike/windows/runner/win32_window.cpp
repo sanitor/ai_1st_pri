@@ -135,7 +135,7 @@ bool Win32Window::Create(const std::wstring& title,
   double scale_factor = dpi / 96.0;
 
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
+      window_class, title.c_str(), WS_POPUP,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -144,7 +144,17 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
-  UpdateTheme(window);
+  // The overlay is transparent across most of the primary work area.
+  // Windows 11 can still paint a rounded outline on borderless windows.
+  // Older DWM versions ignore these Windows 11 attributes.
+  constexpr DWORD kCornerPreference = 33;
+  constexpr DWORD kBorderColor = 34;
+  const DWORD noRound = 1;  // DWMWCP_DONOTROUND
+  const COLORREF noBorder = 0xfffffffe;  // DWMWA_COLOR_NONE
+  DwmSetWindowAttribute(window, kCornerPreference, &noRound, sizeof(noRound));
+  DwmSetWindowAttribute(window, kBorderColor, &noBorder, sizeof(noBorder));
+  const DWMNCRENDERINGPOLICY policy = DWMNCRP_DISABLED;
+  DwmSetWindowAttribute(window, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy));
 
   return OnCreate();
 }

@@ -19,7 +19,7 @@
 
 **安装 Alpha** 时，请先启动 Orca 并启用 CLI。下载适用于 Apple Silicon 和 Intel 的通用 DMG，打开后将应用拖入「应用程序」。发布页提供 SHA-256 校验文件。当前安装包使用 Apple Development 证书签名，尚未公证，macOS 可能会阻止启动。
 
-以下介绍的是**当前源码版**。Windows 支持已列入[后续计划](docs/technical-design.md)。
+[Windows x64 Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) 支持下列功能。完整解压 ZIP，运行 `ai_1st_school_overlay.exe`。此版本未签名，需要 Visual C++ x64 运行库。
 
 ## 看懂小教室
 
@@ -69,6 +69,14 @@
 主版本不同会报错并阻止连接，次版本不同会警告但可继续使用，仅补丁版本不同不提示。如果没有学生出现，请检查所选服务是否启动、项目中是否有活跃会话，以及是否开启了「仅显示需关注」。[查看接入说明和实机验证记录](docs/orchestrators.md)。
 
 ## 从源码运行
+
+Windows 需要 Visual Studio 的「使用 C++ 的桌面开发」工作负载和 Flutter 3.44.8。在仓库根目录执行以下命令。
+
+```powershell
+cd experiments/flutter_overlay_spike
+flutter pub get --enforce-lockfile
+flutter run -d windows
+```
 
 在 Mac 上安装 Xcode 和支持 macOS 桌面的 Flutter，CI 使用 Flutter 3.44.3。启动所选编排器后，在仓库根目录运行以下命令。
 

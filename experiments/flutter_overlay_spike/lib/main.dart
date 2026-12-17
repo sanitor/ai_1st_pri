@@ -33,6 +33,10 @@ Future<void> main() async {
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.windows;
   windowManager.waitUntilReadyToShow(options, () async {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      await windowManager.setAsFrameless();
+      await windowManager.setHasShadow(false);
+    }
     if (nativeOverlay) {
       await _overlayChannel.invokeMethod('dockPrimary');
     } else {
