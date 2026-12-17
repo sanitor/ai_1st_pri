@@ -8,7 +8,7 @@
 PRODUCT_NAME = ai_1st_school_overlay
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.example.ai1stSchoolOverlay
+PRODUCT_BUNDLE_IDENTIFIER = io.github.sanitor.ai1stpri
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 AI 1st Pri. contributors. All rights reserved.

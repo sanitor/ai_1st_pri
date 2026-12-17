@@ -86,6 +86,16 @@ class MainFlutterWindow: NSWindow {
   }
 
   override func awakeFromNib() {
+    let prefs = UserDefaults.standard
+    if !prefs.bool(forKey: "migratedPrototypeSettings") {
+      let prototype = prefs.persistentDomain(forName: "com.example.ai1stSchoolOverlay")
+      for key in ["classroomZoom", "classroomAttentionOnly", "classroomWardrobe.v1"] {
+        if prefs.object(forKey: key) == nil, let value = prototype?[key] {
+          prefs.set(value, forKey: key)
+        }
+      }
+      prefs.set(true, forKey: "migratedPrototypeSettings")
+    }
     let flutterViewController = FlutterViewController()
     flutterViewController.backgroundColor = .clear
     flutterViewController.mouseTrackingMode = .always

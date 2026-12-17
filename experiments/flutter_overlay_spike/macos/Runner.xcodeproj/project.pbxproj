@@ -395,7 +395,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.ai1stSchoolOverlay.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.sanitor.ai1stpri.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ai_1st_school_overlay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ai_1st_school_overlay";
@@ -409,7 +409,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.ai1stSchoolOverlay.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.sanitor.ai1stpri.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ai_1st_school_overlay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ai_1st_school_overlay";
@@ -423,7 +423,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.ai1stSchoolOverlay.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.sanitor.ai1stpri.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ai_1st_school_overlay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ai_1st_school_overlay";
