@@ -5,7 +5,7 @@ Push-Location "$root/experiments/flutter_overlay_spike"
 try {
   $line = Select-String -Path pubspec.yaml -Pattern '^version: (\d+\.\d+\.\d+)\+(\d+)$'
   $version = $line.Matches[0].Groups[1].Value
-  if ($Tag -and $Tag -cne "windows-v$version") { throw "Expected windows-v$version" }
+  if ($Tag -and $Tag -cne "v$version") { throw "Expected v$version" }
   flutter build windows --release --no-pub
   if ($LASTEXITCODE) { throw 'Flutter build failed' }
   $release = 'build/windows/x64/runner/Release'

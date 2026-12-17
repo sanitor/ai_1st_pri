@@ -1,0 +1,120 @@
+name: Desktop CI and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: '3.44.8'
+          cache: true
+      - run: node experiments/m0/doll/test.cjs
+      - run: node --test experiments/orca_live/test.cjs
+      - name: Check locked dependencies, analyze and test
+        working-directory: experiments/flutter_overlay_spike
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dart analyze --fatal-infos
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter test --no-pub -r expanded
+      - name: Build and launch the extracted x64 package
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./scripts/package-windows.ps1 -Tag $env:GITHUB_REF_NAME
+          } else {
+            ./scripts/package-windows.ps1
+          }
+          Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-x64
+          path: dist/*.zip*
+          if-no-files-found: error
+          retention-days: 7
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: '3.44.3'
+          cache: true
+      - name: Check motion and browser adapter
+        run: |
+          node experiments/m0/doll/test.cjs
+          node --test experiments/orca_live/test.cjs
+      - name: Resolve locked dependencies and test Flutter
+        working-directory: experiments/flutter_overlay_spike
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze --fatal-infos
+          flutter test --no-pub -r expanded
+      - name: Test native hit regions
+        working-directory: experiments/flutter_overlay_spike
+        run: |
+          flutter build macos --debug --no-pub
+          xcodebuild -project macos/Runner.xcodeproj -scheme Runner -configuration Debug \
+            -destination "platform=macOS,arch=$(uname -m)" test -quiet
+      - name: Build and verify universal disk image
+        run: |
+          version=$(awk '/^version: / {split($2,a,"+");print "v"a[1]}' experiments/flutter_overlay_spike/pubspec.yaml)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then [[ "$GITHUB_REF_NAME" == "$version" ]]; fi
+          SIGN_IDENTITY=- scripts/package-macos.sh "$version"
+          (cd dist && ../scripts/verify-macos.sh "$version" --ad-hoc)
+          cat dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: macos-universal
+          path: dist/*.dmg*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [windows, macos]
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: windows-x64
+          path: dist
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: macos-universal
+          path: dist
+      - name: Verify both packages and publish one Alpha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS_SIGNING_CERT_SHA1: ${{ vars.MACOS_SIGNING_CERT_SHA1 }}
+        run: bash scripts/release-desktop.sh "$GITHUB_REF_NAME"

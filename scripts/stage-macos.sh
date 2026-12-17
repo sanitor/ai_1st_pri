@@ -19,5 +19,5 @@ scripts/package-macos.sh "$tag"
 git diff --exit-code
 file="dist/AI-1st-Pri-$tag-macOS-universal.dmg"
 gh release create "$tag" --draft --prerelease --target "$sha" \
-  --title "AI 一小 $tag · macOS Alpha" --notes-file "$notes" "$file" "$file.sha256"
+  --title "AI 一小 $tag · Windows + macOS Alpha" --notes-file "$notes" "$file" "$file.sha256"
 echo "Draft uploaded. Push tag $tag at $sha to trigger the release checks."

@@ -2,8 +2,9 @@
 # Verify a locally signed release before publishing it.
 set -euo pipefail
 tag=${1:?version tag required}
-cert=${MACOS_SIGNING_CERT_SHA1:?expected signing certificate fingerprint required}
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$cert" =~ ^[a-fA-F0-9]{40}$ ]]
+cert=${MACOS_SIGNING_CERT_SHA1:-}
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+if [[ ${2:-} != --ad-hoc ]]; then [[ "$cert" =~ ^[a-fA-F0-9]{40}$ ]]; fi
 file="AI-1st-Pri-$tag-macOS-universal.dmg"
 expected="$(shasum -a 256 "$file")"
 [[ "$expected" == "$(cat "$file.sha256")" ]]
@@ -14,7 +15,13 @@ cleanup() {
   rmdir "$tmp/mnt" "$tmp" 2>/dev/null || true
 }
 trap cleanup EXIT
+mode=${2:-}
 verify_signature() {
+  if [[ "$mode" == --ad-hoc ]]; then
+    codesign --verify --strict "$1"
+    codesign -dv "$1" 2>&1 | grep -q '^Signature=adhoc$'
+    return
+  fi
   codesign --verify --strict --verbose=1 -R="certificate leaf = H\"$cert\"" "$1"
 }
 verify_signature "$file"

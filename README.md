@@ -98,4 +98,4 @@ flutter run -d macos
 
 For development, run `dart analyze --fatal-infos` and `flutter test` in the same directory. Regenerate these images on macOS with `flutter test tool/readme_test.dart`. The [screenshot tool](experiments/flutter_overlay_spike/tool/readme_test.dart) renders only an isolated Flutter widget tree with sample data.
 
-[Flutter project](experiments/flutter_overlay_spike/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Windows CI/CD](.github/workflows/windows.yml) · [macOS release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)
+[Flutter project](experiments/flutter_overlay_spike/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [Release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)

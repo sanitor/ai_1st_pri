@@ -98,4 +98,4 @@ flutter run -d macos
 
 开发时在同一目录运行 `dart analyze --fatal-infos` 和 `flutter test`。在 macOS 上运行 `flutter test tool/readme_test.dart` 可重新生成中英文截图。[截图工具](experiments/flutter_overlay_spike/tool/readme_test.dart)只渲染使用虚构数据的 Flutter 界面，不采集桌面。
 
-[Flutter 工程](experiments/flutter_overlay_spike/) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [Windows CI/CD](.github/workflows/windows.yml) · [macOS 发布清单](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)
+[Flutter 工程](experiments/flutter_overlay_spike/) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [跨平台发布清单](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)
