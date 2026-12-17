@@ -20,6 +20,8 @@ abstract class LinkedAdapter implements SessionAdapter {
     _closed = true;
   }
 
+  Future<Uri> resolveLink(Uri uri) async => uri;
+
   @override
   Future<void> focusSession(SessionSnapshot session) async {
     if (_closed || session.source != source || session.link == null) {
@@ -30,7 +32,9 @@ abstract class LinkedAdapter implements SessionAdapter {
     if (_closed || current.link != session.link) {
       throw const SourceUnavailable();
     }
-    await openLink(current.link!);
+    final target = await resolveLink(current.link!);
+    if (closed) throw const SourceUnavailable();
+    await openLink(target);
   }
 }
 

@@ -91,10 +91,63 @@ void main() {
       expect(reads, 2);
       expect(
         opened.single.toString(),
-        'http://127.0.0.1:${server.port}/#/v1/projects/p/workspaces/w/chats/chat%200',
+        'http://localhost:${server.port}/#/v1/projects/p/workspaces/w/chats/chat%200',
       );
     },
   );
+  test('ThinkRail on macOS may bind only IPv6 localhost', () async {
+    final server = await HttpServer.bind(
+      InternetAddress.loopbackIPv6,
+      0,
+      v6Only: true,
+    );
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add(
+        jsonEncode({
+          'channel': 'server.welcome',
+          'data': {'projects': []},
+        }),
+      );
+      await for (final raw in socket) {
+        socket.add(
+          jsonEncode({
+            'id': jsonDecode(raw as String)['id'],
+            'ok': true,
+            'result': [],
+          }),
+        );
+      }
+    });
+    final adapter = ThinkRailAdapter(port: server.port);
+    addTearDown(adapter.close);
+    expect((await adapter.loadSnapshot()).sessions, isEmpty);
+  });
+
+  test(
+    'T3 uses a paired local origin only for the matching environment',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var environment = 'other';
+      server.listen((request) async {
+        expect(request.uri.path, '/.well-known/t3/environment');
+        request.response.write(jsonEncode({'environmentId': environment}));
+        await request.response.close();
+      });
+      final adapter = T3CodeAdapter([], port: server.port);
+      addTearDown(adapter.close);
+      final link = Uri.parse('https://app.t3.codes/threads/env/mcp%3Aone');
+      expect(await adapter.resolveLink(link), link);
+      environment = 'env';
+      expect(
+        (await adapter.resolveLink(link)).toString(),
+        'http://127.0.0.1:${server.port}/threads/env/mcp%3Aone',
+      );
+    },
+  );
+
   test(
     'T3 uses exact project arguments and rejects unsafe or changed links',
     () async {
@@ -115,6 +168,7 @@ echo '[{"threadId":"one","projectId":"p","status":"completed","link":"$url"},{"t
       final adapter = T3CodeAdapter(
         ['/Users/test/My Project'],
         executable: cli.path,
+        port: 0,
         openLink: (url) async {
           opened.add(url);
         },

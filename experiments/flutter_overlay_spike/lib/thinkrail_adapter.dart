@@ -31,10 +31,11 @@ class ThinkRailAdapter extends LinkedAdapter {
     final client = HttpClient()..findProxy = (_) => 'DIRECT';
     _clients.add(client);
     WebSocket? active;
+    StreamIterator<dynamic>? incoming;
     var expired = false;
     Future<SessionList> fetch() async {
       final ws = await WebSocket.connect(
-        'ws://127.0.0.1:$port/ws?protocol=147',
+        'ws://localhost:$port/ws?protocol=147',
         customClient: client,
       );
       if (closed || expired) {
@@ -44,6 +45,7 @@ class ThinkRailAdapter extends LinkedAdapter {
       active = ws;
       _sockets.add(ws);
       final frames = StreamIterator(ws);
+      incoming = frames;
       Future<Map> receive(String key, String value) async {
         while (await frames.moveNext()) {
           final frame = frames.current;
@@ -138,7 +140,7 @@ class ThinkRailAdapter extends LinkedAdapter {
               agents: [agent],
             ),
             completionUnread: state['completionUnread'] as bool?,
-            link: Uri.parse('http://127.0.0.1:$port/#/v1/$route'),
+            link: Uri.parse('http://localhost:$port/#/v1/$route'),
           ),
         );
       }
@@ -149,6 +151,8 @@ class ThinkRailAdapter extends LinkedAdapter {
       return await fetch().timeout(const Duration(seconds: 5));
     } finally {
       expired = true;
+      // StreamIterator pauses after each reply. Release it so the peer can close.
+      unawaited(incoming?.cancel());
       _sockets.remove(active);
       if (active != null) unawaited(active!.close());
       _clients.remove(client);

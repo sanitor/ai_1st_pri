@@ -102,7 +102,31 @@ void main() {
     expect(runner.reads, 3);
   });
 
+  test('Orca 1.4.232 nested focus receipt succeeds without retry', () async {
+    final runner = _StaleHandleRunner()
+      ..receipt = _json({
+        'focus': {
+          'navigated': true,
+          'handle': 'term-stale',
+          'worktreeId': 'repo::/tmp/worktree',
+        },
+      });
+    final adapter = OrcaAdapter(runner: runner);
+    await adapter.focusSession((await adapter.loadSnapshot()).sessions.single);
+    expect(runner.focusedHandles, ['term-stale']);
+  });
+
   for (final receipt in [
+    _json({
+      'focus': {'navigated': true, 'handle': 'other'},
+    }),
+    _json({
+      'focus': {'navigated': true, 'worktreeId': 'other'},
+    }),
+    _json({
+      'focus': {'navigated': false},
+      'navigated': true,
+    }),
     '{}',
     'bad json',
     _json({'navigated': false}),

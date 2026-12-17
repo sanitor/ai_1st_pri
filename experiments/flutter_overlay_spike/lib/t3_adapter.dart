@@ -1,6 +1,9 @@
-import 'cli_commands.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'cli_commands.dart';
 import 'linked_adapter.dart';
 import 'session.dart';
 
@@ -8,10 +11,13 @@ class T3CodeAdapter extends LinkedAdapter {
   T3CodeAdapter(
     this.folders, {
     this.executable,
+    this.port = 3773,
     OpenLink openLink = openMacLink,
   }) : super(openLink);
   final List<String> folders;
   final String? executable;
+  final int port;
+  HttpClient? _discovery;
   final _commands = CliCommands();
   @override
   SessionSource get source => SessionSource.t3code;
@@ -19,6 +25,42 @@ class T3CodeAdapter extends LinkedAdapter {
   void close() {
     super.close();
     _commands.cancel();
+    _discovery?.close(force: true);
+  }
+
+  // A local browser session and app.t3.codes have separate pairing state.
+  // Only substitute a loopback origin when the same environment is serving it.
+  @override
+  Future<Uri> resolveLink(Uri uri) async {
+    if (uri.scheme != 'https') return uri;
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    _discovery = client;
+    final origin = Uri.http('127.0.0.1:$port', '/.well-known/t3/environment');
+    Future<Uri> resolve() async {
+      final request = await client.getUrl(origin);
+      request.followRedirects = false;
+      final response = await request.close();
+      if (response.statusCode != 200) return uri;
+      final bytes = BytesBuilder();
+      await for (final chunk in response) {
+        if (bytes.length + chunk.length > 65536) return uri;
+        bytes.add(chunk);
+      }
+      final data = jsonDecode(utf8.decode(bytes.takeBytes()));
+      if (data is! Map || data['environmentId'] != uri.pathSegments[1]) {
+        return uri;
+      }
+      return uri.replace(scheme: 'http', host: origin.host, port: port);
+    }
+
+    try {
+      return await resolve().timeout(const Duration(seconds: 1));
+    } on Exception {
+      return uri;
+    } finally {
+      client.close(force: true);
+      _discovery = null;
+    }
   }
 
   String get _binary {

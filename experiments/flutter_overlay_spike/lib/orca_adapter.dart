@@ -245,8 +245,16 @@ class OrcaAdapter implements SessionAdapter {
       if (result.exitCode != 0) continue;
       try {
         final envelope = _jsonObject(jsonDecode(result.stdout));
-        if (envelope['ok'] == true &&
-            _resultObject(envelope)['navigated'] == true) {
+        if (envelope['ok'] != true) continue;
+        final payload = _resultObject(envelope);
+        // Orca 1.4.232 nests its receipt under result.focus.
+        final focus = payload.containsKey('focus')
+            ? _jsonObject(payload['focus'])
+            : payload;
+        if (focus['navigated'] == true &&
+            (!focus.containsKey('handle') || focus['handle'] == handle) &&
+            (!focus.containsKey('worktreeId') ||
+                focus['worktreeId'] == session.worktree.worktreeId)) {
           return;
         }
       } on FormatException {
