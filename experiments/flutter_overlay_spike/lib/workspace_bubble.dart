@@ -52,12 +52,14 @@ class WorkspaceBubble extends StatelessWidget {
     required this.project,
     required this.workspace,
     required this.count,
+    required this.attentionCount,
     required this.attention,
     required this.detail,
     required this.summary,
   });
-  final String project, workspace, detail, summary;
-  final int count;
+  final String project, workspace, detail;
+  final String? summary;
+  final int count, attentionCount;
   final bool attention;
   @override
   Widget build(BuildContext context) => CustomPaint(
@@ -67,10 +69,23 @@ class WorkspaceBubble extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            count > 1 ? '$project · $count 人' : project,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  project,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (count > 1) Text(' · $count 人'),
+              if (count > 1 && attentionCount > 0)
+                Text(
+                  ' · $attentionCount 人需关注',
+                  style: const TextStyle(color: Color(0xff94461c)),
+                ),
+            ],
           ),
           Text(
             workspace,
@@ -84,17 +99,19 @@ class WorkspaceBubble extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 11, color: Color(0xff395774)),
           ),
-          const SizedBox(height: 5),
-          Text(
-            summary,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.38,
-              fontWeight: FontWeight.w500,
+          if (summary != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              summary!,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.38,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     ),

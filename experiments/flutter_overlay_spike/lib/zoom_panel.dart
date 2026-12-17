@@ -6,13 +6,15 @@ class ZoomPanel extends StatelessWidget {
     required this.zoom,
     required this.onAppearance,
     required this.compact,
+    required this.showSummary,
+    required this.onSummaryChanged,
     required this.onCompactChanged,
     required this.onChanged,
     required this.onClose,
   });
   final VoidCallback? onAppearance;
-  final bool compact;
-  final ValueChanged<bool> onCompactChanged;
+  final bool compact, showSummary;
+  final ValueChanged<bool> onCompactChanged, onSummaryChanged;
   final double zoom;
   final ValueChanged<double> onChanged;
   final VoidCallback onClose;
@@ -92,20 +94,25 @@ class ZoomPanel extends StatelessWidget {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              const Expanded(child: Text('仅显示需关注')),
-              Switch(
-                value: compact,
-                onChanged: onCompactChanged,
-                activeTrackColor: const Color(0xff83542b),
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ],
+        for (final (key, label, enabled, change) in [
+          ('compact', '仅显示需关注', compact, onCompactChanged),
+          ('summary', '悬停显示任务摘要', showSummary, onSummaryChanged),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Expanded(child: Text(label)),
+                Switch(
+                  key: ValueKey(key),
+                  value: enabled,
+                  onChanged: change,
+                  activeTrackColor: const Color(0xff83542b),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ],
+            ),
           ),
-        ),
         const Divider(height: 2, color: Color(0x44754f34)),
         InkWell(
           onTap: onAppearance,

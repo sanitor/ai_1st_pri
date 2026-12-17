@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:ai_1st_school_overlay/classroom.dart';
@@ -53,8 +54,12 @@ class MockOrca extends OrcaAdapter {
   bool fail = false;
   Object? disconnected;
   List<Seat>? rows;
+  int loads = 0;
+  Future<OrcaSnapshot>? delayed;
   @override
   Future<OrcaSnapshot> loadSnapshot() async {
+    loads++;
+    if (delayed != null) return delayed!;
     if (disconnected != null) throw disconnected!;
     return OrcaSnapshot(
       sessions:
@@ -110,6 +115,124 @@ void main() {
     cheeks: 0,
     glasses: 0,
   );
+  testWidgets(
+    'wake refreshes immediately and discards late pre-sleep snapshots',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      final adapter = MockOrca()..rows = [seat('old', 1, 'working')];
+      await t.pumpWidget(DesktopClassroom(rig: rig, adapter: adapter));
+      await t.pump();
+      Future<void> event(String name) async {
+        await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'ai1st/overlay',
+          const StandardMethodCodec().encodeMethodCall(MethodCall(name)),
+          null,
+        );
+        await t.pump();
+      }
+
+      final stale = Completer<OrcaSnapshot>();
+      adapter.delayed = stale.future;
+      await t.pump(const Duration(seconds: 3));
+      expect(adapter.loads, 2);
+      await event('systemSleep');
+      await t.pump(const Duration(seconds: 15));
+      expect(adapter.loads, 2);
+      final fresh = Completer<OrcaSnapshot>();
+      adapter.delayed = fresh.future;
+      await event('systemWake');
+      expect(adapter.loads, 3);
+      await t.tap(find.byType(Doll));
+      expect(adapter.focused, isNull);
+      adapter.delayed = null;
+      adapter.rows = [seat('new', 2, 'waiting')];
+      fresh.complete(OrcaSnapshot(sessions: adapter.rows!));
+      await t.pump();
+      await t.pump();
+      expect(find.text('new'), findsOneWidget);
+      stale.complete(OrcaSnapshot(sessions: [seat('old', 1, 'working')]));
+      await t.pump();
+      expect(find.text('old'), findsNothing);
+      await t.pump(const Duration(seconds: 3));
+      expect(adapter.loads, 4);
+      await t.tap(find.byType(Doll));
+      await t.pump();
+      expect(adapter.focused, 'term2');
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'summary setting persists and hides excerpts while retaining attention status',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      final prefs = TestPreferences();
+      final adapter = MockOrca()
+        ..rows = [
+          seat(
+            'feature',
+            1,
+            'working',
+            project: 'Garden',
+            repoId: 'x',
+            prompt: 'secret prompt',
+            toolName: 'Edit',
+          ),
+          seat(
+            'review',
+            2,
+            'done',
+            project: 'Garden',
+            repoId: 'x',
+            unread: true,
+            reply: 'secret result',
+          ),
+        ];
+      Future<void> launch() async {
+        await t.pumpWidget(
+          DesktopClassroom(
+            rig: rig,
+            adapter: adapter,
+            settings: await ClassroomSettings.load(prefs),
+            preferences: prefs,
+          ),
+        );
+        await t.pump();
+      }
+
+      await launch();
+      await t.tap(find.byIcon(Icons.settings_outlined));
+      await t.pump();
+      final toggle = find.byKey(const ValueKey('summary'));
+      expect(t.widget<Switch>(toggle).value, isTrue);
+      await t.tap(toggle);
+      await t.pump();
+      expect((await ClassroomSettings.load(prefs)).showSummary, isFalse);
+      await t.pumpWidget(const SizedBox.shrink());
+      await launch();
+      await t.tap(find.byType(Doll));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 250));
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(1, 1));
+      for (final id in ['review:tab:2', 'feature:tab:1']) {
+        await mouse.moveTo(t.getCenter(find.byKey(ValueKey(id))));
+        await t.pump();
+        expect(find.textContaining('1 人需关注'), findsOneWidget);
+        expect(find.textContaining('secret'), findsNothing);
+        expect(find.textContaining('Edit'), findsNothing);
+        expect(
+          t.widget<WorkspaceBubble>(find.byType(WorkspaceBubble)).summary,
+          isNull,
+        );
+      }
+      await mouse.removePointer();
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets(
     'offline seats cannot switch, polling recovers after runtime restart',
     (t) async {
@@ -433,17 +556,23 @@ void main() {
     }
 
     await launch();
-    expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
-    await t.tap(find.byType(Switch));
+    expect(
+      t.widget<Switch>(find.byKey(const ValueKey('compact'))).value,
+      isFalse,
+    );
+    await t.tap(find.byKey(const ValueKey('compact')));
     await t.pump();
     await t.tapAt(t.getTopLeft(find.byType(Slider)) + const Offset(17, 14));
     await t.pump();
     await t.pumpWidget(const SizedBox.shrink());
     await launch();
-    expect(t.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(
+      t.widget<Switch>(find.byKey(const ValueKey('compact'))).value,
+      isTrue,
+    );
     expect(t.widget<Slider>(find.byType(Slider)).value, .6);
     expect(find.byType(Doll), findsOneWidget);
-    await t.tap(find.byType(Switch));
+    await t.tap(find.byKey(const ValueKey('compact')));
     await t.pump();
     expect((await ClassroomSettings.load(prefs)).compact, isFalse);
     await t.pumpWidget(const SizedBox.shrink());
@@ -627,7 +756,7 @@ void main() {
       expect(find.text('main'), findsNothing);
       await t.tap(find.byIcon(Icons.settings_outlined));
       await t.pump();
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byKey(const ValueKey('compact')));
       await t.pump();
       await t.tap(find.byIcon(Icons.settings_outlined));
       await t.pump();
@@ -739,7 +868,7 @@ void main() {
       expect(adapter.focused, 'term3');
       await t.tap(find.byIcon(Icons.settings_outlined));
       await t.pump();
-      await t.tap(find.byType(Switch));
+      await t.tap(find.byKey(const ValueKey('compact')));
       await t.pump();
       await t.tap(find.byIcon(Icons.settings_outlined));
       await t.pump();
@@ -778,9 +907,13 @@ void main() {
       await t.pump(const Duration(seconds: 3));
       await t.pump();
       expect(t.getCenter(student(5)), original);
-      await t.tap(find.textContaining('下一组'));
+      final next = find.textContaining('下一组');
+      final nextPosition = t.getCenter(next);
+      await t.tap(next);
       await t.pump();
       await t.pump(const Duration(milliseconds: 250));
+      expect(t.getCenter(student(5)), original);
+      expect(t.getCenter(next), nextPosition);
       expect(student(4), findsOneWidget);
       expect(student(6), findsOneWidget);
       adapter.fail = true;
@@ -796,6 +929,42 @@ void main() {
       expect(find.byType(Doll), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
       rig.image.dispose();
+    },
+  );
+
+  testWidgets(
+    'unchanged hit regions skip native updates across blinks and polls',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      const channel = MethodChannel('ai1st/overlay');
+      final messenger = t.binding.defaultBinaryMessenger;
+      var sends = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'setInteractiveRegions') sends++;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final adapter = MockOrca()..rows = [seat('A', 1, 'waiting')];
+      await t.pumpWidget(DesktopClassroom(rig: rig, adapter: adapter));
+      await t.pump();
+      final initial = sends;
+      expect(initial, greaterThan(0));
+      for (var i = 0; i < 60; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(sends - initial, 0);
+      await t.tap(find.byIcon(Icons.settings_outlined));
+      await t.pump();
+      expect(sends, initial + 1);
+      await t.tap(find.byTooltip('关闭设置'));
+      await t.pump();
+      expect(sends, initial + 2);
+      adapter.rows = [seat('A', 1, 'working')];
+      await t.pump(const Duration(seconds: 3));
+      await t.pump(const Duration(milliseconds: 150));
+      expect(sends, greaterThan(initial + 2));
+      await t.pumpWidget(const SizedBox.shrink());
     },
   );
 

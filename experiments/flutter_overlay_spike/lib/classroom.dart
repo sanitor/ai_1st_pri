@@ -3,6 +3,7 @@ import 'appearance_panel.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'orca_adapter.dart';
@@ -13,6 +14,7 @@ import 'zoom_panel.dart';
 import 'classroom_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+typedef _HitRegion = ({int x, int y, int width, int height});
 typedef Seat = OrcaSessionSnapshot;
 
 extension SeatState on Seat {
@@ -100,6 +102,8 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
   List<Seat> sessions = [];
   ({String project, String anchor})? expanded;
   int page = 0, offset = 0;
+  late bool showSummary = widget.settings.showSummary;
+  int pollGeneration = 0;
   late bool compact = widget.settings.compact;
   String? connectionError;
   bool get offline => connectionError != null;
@@ -168,7 +172,8 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
   String? hovered;
   static const channel = MethodChannel('ai1st/overlay');
   final masks = <String, (BuildContext, List<Rect>)>{};
-  List<Map<String, int>> controls = [];
+  List<_HitRegion> controls = [];
+  List<_HitRegion>? lastRegions;
   bool scheduled = false;
 
   // Measure after layout to include the current fan-out animation transform.
@@ -187,18 +192,26 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
         for (final rect in mask) {
           final x = (origin.dx + rect.left * box.size.width).round();
           final y = (origin.dy + rect.top * box.size.height).round();
-          regions.add({
-            'x': x,
-            'y': y,
-            'width': (origin.dx + rect.right * box.size.width).round() - x,
-            'height': (origin.dy + rect.bottom * box.size.height).round() - y,
-          });
+          regions.add((
+            x: x,
+            y: y,
+            width: (origin.dx + rect.right * box.size.width).round() - x,
+            height: (origin.dy + rect.bottom * box.size.height).round() - y,
+          ));
         }
       }
+      if (listEquals(lastRegions, regions)) return;
+      lastRegions = regions;
       try {
-        await channel.invokeMethod('setInteractiveRegions', regions);
+        await channel.invokeMethod('setInteractiveRegions', [
+          for (final r in regions)
+            {'x': r.x, 'y': r.y, 'width': r.width, 'height': r.height},
+        ]);
       } on MissingPluginException {
-        /* Widget tests */
+        // No native overlay in widget tests.
+      } on PlatformException {
+        // A later frame may already have published a newer layout.
+        if (identical(lastRegions, regions)) lastRegions = null;
       }
     });
   }
@@ -222,14 +235,25 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
     super.initState();
     channel.setMethodCallHandler((call) async {
       if (call.method == 'pointerOutside') hover(null);
+      if (call.method == 'systemSleep' || call.method == 'systemWake') {
+        timer?.cancel();
+        pollGeneration++;
+        lastRegions = null;
+        setState(() {
+          hovered = null;
+          connectionError = '正在重新连接 Orca';
+        });
+        if (call.method == 'systemWake') unawaited(poll());
+      }
     });
     poll();
   }
 
   Future<void> poll() async {
+    final generation = pollGeneration;
     try {
       final snap = await widget.adapter.loadSnapshot();
-      if (!mounted) return;
+      if (!mounted || generation != pollGeneration) return;
       final initialized = wardrobe.initialize(snap.sessions, random);
       if (!identical(initialized, wardrobe)) changeStyle(initialized);
       setState(() {
@@ -242,13 +266,15 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
         if (selected != null &&
             !projectRows(sessions, compact).any(
               (row) =>
-                  row.length > 1 && row.any((s) => s.id == selected.anchor),
+                  row.length > 1 &&
+                  row.first.worktree.projectId == selected.project &&
+                  row.any((s) => s.id == selected.anchor),
             )) {
           expanded = null;
         }
       });
     } catch (failure) {
-      if (mounted) {
+      if (mounted && generation == pollGeneration) {
         setState(
           () => connectionError = switch (failure) {
             OrcaCliMissing() => '请安装 Orca 或启用 CLI',
@@ -258,7 +284,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
         );
       }
     }
-    if (mounted) {
+    if (mounted && generation == pollGeneration) {
       timer = Timer(Duration(milliseconds: offline ? 5000 : 2500), poll);
     }
   }
@@ -388,12 +414,12 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             bool hit = true,
           }) {
             if (hit) {
-              regions.add({
-                'x': (width - right - dx).round(),
-                'y': top.round(),
-                'width': dx.round(),
-                'height': dy.round(),
-              });
+              regions.add((
+                x: (width - right - dx).round(),
+                y: top.round(),
+                width: dx.round(),
+                height: dy.round(),
+              ));
             }
             children.add(
               Positioned(
@@ -452,7 +478,13 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
                 () => setState(() {
                   page = (current + 1) % pages;
                   expanded = null;
+                  hovered = null;
                 }),
+                active:
+                    !offline &&
+                    groups.any(
+                      (g) => !rows.contains(g) && g.any((s) => s.attention),
+                    ),
               ),
             );
           }
@@ -463,66 +495,83 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             final lead = group.reduce(
               (a, b) => a.priority <= b.priority ? a : b,
             );
-            final start = open && offset < group.length
-                ? (offset ~/ slots) * slots
-                : 0;
-            // Preserve the student's identity even when priorities change mid-selection.
-            final ordered = open
+            // Keep the rightmost student and nameplate in place while paging.
+            final pinned = open && slots > 1;
+            final anchor = open
+                ? group.firstWhere((s) => s.id == expanded!.anchor)
+                : lead;
+            final members = open
                 ? [
-                    ...group.where((s) => s.id == expanded?.anchor),
-                    ...group.where((s) => s.id != expanded?.anchor),
+                    if (!pinned) anchor,
+                    ...group.where((s) => s.id != anchor.id),
                   ]
-                : group;
-            final visible = open
-                ? ordered.skip(start).take(slots).toList()
                 : [lead];
+            final perPage = pinned ? slots - 1 : slots;
+            final groupPages = (members.length / perPage).ceil();
+            final groupPage = open
+                ? math.min(offset ~/ perPage, groupPages - 1)
+                : 0;
+            final visible = [
+              if (pinned) anchor,
+              ...members.skip(groupPage * perPage).take(perPage),
+            ];
             final top = headerTop + headerHeight + i * step;
             final right = edge + w * visible.length;
             final target = visible.where((s) => s.id == hovered).firstOrNull;
             if (target != null && settingsTop == null) {
+              final bubbleHeight = showSummary ? 136.0 : 76.0;
               final provider = target.agent.agentType ?? 'Agent';
               final detail =
                   '$provider · ${group.indexOf(target) + 1} · ${offline ? "离线" : target.status}';
               place(
                 right,
-                (top + step * .5 - 68).clamp(0.0, height - 136),
+                (top + step * .5 - bubbleHeight / 2).clamp(
+                  0.0,
+                  math.max(0.0, height - bubbleHeight),
+                ),
                 math.min(width - right - 4, 326.0),
-                136,
+                bubbleHeight,
                 IgnorePointer(
                   child: WorkspaceBubble(
                     project: project,
                     workspace: target.worktree.displayName,
                     count: group.length,
-                    attention: target.attention,
+                    attention: !offline && target.attention,
+                    attentionCount: offline
+                        ? 0
+                        : group.where((s) => s.attention).length,
                     detail: detail,
-                    summary: seatSummary(target.agent),
+                    summary: showSummary ? seatSummary(target.agent) : null,
                   ),
                 ),
                 hit: false,
               );
             }
             if (open) {
+              final controlRight = edge + w * math.min(slots, group.length);
               final controlTop = math.min(height - 25, top + step * .5 + 69);
               place(
-                right,
+                controlRight,
                 controlTop,
                 58,
                 24,
                 pill('收起', () => toggle(id, lead)),
               );
-              if (group.length > slots) {
+              if (groupPages > 1) {
                 place(
-                  right + 60,
+                  controlRight + 60,
                   controlTop,
                   90,
                   24,
                   pill(
-                    '下一组 ${start ~/ slots + 1}/${(group.length / slots).ceil()}',
+                    '下一组 ${groupPage + 1}/$groupPages',
                     () => setState(() {
-                      offset = start + slots >= group.length
-                          ? 0
-                          : start + slots;
+                      offset = ((groupPage + 1) % groupPages) * perPage;
+                      hovered = null;
                     }),
+                    active:
+                        !offline &&
+                        members.any((s) => s.attention && !visible.contains(s)),
                   ),
                 );
               }
@@ -574,7 +623,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
                               height: w * .15,
                               child: ProjectPlate(
                                 name: project,
-                                active: lead.attention,
+                                active: !offline && lead.attention,
                                 onTap: () => group.length > 1
                                     ? toggle(id, lead)
                                     : focus(s),
@@ -619,10 +668,20 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             // Keep the slider stationary as the centered column changes height.
             place(
               250,
-              math.min(settingsTop!, height - 192),
+              math.min(settingsTop!, height - 232),
               238,
-              190,
+              230,
               ZoomPanel(
+                showSummary: showSummary,
+                onSummaryChanged: (value) {
+                  setState(() => showSummary = value);
+                  unawaited(
+                    widget.preferences?.setBool(
+                      ClassroomSettings.summaryKey,
+                      value,
+                    ),
+                  );
+                },
                 onAppearance: sessions.isEmpty
                     ? null
                     : () => edit(sessions.first, settingsTop!),

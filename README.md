@@ -24,7 +24,7 @@ Flutter reads structured worktree and terminal snapshots from the local Orca CLI
 
 [Download v0.1.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) for Apple Silicon and Intel. Start Orca first. The DMG uses an Apple Development certificate and has not been notarized. macOS may block launch. Source build instructions follow. See the [release checklist](docs/releasing-macos.md).
 
-Hover excerpts can contain task or reply text visible during screen sharing. The app processes them locally.
+In the current source build, turn off **悬停显示任务摘要** in settings to hide task and reply excerpts while sharing your screen. Project and workspace names remain visible. The v0.1.0 Alpha always shows excerpts on hover. The app processes them locally.
 
 ## Run and verify on macOS
 

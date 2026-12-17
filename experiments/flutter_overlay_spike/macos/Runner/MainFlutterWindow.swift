@@ -5,8 +5,23 @@ func overlayFlutterPoint(_ point: NSPoint, in bounds: NSRect) -> NSPoint {
   NSPoint(x: point.x, y: bounds.height - point.y)
 }
 
-func overlayAcceptsHit(_ point: NSPoint, in bounds: NSRect, regions: [NSRect]) -> Bool {
-  regions.contains { $0.contains(overlayFlutterPoint(point, in: bounds)) }
+// Mouse tracking and AppKit hit testing share the same geometry. A stationary
+// pointer can cross a moving hand, so invalidate on every new set of regions.
+struct OverlayHitRegions {
+  var rectangles: [NSRect] = [] {
+    didSet { lastPoint = nil }
+  }
+  private var lastPoint: NSPoint?
+  private var lastHit = false
+
+  mutating func contains(_ point: NSPoint, in bounds: NSRect) -> Bool {
+    let target = overlayFlutterPoint(point, in: bounds)
+    if target != lastPoint {
+      lastPoint = target
+      lastHit = rectangles.contains { $0.contains(target) }
+    }
+    return lastHit
+  }
 }
 
 
@@ -57,6 +72,11 @@ func revealRunningApplication(_ bundleID: String, completion: @escaping (Bool) -
   }
 }
 
+func classroomFrame(in visible: NSRect) -> NSRect {
+  let width = min(visible.width, 810)
+  return NSRect(x: visible.maxX - width, y: visible.minY, width: width, height: visible.height)
+}
+
 class MainFlutterWindow: NSWindow {
   private let hitTestView = OverlayHitTestView()
 
@@ -65,19 +85,39 @@ class MainFlutterWindow: NSWindow {
 
   @objc private func dockPrimary() {
     guard let bounds = NSScreen.screens.first?.visibleFrame else { return }
-    let width = min(bounds.width, 810)
-    setFrame(NSRect(x: bounds.maxX - width, y: bounds.minY, width: width,
-                    height: bounds.height), display: true)
+    setFrame(classroomFrame(in: bounds), display: true)
   }
 
   private func beginTracking() {
     dockPrimary()
+    guard tracking == nil else { return }
     NotificationCenter.default.addObserver(self, selector: #selector(dockPrimary),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    let workspace = NSWorkspace.shared.notificationCenter
+    workspace.addObserver(self, selector: #selector(willSleep),
+      name: NSWorkspace.willSleepNotification, object: nil)
+    workspace.addObserver(self, selector: #selector(didWake),
+      name: NSWorkspace.didWakeNotification, object: nil)
+    startPointerTracking()
+  }
+
+  @objc private func willSleep() {
+    tracking?.invalidate()
+    tracking = nil
+    channel?.invokeMethod("systemSleep", arguments: nil)
+  }
+
+  @objc private func didWake() {
+    dockPrimary()
+    startPointerTracking()
+    channel?.invokeMethod("systemWake", arguments: nil)
+  }
+
+  private func startPointerTracking() {
+    guard tracking == nil else { return }
     tracking = Timer.scheduledTimer(withTimeInterval: 1/60, repeats: true) { [weak self] _ in
       guard let self, NSEvent.pressedMouseButtons == 0 else { return }
-      let hit = overlayAcceptsHit(self.mouseLocationOutsideOfEventStream,
-        in: self.hitTestView.bounds, regions: self.hitTestView.interactiveRegions)
+      let hit = self.hitTestView.accepts(self.mouseLocationOutsideOfEventStream)
       if self.ignoresMouseEvents == hit {
         self.ignoresMouseEvents = !hit
         if !hit { self.channel?.invokeMethod("pointerOutside", arguments: nil) }
@@ -160,7 +200,7 @@ class MainFlutterWindow: NSWindow {
         }
         return NSRect(x: x, y: y, width: width, height: height)
       }
-      self?.hitTestView.interactiveRegions = regions
+      self?.hitTestView.regions.rectangles = regions
       result(regions.count)
     }
 
@@ -172,10 +212,14 @@ class MainFlutterWindow: NSWindow {
 }
 
 private final class OverlayHitTestView: NSView {
-  var interactiveRegions: [NSRect] = []
+  var regions = OverlayHitRegions()
+
+  func accepts(_ point: NSPoint) -> Bool {
+    regions.contains(point, in: bounds)
+  }
 
   override func hitTest(_ point: NSPoint) -> NSView? {
-    guard overlayAcceptsHit(point, in: bounds, regions: interactiveRegions) else {
+    guard accepts(point) else {
       return nil
     }
     return super.hitTest(point) ?? self
