@@ -10,6 +10,53 @@ func overlayAcceptsHit(_ point: NSPoint, in bounds: NSRect, regions: [NSRect]) -
 }
 
 
+// A successful CLI receipt identifies the pane, but a minimized window
+// may still be in the Dock. Send a reopen event to the running app.
+func revealRunningApplication(_ bundleID: String, completion: @escaping (Bool) -> Void) {
+  guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first,
+        let url = running.bundleURL else { completion(false); return }
+  let config = NSWorkspace.OpenConfiguration()
+  config.activates = true
+  config.createsNewApplicationInstance = false
+  NSWorkspace.shared.openApplication(at: url, configuration: config) { app, _ in
+    DispatchQueue.main.async {
+      guard let app, app.processIdentifier == running.processIdentifier else {
+        completion(false)
+        return
+      }
+      if app.isHidden { app.unhide() }
+      let pid = app.processIdentifier
+      func visible() -> Bool {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                 kCGNullWindowID) as? [[String: Any]]
+        return windows?.contains { window in
+          window[kCGWindowOwnerPID as String] as? pid_t == pid &&
+          window[kCGWindowLayer as String] as? Int == 0
+        } == true
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        if visible() { completion(true); return }
+        // Only use existing accessibility permission. Never prompt on a click.
+        if AXIsProcessTrusted() {
+          let target = AXUIElementCreateApplication(pid)
+          var windows: CFTypeRef?
+          AXUIElementCopyAttributeValue(target, kAXWindowsAttribute as CFString, &windows)
+          for window in windows as? [AXUIElement] ?? [] {
+            var minimized: CFTypeRef?
+            AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &minimized)
+            if minimized as? Bool == true {
+              AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+              AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+              break
+            }
+          }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { completion(visible()) }
+      }
+    }
+  }
+}
+
 class MainFlutterWindow: NSWindow {
   private let hitTestView = OverlayHitTestView()
 
@@ -18,7 +65,7 @@ class MainFlutterWindow: NSWindow {
 
   @objc private func dockPrimary() {
     guard let bounds = NSScreen.screens.first?.visibleFrame else { return }
-    let width = min(bounds.width, 640)
+    let width = min(bounds.width, 810)
     setFrame(NSRect(x: bounds.maxX - width, y: bounds.minY, width: width,
                     height: bounds.height), display: true)
   }
@@ -65,6 +112,13 @@ class MainFlutterWindow: NSWindow {
     )
     channel = overlayChannel
     overlayChannel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "revealOrca" {
+        revealRunningApplication("com.stablyai.orca") { visible in
+          if visible { result(nil) }
+          else { result(FlutterError(code: "orca_hidden", message: "Orca window unavailable", details: nil)) }
+        }
+        return
+      }
       if call.method == "dockPrimary" {
         self?.beginTracking()
         result(nil)

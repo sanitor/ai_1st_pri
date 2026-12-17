@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'session_seat.dart';
 import 'classroom.dart';
+import 'classroom_settings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'doll.dart';
 import 'orca_adapter.dart';
 
@@ -39,7 +41,19 @@ Future<void> main() async {
     await windowManager.show(inactive: true);
   });
 
-  runApp(DesktopClassroom(rig: await DollRig.load(), adapter: OrcaAdapter()));
+  final preferences = SharedPreferencesAsync();
+  final settings = await ClassroomSettings.load(preferences);
+  runApp(
+    DesktopClassroom(
+      settings: settings,
+      preferences: preferences,
+      rig: await DollRig.load(),
+      adapter: OrcaAdapter(),
+      revealOrca: defaultTargetPlatform == TargetPlatform.macOS
+          ? () => _overlayChannel.invokeMethod<void>('revealOrca')
+          : null,
+    ),
+  );
 }
 
 enum OverlayMode { expanded, compact }

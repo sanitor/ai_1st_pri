@@ -54,8 +54,9 @@ class WorkspaceBubble extends StatelessWidget {
     required this.count,
     required this.attention,
     required this.detail,
+    required this.summary,
   });
-  final String project, workspace, detail;
+  final String project, workspace, detail, summary;
   final int count;
   final bool attention;
   @override
@@ -73,8 +74,7 @@ class WorkspaceBubble extends StatelessWidget {
           ),
           Text(
             workspace,
-            maxLines: 2,
-            textAlign: TextAlign.center,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 11, color: Color(0xff805f42)),
           ),
@@ -83,6 +83,17 @@ class WorkspaceBubble extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 11, color: Color(0xff395774)),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            summary,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.38,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
