@@ -6,6 +6,17 @@ import 'package:ai_1st_school_overlay/session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('version policy checks major before minor and ignores patch', () {
+    expect(SessionSource.orca.checkVersion('v1.4.1-beta.1+build'), isNull);
+    expect(SessionSource.thinkRail.checkVersion('0.4.2'), '0.4.2');
+    expect(SessionSource.t3code.checkVersion('0.10.0'), '0.10.0');
+    for (final input in ['1.1.16', '1.2.0', null, 'broken']) {
+      expect(
+        () => SessionSource.t3code.checkVersion(input),
+        throwsA(isA<VersionFailure>()),
+      );
+    }
+  });
   test(
     'ThinkRail reads local metadata, rechecks before opening the chat',
     () async {
@@ -27,6 +38,7 @@ void main() {
           jsonEncode({
             'channel': 'server.welcome',
             'data': {
+              'appVersion': '0.5.0',
               'projects': [
                 {'id': 'p', 'name': 'Shared'},
               ],
@@ -107,7 +119,7 @@ void main() {
       socket.add(
         jsonEncode({
           'channel': 'server.welcome',
-          'data': {'projects': []},
+          'data': {'appVersion': '0.5.0', 'projects': []},
         }),
       );
       await for (final raw in socket) {
@@ -157,6 +169,7 @@ void main() {
       const link = 'https://app.t3.codes/threads/env/one';
       void fixture(String url) {
         cli.writeAsStringSync('''#!/bin/sh
+if [ "\$1" = "--version" ]; then echo "t3 v0.1.16"; exit 0; fi
 [ "\$*" = "thread list --project /Users/test/My Project --json" ] || exit 1
 echo '[{"threadId":"one","projectId":"p","status":"completed","link":"$url"},{"threadId":"two","projectId":"p","status":"running","waitingForInput":true,"link":"file:///tmp/x"},{"threadId":"sub","projectId":"p","relationshipToParent":"subagent","status":"idle"}]'
 ''');

@@ -1,12 +1,33 @@
 import 'dart:convert';
+import 'package:pub_semver/pub_semver.dart';
 
 enum SessionSource {
-  orca('Orca'),
-  thinkRail('ThinkRail'),
-  t3code('T3 Code');
+  orca('Orca', '1.4.232'),
+  thinkRail('ThinkRail', '0.5.0'),
+  t3code('T3 Code', '0.1.16');
 
-  const SessionSource(this.label);
-  final String label;
+  const SessionSource(this.label, this.testedVersion);
+  final String label, testedVersion;
+
+  /// Returns the installed version only when a non-blocking warning is needed.
+  String? checkVersion(Object? raw) {
+    if (raw is! String) throw const VersionFailure();
+    final number = raw.trim().replaceFirst(RegExp(r'^v'), '');
+    final Version actual;
+    try {
+      actual = Version.parse(number);
+    } on FormatException {
+      throw const VersionFailure();
+    }
+    final tested = Version.parse(testedVersion);
+    if (actual.major != tested.major) throw VersionFailure(number);
+    return actual.minor == tested.minor ? null : number;
+  }
+}
+
+class VersionFailure implements Exception {
+  const VersionFailure([this.installed]);
+  final String? installed;
 }
 
 class SourceUnavailable implements Exception {
@@ -114,7 +135,8 @@ class SessionSnapshot {
 }
 
 class SessionList {
-  const SessionList({required this.sessions});
+  const SessionList({required this.sessions, this.versionWarning});
+  final String? versionWarning;
 
   final List<SessionSnapshot> sessions;
 }

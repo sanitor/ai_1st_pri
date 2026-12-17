@@ -215,5 +215,41 @@
     }
   },
   "sourceSwitch": "Switch orchestrator",
-  "closeApp": "Quit"
+  "closeApp": "Quit",
+  "versionError": "Error · {name} {actual} incompatible with {tested}",
+  "@versionError": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "actual": {
+        "type": "String"
+      },
+      "tested": {
+        "type": "String"
+      }
+    }
+  },
+  "versionWarning": "Warning · {name} {actual} · tested {tested}",
+  "@versionWarning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "actual": {
+        "type": "String"
+      },
+      "tested": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownVersion": "Cannot verify {name} version",
+  "@unknownVersion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

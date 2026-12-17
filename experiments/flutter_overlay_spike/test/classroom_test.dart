@@ -250,6 +250,42 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets(
+    'version warnings allow focus, major errors block it and recover',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      final row = seat('project', 1, 'working');
+      final adapter = MockOrca()
+        ..delayed = Future.value(
+          SessionList(sessions: [row], versionWarning: '1.5.0'),
+        );
+      await t.pumpWidget(DesktopClassroom(rig: rig, adapter: adapter));
+      await t.pump();
+      expect(find.textContaining('警告 · Orca 1.5.0'), findsOneWidget);
+      await t.tap(find.byType(Doll));
+      await t.pump();
+      expect(adapter.focused, 'term1');
+      adapter
+        ..focused = null
+        ..delayed = null
+        ..disconnected = const VersionFailure('2.0.0');
+      await t.pump(const Duration(seconds: 3));
+      await t.pump();
+      expect(find.textContaining('错误 · Orca 2.0.0'), findsOneWidget);
+      await t.tap(find.byType(Doll));
+      await t.pump();
+      expect(adapter.focused, isNull);
+      adapter
+        ..disconnected = null
+        ..rows = [row];
+      await t.pump(const Duration(seconds: 5));
+      await t.pump();
+      expect(find.textContaining('错误 · Orca'), findsNothing);
+      expect(find.textContaining('警告 · Orca'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
   const defaultDetails = (
     tint: 0,
     eyes: 0,

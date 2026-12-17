@@ -184,6 +184,15 @@ class OrcaAdapter implements SessionAdapter {
 
   @override
   Future<SessionList> loadSnapshot() async {
+    final generation = _generation;
+    final status = await _run(const ['status', '--json']);
+    if (generation != _generation) throw const SourceUnavailable();
+    final payload = _resultObject(_jsonObject(jsonDecode(status.stdout)));
+    final runtime = _jsonObject(payload['runtime']);
+    if (runtime['reachable'] == false) {
+      throw const OrcaAdapterException('Orca offline');
+    }
+    final warning = source.checkVersion(runtime['appVersion']);
     final results = await Future.wait([
       _run(const ['worktree', 'ps', '--json']),
       _run(const ['terminal', 'list', '--json']),
@@ -212,6 +221,7 @@ class OrcaAdapter implements SessionAdapter {
           : terminal.handle;
     }
     return SessionList(
+      versionWarning: warning,
       sessions: [
         for (final worktree in worktrees)
           for (final agent in worktree.agents)

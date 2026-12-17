@@ -136,5 +136,8 @@
   "saveSettings": "设置保存失败",
   "sourceData": "{name} 数据不兼容",
   "sourceSwitch": "切换编排器",
-  "closeApp": "退出"
+  "closeApp": "退出",
+  "versionError": "错误 · {name} {actual} 与 {tested} 主版本不兼容",
+  "versionWarning": "警告 · {name} {actual} 与实测版 {tested} 次版本不同",
+  "unknownVersion": "无法校验 {name} 版本"
 }

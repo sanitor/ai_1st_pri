@@ -75,9 +75,9 @@ class T3CodeAdapter extends LinkedAdapter {
         't3';
   }
 
-  Future<List> _list(String path) async {
+  Future<List> _list(String binary, String path) async {
     if (closed) throw const SourceUnavailable();
-    final result = await _commands.run(_binary, [
+    final result = await _commands.run(binary, [
       'thread',
       'list',
       '--project',
@@ -125,9 +125,18 @@ class T3CodeAdapter extends LinkedAdapter {
 
   @override
   Future<SessionList> loadSnapshot() async {
+    if (closed) throw const SourceUnavailable();
+    final binary = _binary;
+    final result = await _commands.run(binary, const [
+      '--version',
+    ], const Duration(seconds: 8));
+    if (result.exitCode != 0) throw const VersionFailure();
+    final warning = source.checkVersion(
+      result.stdout.trim().replaceFirst(RegExp(r'^t3\s+'), ''),
+    );
     final seats = <String, SessionSnapshot>{};
     for (final folder in folders.toSet()) {
-      final rows = await _list(folder);
+      final rows = await _list(binary, folder);
       for (final row in rows) {
         if (row['relationshipToParent'] == 'subagent' ||
             row['settled'] == true) {
@@ -176,6 +185,9 @@ class T3CodeAdapter extends LinkedAdapter {
         seats.putIfAbsent(seat.id, () => seat);
       }
     }
-    return SessionList(sessions: seats.values.toList());
+    return SessionList(
+      sessions: seats.values.toList(),
+      versionWarning: warning,
+    );
   }
 }

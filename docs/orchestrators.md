@@ -16,6 +16,10 @@ T3 Code 点击时会查询本机 127.0.0.1:3773 的 `/.well-known/t3/environment
 
 ThinkRail 暂未覆盖自定义端口和桌面端专用服务。T3 Code 和 ThinkRail 当前读取列表元数据，能显示标题时保留标题。来源没有提供回复时，气泡会注明缺少总结。缺少未读标记时，完成的学生托腮休息，气泡仅显示已完成。
 
+## 版本校验
+
+当前基准为 Orca 1.4.232、ThinkRail 0.5.0 和 T3 Code CLI 0.1.16。主版本不同会显示错误并阻止读取与跳转。次版本不同会显示警告，仍可使用。补丁版差异不影响使用。无法识别版本时暂停连接并重试。切换来源或恢复兼容后，旧提示自动清除。
+
 ## 开发与验证
 
 - [SessionAdapter](../experiments/flutter_overlay_spike/lib/session.dart) 约定读取快照、定位会话和释放资源。新增适配器在 [createSource](../experiments/flutter_overlay_spike/lib/sources.dart) 注册。项目及成员身份使用来源和实例区分，Orca 保留原有存储键。

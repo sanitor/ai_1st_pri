@@ -6,6 +6,17 @@ import 'package:ai_1st_school_overlay/orca_adapter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('major mismatch blocks Orca before listing worktrees', () async {
+    final runner = _FakeRunner({
+      'status --json': _json({
+        'runtime': {'appVersion': '2.4.232'},
+      }),
+    });
+    await expectLater(
+      OrcaAdapter(runner: runner).loadSnapshot(),
+      throwsA(isA<VersionFailure>()),
+    );
+  });
   test('Finder launch resolves bundled Orca without Homebrew PATH', () {
     const bin = '/Applications/Orca.app/Contents/Resources/bin/orca';
     expect(
@@ -45,6 +56,9 @@ void main() {
 
   test('joins agent pane keys to runtime-scoped terminal handles', () async {
     final runner = _FakeRunner({
+      'status --json': _json({
+        'runtime': {'appVersion': '1.4.232'},
+      }),
       'worktree ps --json': _json({
         'worktrees': [
           {
@@ -180,6 +194,15 @@ class _StaleHandleRunner implements OrcaCommandRunner {
 
   @override
   Future<OrcaCommandResult> run(List<String> arguments) async {
+    if (arguments.first == 'status') {
+      return OrcaCommandResult(
+        exitCode: 0,
+        stdout: _json({
+          'runtime': {'appVersion': '1.4.232'},
+        }),
+        stderr: '',
+      );
+    }
     if (arguments.take(2).join(' ') == 'terminal switch') {
       final handle = arguments[arguments.indexOf('--terminal') + 1];
       focusedHandles.add(handle);

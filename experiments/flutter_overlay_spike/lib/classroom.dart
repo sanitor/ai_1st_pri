@@ -121,6 +121,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
   late final feed = SessionFeed(receive, failed);
   late bool compact = widget.settings.compact;
   String Function(Strings)? connectionError;
+  String? versionWarning;
   bool get offline => connectionError != null;
   String Function(Strings)? error;
   Timer? errorTimer;
@@ -287,6 +288,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
       expanded = null;
       hovered = editing = null;
       page = offset = 0;
+      versionWarning = null;
       error = connectionError = null;
       start();
     });
@@ -310,6 +312,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
     final initialized = wardrobe.initialize(snap.sessions, random);
     if (!identical(initialized, wardrobe)) changeStyle(initialized);
     setState(() {
+      versionWarning = snap.versionWarning;
       sessions = stableSeats(sessions, snap.sessions);
       connectionError = null;
       if (editing != null && !sessions.any((s) => s.id == editing)) {
@@ -330,7 +333,14 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
 
   void failed(Object failure) {
     setState(() {
+      versionWarning = null;
       connectionError = (l) {
+        if (failure is VersionFailure) {
+          final installed = failure.installed;
+          return installed == null
+              ? l.unknownVersion(source.label)
+              : l.versionError(source.label, installed, source.testedVersion);
+        }
         final orca = source == SessionSource.orca;
         if (failure is FormatException || failure is TypeError) {
           return orca ? l.incompatible : l.sourceData(source.label);
@@ -375,6 +385,8 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
           error = null;
         });
       }
+    } on VersionFailure catch (failure) {
+      if (mounted) failed(failure);
     } catch (_) {
       if (mounted) {
         notifyError(
@@ -437,6 +449,15 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
       child: LayoutBuilder(
         builder: (context, box) {
           final l = Strings.of(context);
+          final notice =
+              connectionError?.call(l) ??
+              (versionWarning == null
+                  ? null
+                  : l.versionWarning(
+                      source.label,
+                      versionWarning!,
+                      source.testedVersion,
+                    ));
           final groups = projectRows(sessions, compact);
           final height = box.maxHeight, width = box.maxWidth;
           const headerHeight = 38.0;
@@ -741,7 +762,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
                 source: source,
                 language: language,
                 folderCount: folders.length,
-                connectionError: connectionError?.call(l),
+                connectionError: notice,
                 onSource: switchSource,
                 onFolders: chooseFolders,
                 onLanguage: (next) {
@@ -768,18 +789,14 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
               key: const ValueKey("zoom-panel"),
             );
           }
-          if (error != null || (offline && settingsTop == null)) {
+          if (error != null || (notice != null && settingsTop == null)) {
             place(
               pages > 1 ? 142 : 72,
               headerTop,
-              220,
+              math.min(width - 150, 380.0),
               30,
               IgnorePointer(
-                child: pill(
-                  (error ?? connectionError)!(l),
-                  () {},
-                  active: true,
-                ),
+                child: pill(error?.call(l) ?? notice!, () {}, active: true),
               ),
               hit: false,
             );

@@ -57,6 +57,7 @@ class ThinkRailAdapter extends LinkedAdapter {
       }
 
       final welcome = await receive('channel', 'server.welcome');
+      final warning = source.checkVersion(welcome['data']['appVersion']);
       final projects = <String, String>{
         for (final p in welcome['data']['projects'] as List)
           if (p['closed'] != true) requiredId(p['id']): requiredId(p['name']),
@@ -144,7 +145,7 @@ class ThinkRailAdapter extends LinkedAdapter {
           ),
         );
       }
-      return SessionList(sessions: seats);
+      return SessionList(sessions: seats, versionWarning: warning);
     }
 
     try {
