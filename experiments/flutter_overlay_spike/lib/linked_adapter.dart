@@ -1,9 +1,16 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'session.dart';
 
 typedef OpenLink = Future<void> Function(Uri url);
 
-Future<void> openMacLink(Uri url) async {
+Future<void> openDesktopLink(Uri url) async {
+  if (Platform.isWindows) {
+    await const MethodChannel(
+      'ai1st/overlay',
+    ).invokeMethod<void>('openLink', url.toString());
+    return;
+  }
   if (!Platform.isMacOS) throw UnsupportedError('macOS required');
   final result = await Process.run('/usr/bin/open', [url.toString()]);
   if (result.exitCode != 0) throw const SourceUnavailable();

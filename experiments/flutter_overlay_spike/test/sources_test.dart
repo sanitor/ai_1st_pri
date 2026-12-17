@@ -165,21 +165,38 @@ void main() {
     () async {
       final temp = await Directory.systemTemp.createTemp('classroom');
       addTearDown(() => temp.delete(recursive: true));
-      final cli = File('${temp.path}/t3');
+      final cli = File('${temp.path}/t3${Platform.isWindows ? '.cmd' : ''}');
       const link = 'https://app.t3.codes/threads/env/one';
       void fixture(String url) {
+        const winPath = r'C:\Users\test\My Project';
+        final rows =
+            '[{"threadId":"one","projectId":"p","status":"completed","link":"$url"},{"threadId":"two","projectId":"p","status":"running","waitingForInput":true,"link":"file:///tmp/x"},{"threadId":"sub","projectId":"p","relationshipToParent":"subagent","status":"idle"}]';
+        if (Platform.isWindows) {
+          cli.writeAsStringSync('''@echo off
+if "%~1"=="--version" (echo t3 v0.1.16 & exit /b 0)
+if not "%~1 %~2 %~3 %~4 %~5"=="thread list --project $winPath --json" exit /b 1
+echo $rows
+''');
+          return;
+        }
         cli.writeAsStringSync('''#!/bin/sh
 if [ "\$1" = "--version" ]; then echo "t3 v0.1.16"; exit 0; fi
 [ "\$*" = "thread list --project /Users/test/My Project --json" ] || exit 1
-echo '[{"threadId":"one","projectId":"p","status":"completed","link":"$url"},{"threadId":"two","projectId":"p","status":"running","waitingForInput":true,"link":"file:///tmp/x"},{"threadId":"sub","projectId":"p","relationshipToParent":"subagent","status":"idle"}]'
+echo '$rows'
 ''');
       }
 
       fixture(link);
-      await Process.run('chmod', ['+x', cli.path]);
+      if (!Platform.isWindows) {
+        await Process.run('chmod', ['+x', cli.path]);
+      }
       final opened = <Uri>[];
       final adapter = T3CodeAdapter(
-        ['/Users/test/My Project'],
+        [
+          Platform.isWindows
+              ? r'C:\Users\test\My Project'
+              : '/Users/test/My Project',
+        ],
         executable: cli.path,
         port: 0,
         openLink: (url) async {

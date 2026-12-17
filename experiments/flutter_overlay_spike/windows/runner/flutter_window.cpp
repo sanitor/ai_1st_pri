@@ -1,6 +1,10 @@
 #include "flutter_window.h"
 
 #include <windowsx.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
+#include <algorithm>
+#include "utils.h"
 
 #include <cstdint>
 #include <vector>
@@ -11,6 +15,61 @@ using flutter::EncodableValue;
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+constexpr UINT_PTR kHitTimer = 0xA11;
+using Microsoft::WRL::ComPtr;
+
+void Dock(HWND hwnd) {
+  RECT work{};
+  if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) return;
+  const LONG width = std::min<LONG>(work.right - work.left,
+                                    MulDiv(810, GetDpiForWindow(hwnd), 96));
+  SetWindowPos(hwnd, HWND_TOPMOST, work.right - width, work.top, width,
+               work.bottom - work.top, SWP_NOACTIVATE);
+}
+
+EncodableValue ChooseFolders(HWND owner) {
+  ComPtr<IFileOpenDialog> dialog;
+  FILEOPENDIALOGOPTIONS options;
+  ComPtr<IShellItemArray> items;
+  DWORD count = 0;
+  if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr,
+                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))) ||
+      FAILED(dialog->GetOptions(&options)) ||
+      FAILED(dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM |
+                                FOS_ALLOWMULTISELECT)) ||
+      FAILED(dialog->Show(owner)) || FAILED(dialog->GetResults(&items)) ||
+      FAILED(items->GetCount(&count))) return EncodableValue();
+  EncodableList paths;
+  for (DWORD i = 0; i < count; ++i) {
+    ComPtr<IShellItem> item;
+    PWSTR path = nullptr;
+    if (SUCCEEDED(items->GetItemAt(i, &item)) &&
+        SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+      paths.emplace_back(Utf8FromUtf16(path));
+      CoTaskMemFree(path);
+    }
+  }
+  return EncodableValue(paths);
+}
+
+BOOL CALLBACK FindOrca(HWND hwnd, LPARAM output) {
+  if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER)) return TRUE;
+  DWORD pid = 0;
+  GetWindowThreadProcessId(hwnd, &pid);
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!process) return TRUE;
+  wchar_t path[MAX_PATH];
+  DWORD size = MAX_PATH;
+  const bool found = QueryFullProcessImageNameW(process, 0, path, &size) &&
+                     size >= 9 && !_wcsicmp(path + size - 9, L"\\Orca.exe");
+  CloseHandle(process);
+  if (!found) return TRUE;
+  *reinterpret_cast<HWND*>(output) = hwnd;
+  return FALSE;
+}
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -58,6 +117,42 @@ bool FlutterWindow::OnCreate() {
       &flutter::StandardMethodCodec::GetInstance());
   overlay_channel_->SetMethodCallHandler(
       [this](const auto& call, auto result) {
+        if (call.method_name() == "dockPrimary") {
+          Dock(GetHandle());
+          SetTimer(GetHandle(), kHitTimer, 16, nullptr);
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "chooseProjectFolders") {
+          result->Success(ChooseFolders(GetHandle()));
+          return;
+        }
+        if (call.method_name() == "openLink") {
+          // Dart Uri serializes non-ASCII characters as percent escapes.
+          const auto* url = std::get_if<std::string>(call.arguments());
+          if (url && (url->find("http://localhost:") == 0 ||
+                      url->find("http://127.0.0.1:") == 0 ||
+                      url->find("https://app.t3.codes/threads/") == 0 ||
+                      url->find("t3-thread://v2/") == 0) &&
+              reinterpret_cast<INT_PTR>(ShellExecuteA(GetHandle(), "open",
+                  url->c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32) {
+            result->Success();
+          } else {
+            result->Error("open_failed", "Could not open session link.");
+          }
+          return;
+        }
+        if (call.method_name() == "revealOrca") {
+          HWND target = nullptr;
+          EnumWindows(FindOrca, reinterpret_cast<LPARAM>(&target));
+          if (target && IsIconic(target)) ShowWindow(target, SW_RESTORE);
+          if (target && SetForegroundWindow(target)) {
+            result->Success();
+          } else {
+            result->Error("focus_failed", "Could not activate Orca.");
+          }
+          return;
+        }
         if (call.method_name() != "setInteractiveRegions") {
           result->NotImplemented();
           return;
@@ -142,6 +237,10 @@ void FlutterWindow::SetInteractiveRegions(
 }
 
 bool FlutterWindow::IsInteractivePoint(POINT point) const {
+  const UINT dpi = GetDpiForWindow(flutter_view_handle_);
+  if (!dpi) return false;
+  point.x = static_cast<LONG>(point.x * 96LL / dpi);
+  point.y = static_cast<LONG>(point.y * 96LL / dpi);
   for (const auto& region : interactive_regions_) {
     if (PtInRect(&region, point)) return true;
   }
@@ -151,6 +250,28 @@ bool FlutterWindow::IsInteractivePoint(POINT point) const {
 LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                                       WPARAM const wparam,
                                       LPARAM const lparam) noexcept {
+  if (message == WM_DISPLAYCHANGE ||
+      (message == WM_SETTINGCHANGE && wparam == SPI_SETWORKAREA)) {
+    Dock(hwnd);
+  }
+  // HTTRANSPARENT alone only passes input within the same thread. Keep
+  // hover bubbles visible while allowing clicks into other applications.
+  if (message == WM_TIMER && wparam == kHitTimer) {
+    POINT cursor;
+    if (GetCursorPos(&cursor) && ScreenToClient(hwnd, &cursor)) {
+      const auto style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+      const auto next = IsInteractivePoint(cursor)
+          ? style & ~WS_EX_TRANSPARENT
+          : style | WS_EX_TRANSPARENT | WS_EX_LAYERED;
+      if (style != next) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+        if (!(style & WS_EX_LAYERED)) {
+          SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+        }
+      }
+    }
+    return 0;
+  }
   if (message == WM_NCHITTEST) {
     POINT point = {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
     ScreenToClient(hwnd, &point);

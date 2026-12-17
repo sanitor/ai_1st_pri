@@ -29,8 +29,11 @@ Future<void> main() async {
     windowButtonVisibility: false,
   );
 
+  final nativeOverlay =
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.windows;
   windowManager.waitUntilReadyToShow(options, () async {
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (nativeOverlay) {
       await _overlayChannel.invokeMethod('dockPrimary');
     } else {
       await windowManager.setSize(const Size(640, 800));
@@ -49,7 +52,7 @@ Future<void> main() async {
       preferences: preferences,
       rig: await DollRig.load(),
       adapter: OrcaAdapter(),
-      revealOrca: defaultTargetPlatform == TargetPlatform.macOS
+      revealOrca: nativeOverlay
           ? () => _overlayChannel.invokeMethod<void>('revealOrca')
           : null,
     ),

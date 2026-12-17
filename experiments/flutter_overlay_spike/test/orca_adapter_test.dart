@@ -42,11 +42,14 @@ void main() {
   });
   test('a stalled command is terminated', () async {
     final runner = ProcessOrcaCommandRunner(
-      executable: '/bin/sleep',
+      executable: Platform.isWindows ? 'ping.exe' : '/bin/sleep',
       timeout: const Duration(milliseconds: 100),
     );
-    await expectLater(runner.run(['15']), throwsA(isA<TimeoutException>()));
-  }, skip: !Platform.isMacOS);
+    await expectLater(
+      runner.run(Platform.isWindows ? ['-n', '15', '127.0.0.1'] : ['15']),
+      throwsA(isA<TimeoutException>()),
+    );
+  });
   test('unknown Orca states report incompatible data', () {
     expect(
       () => parseOrcaAgent({'paneKey': 'tab:a', 'state': 'future-state'}),

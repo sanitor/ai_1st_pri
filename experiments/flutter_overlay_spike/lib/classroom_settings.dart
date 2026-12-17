@@ -52,7 +52,13 @@ class ClassroomSettings {
       folders: values[foldersKey] is List
           ? (values[foldersKey] as List)
                 .whereType<String>()
-                .where((s) => s.startsWith('/'))
+                .where(
+                  (s) =>
+                      s.startsWith('/') ||
+                      RegExp(
+                        r'^(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)',
+                      ).hasMatch(s),
+                )
                 .toSet()
                 .toList()
           : const [],

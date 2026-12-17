@@ -1,0 +1,81 @@
+﻿name: Windows CI and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['windows-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: '3.44.8'
+          cache: true
+      - run: node experiments/m0/doll/test.cjs
+      - run: node --test experiments/orca_live/test.cjs
+      - name: Check locked dependencies, analyze and test
+        working-directory: experiments/flutter_overlay_spike
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dart analyze --fatal-infos
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter test --no-pub -r expanded
+      - name: Build and launch the extracted x64 package
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./scripts/package-windows.ps1 -Tag $env:GITHUB_REF_NAME
+          } else {
+            ./scripts/package-windows.ps1
+          }
+          Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-x64
+          path: dist/*.zip*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/windows-v')
+    needs: verify
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-x64
+          path: dist
+      - name: Publish verified Windows Alpha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^windows-(v\d+\.\d+\.\d+)$') { throw 'Invalid tag' }
+          $version = $Matches[1]
+          $name = "AI-1st-Pri-$version-Windows-x64.zip"
+          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash
+          if ((Get-Content "dist/$name.sha256") -ne "$hash  $name") { throw 'Checksum mismatch' }
+          gh release create $tag --verify-tag --prerelease --title "AI 一小 $version · Windows Alpha" --notes-file "docs/releases/$tag.md" "dist/$name" "dist/$name.sha256"

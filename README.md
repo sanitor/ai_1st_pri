@@ -19,7 +19,7 @@ English · [简体中文](README.zh-CN.md) · [Download macOS Alpha](https://git
 
 **Installing the Alpha** · Start Orca with its CLI enabled. Download the universal DMG for Apple Silicon and Intel, open it and drag the app into Applications. The release includes a SHA-256 checksum. The Alpha uses an Apple Development certificate and is not notarized, so macOS may block launch.
 
-The rest of this guide describes the **current source build**. Windows support is planned. See the [roadmap](docs/technical-design.md).
+[Windows x64 Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) includes the features below. Extract the full ZIP and run `ai_1st_school_overlay.exe`. This unsigned build requires the Visual C++ x64 runtime.
 
 ## Read the classroom
 
@@ -69,6 +69,15 @@ Select **Settings → Session source**. Only one source is active at a time. Swi
 A different major version blocks the connection. A different minor version shows a warning and lets you continue. Patch differences are accepted. If no students appear, check that the selected service is running, that it has an active session and that the attention filter is off. [Setup details and verification notes](docs/orchestrators.md).
 
 ## Build from source
+
+On Windows install Visual Studio with Desktop development with C++ and Flutter 3.44.8. From the repository root run
+
+```powershell
+cd experiments/flutter_overlay_spike
+flutter pub get --enforce-lockfile
+flutter run -d windows
+```
+
 
 On macOS, install Xcode and Flutter with macOS desktop support. CI uses Flutter 3.44.3. Start your preferred orchestrator, then run these commands from the repository root.
 

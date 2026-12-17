@@ -12,7 +12,7 @@ class T3CodeAdapter extends LinkedAdapter {
     this.folders, {
     this.executable,
     this.port = 3773,
-    OpenLink openLink = openMacLink,
+    OpenLink openLink = openDesktopLink,
   }) : super(openLink);
   final List<String> folders;
   final String? executable;

@@ -182,13 +182,19 @@ void main() {
       final messenger = t.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         channel,
-        (call) async =>
-            call.method == 'chooseProjectFolders' ? ['/a', '/b'] : null,
+        (call) async => call.method == 'chooseProjectFolders'
+            ? ['/a', '/b', r'C:\??\My Project', r'\\server\share\project']
+            : null,
       );
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       await tap('Choose project folders');
       expect(t3.loads, 1);
-      expect((await ClassroomSettings.load(prefs)).folders, ['/a', '/b']);
+      expect((await ClassroomSettings.load(prefs)).folders, [
+        '/a',
+        '/b',
+        r'C:\??\My Project',
+        r'\\server\share\project',
+      ]);
       await tap('Orca');
       expect(t3.closed, true);
       expect(orca.loads, 2);

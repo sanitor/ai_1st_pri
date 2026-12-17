@@ -6,7 +6,7 @@ import 'session.dart';
 
 /// ThinkRail's local browser host. Only request sidebar metadata.
 class ThinkRailAdapter extends LinkedAdapter {
-  ThinkRailAdapter({this.port = 24242, OpenLink openLink = openMacLink})
+  ThinkRailAdapter({this.port = 24242, OpenLink openLink = openDesktopLink})
     : super(openLink);
   final int port;
   @override
