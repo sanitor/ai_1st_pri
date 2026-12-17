@@ -1,0 +1,82 @@
+name: macOS CI and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: '3.44.3'
+          cache: true
+      - name: Check motion and browser adapter
+        run: |
+          node experiments/m0/doll/test.cjs
+          node --test experiments/orca_live/test.cjs
+      - name: Resolve locked dependencies and test Flutter
+        working-directory: experiments/flutter_overlay_spike
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze --fatal-infos
+          flutter test --no-pub -r expanded
+      - name: Test native hit regions
+        working-directory: experiments/flutter_overlay_spike
+        run: |
+          flutter build macos --debug --no-pub
+          xcodebuild -project macos/Runner.xcodeproj -scheme Runner -configuration Debug \
+            -destination "platform=macOS,arch=$(uname -m)" test -quiet
+      - name: Build and verify universal disk image
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            scripts/package-macos.sh "$GITHUB_REF_NAME"
+          else
+            scripts/package-macos.sh
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macOS-universal
+          path: dist/*.dmg*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: macOS-universal
+      - name: Prepare GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c -- *.sha256
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
+            --title "AI 一小 $GITHUB_REF_NAME · macOS Alpha" \
+            --notes "macOS Universal · Apple Silicon + Intel. Requires Orca. This Alpha is ad-hoc signed, without Developer ID signing or Apple notarization. macOS may block launch. See the README for setup and source builds." \
+            --generate-notes *.dmg *.sha256
