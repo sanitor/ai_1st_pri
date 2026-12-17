@@ -1,50 +1,83 @@
-# AI 1st Pri.
+# AI 1st Pri. · AI 一小
 
-> An anime-style, human-like interaction tool for multi-coding-agent sessions that preserves flow state without consuming attention.
+English · [简体中文](README.zh-CN.md) · [Download macOS Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) · [Build from source](#build-from-source)
 
-**AI 1st Pri.** is a desktop interface for working with multiple AI coding agents without constantly watching terminal windows. The Chinese name is **AI 一小**. “Pri.” is an abbreviation of “primary school.”
+**See which coding agent needs you without switching windows.** AI 1st Pri. gives each project a row of students along the right edge of your main display. A raised hand means an agent needs input. Hover to read the question, then click to open that session.
 
-The [Flutter 2D desktop app](experiments/flutter_overlay_spike/) places one row per active project along the right edge of the primary display. A student writes while working, raises a hand for input, shows unread work and rests after it has been seen, or lowers their head after an interruption. The attention filter keeps rows that need a response.
+![Paper Kite expanded across four desks. One student raises a hand to ask about the print edition, while Orchard and Pebble stay folded.](docs/screenshots/classroom.png)
 
-A nameplate on the rightmost desk shows the project name. Hover a student for workspace details and a local excerpt of the task or result. Click a multi-agent row to reveal students from all its workspaces to the left. Click a student to open the corresponding session, or use **收起** or the nameplate to collapse the row. Single-agent rows focus directly.
+*The current Flutter interface on an illustrated background. All projects, workspaces and messages in these images are fictional.*
 
-## Architecture
+## Choose a version
 
-The source build uses one orchestrator at a time. Select Orca (default), ThinkRail or T3 Code in settings. The latter two integrations are experimental. See [setup and verification](docs/orchestrators.md). The app remembers the selection and keeps each source’s student appearances separate. Settings also let you follow the system language or choose Simplified Chinese or English. Godot is deferred until the 3D phase. See the [current technical design](docs/technical-design.md) and [archived 3D proposal](docs/godot-3d-proposal.md).
+| | [v0.1.0 macOS Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) | Current source build |
+| --- | --- | --- |
+| Session source | Orca | Orca, ThinkRail or T3 Code |
+| Interface | Simplified Chinese | System language, Simplified Chinese or English |
+| Hover summaries | Always shown when available | Can be turned off |
+| Student appearance | Project uniforms and individual looks | More styles, accessories and automatic first-time outfits |
 
-## Art and prototypes
+**Installing the Alpha** · Start Orca with its CLI enabled. Download the universal DMG for Apple Silicon and Intel, open it and drag the app into Applications. The release includes a SHA-256 checksum. The Alpha uses an Apple Development certificate and is not notarized, so macOS may block launch.
 
-- [Student customization](docs/appearance.md) and [pose previews](docs/appearance-preview.png)
-- [Classroom composition reference](art/style-baseline/classroom-overlay-final-reference.png)
-- [Shared paper-doll motion](experiments/m0/doll/) and [head variants](experiments/m0/heads/)
-- [Browser classroom for comparison](experiments/orca_live/)
-- [Flutter app, atlas exporter and tests](experiments/flutter_overlay_spike/)
+The rest of this guide describes the **current source build**. Windows support is planned. See the [roadmap](docs/technical-design.md).
 
-## macOS Alpha
+## Read the classroom
 
-[Download v0.1.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) for Apple Silicon and Intel. Start Orca first. The DMG uses an Apple Development certificate and has not been notarized. macOS may block launch. Source build instructions follow. See the [release checklist](docs/releasing-macos.md).
+In the screenshot, **Paper Kite** has four agents across its workspaces. Two need attention. One has a question and another has finished work you haven't read yet.
 
-In the current source build, turn off **悬停显示任务摘要** in settings to hide task and reply excerpts while sharing your screen. Project and workspace names remain visible. The v0.1.0 Alpha always shows excerpts on hover. The app processes them locally.
+| Student | Session state |
+| --- | --- |
+| Writing | Working |
+| Hand raised | Waiting for input or approval |
+| Holding up a star | Finished with an unread result |
+| Resting on one hand | Idle, finished and seen, or finished without read information |
+| Head down on the desk | Interrupted or failed |
+| Faded | Disconnected or showing the last snapshot while offline |
 
-## Run and verify on macOS
+- **Expand a project** by clicking its student or desk nameplate. Other students appear to the left. Click **Fold** or the nameplate to close the row.
+- **Open a session** by clicking a student in an expanded row. Single-agent projects open directly. With Orca, the app also tries to bring a minimized window back.
+- **Hover** for the workspace, provider, state and a local excerpt of the task or reply, when available. Orca reports read status per workspace, so completed students in one workspace share it.
+- **Find the next request** with **Needs attention only**. It keeps projects with pending input, unread results or interruptions. Page controls highlight activity outside the current view.
 
-Start Orca and make sure its CLI and Flutter are on PATH.
+The column stays vertically centered. Clicks in transparent areas pass through to the app underneath.
+
+## Make the classroom yours
+
+<p>
+  <img src="docs/screenshots/settings.png" width="34%" alt="Settings with zoom, attention filter, task summaries, session source and language">
+  <img src="docs/screenshots/appearance.png" width="53%" alt="Student appearance editor with a live preview and hairstyle, color and face options">
+</p>
+
+Open the **gear** to adjust zoom from **0.6× to 1.6×**, change language or select a session source. Settings are saved locally and restored at launch.
+
+**Right-click a student** to edit that seat, or go to **Settings → Student appearance**. Choose a shared shirt, pants and shoes for the project. Give each agent its own hair, eyes, brows, mouth, cheeks and glasses. Preview six poses without changing the task. Personal looks and uniforms have separate reset buttons.
+
+New projects and students get a random look once. The app remembers it across restarts and keeps each orchestrator's choices separate. [Explore the artwork and poses](docs/appearance-preview.png).
+
+> **Before sharing your screen**, turn off **Show task summaries** to hide task and reply excerpts. Desk labels, workspace names and agent states can still be visible. Quit with **×** if those are sensitive too. The v0.1.0 Alpha has no summary toggle.
+
+## Connect an orchestrator
+
+Select **Settings → Session source**. Only one source is active at a time. Switching stops the previous connection and clears its students. On launch the app retries the last selection, defaulting to Orca on first use.
+
+| Source | Tested version | Setup and destination |
+| --- | --- | --- |
+| Orca | 1.4.232 | Start Orca with its CLI enabled. A click focuses the matching terminal. |
+| [ThinkRail](https://github.com/JetBrains/thinkrail) · experimental | 0.5.0 | Start the local browser service on `localhost:24242`. A click opens the matching chat. |
+| [T3 Code](https://github.com/pingdotgg/t3code) · experimental | 0.1.16 | Make the `t3` CLI available and choose one or more project folders in settings. A click opens the thread in the matching local environment or follows its official link. Pair the local browser first. |
+
+A different major version blocks the connection. A different minor version shows a warning and lets you continue. Patch differences are accepted. If no students appear, check that the selected service is running, that it has an active session and that the attention filter is off. [Setup details and verification notes](docs/orchestrators.md).
+
+## Build from source
+
+On macOS, install Xcode and Flutter with macOS desktop support. CI uses Flutter 3.44.3. Start your preferred orchestrator, then run these commands from the repository root.
 
 ```sh
 cd experiments/flutter_overlay_spike
 flutter pub get
-flutter test
 flutter run -d macos
 ```
 
-The current desktop layout is under active development. Windows and mixed-DPI behavior still need verification with this layout.
+For development, run `dart analyze --fatal-infos` and `flutter test` in the same directory. Regenerate these images on macOS with `flutter test tool/readme_test.dart`. The [screenshot tool](experiments/flutter_overlay_spike/tool/readme_test.dart) renders only an isolated Flutter widget tree with sample data.
 
-## Naming
-
-- Official English name: **AI 1st Pri.**
-- Official Chinese name: **AI 一小**
-- Repository identifier: `ai_1st_pri`
-
-## License
-
-Licensed under the [Apache License 2.0](LICENSE).
+[Flutter project](experiments/flutter_overlay_spike/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)
