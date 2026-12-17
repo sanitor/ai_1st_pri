@@ -101,7 +101,9 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
   ({String project, String anchor})? expanded;
   int page = 0, offset = 0;
   late bool compact = widget.settings.compact;
-  bool offline = false, opening = false;
+  String? connectionError;
+  bool get offline => connectionError != null;
+  bool opening = false;
   Timer? timer;
   String? error;
   Timer? errorTimer;
@@ -229,7 +231,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
       if (!mounted) return;
       setState(() {
         sessions = stableSeats(sessions, snap.sessions);
-        offline = false;
+        connectionError = null;
         if (editing != null && !sessions.any((s) => s.id == editing)) {
           editing = null;
         }
@@ -242,8 +244,16 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
           expanded = null;
         }
       });
-    } catch (_) {
-      if (mounted) setState(() => offline = true);
+    } catch (failure) {
+      if (mounted) {
+        setState(
+          () => connectionError = switch (failure) {
+            OrcaCliMissing() => '请安装 Orca 或启用 CLI',
+            FormatException() => 'Orca 数据不兼容，请检查版本',
+            _ => '请启动 Orca · 正在重连',
+          },
+        );
+      }
     }
     if (mounted) {
       timer = Timer(Duration(milliseconds: offline ? 5000 : 2500), poll);
@@ -626,10 +636,10 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             place(
               pages > 1 ? 142 : 72,
               headerTop,
-              150,
+              220,
               30,
               IgnorePointer(
-                child: pill(error ?? "Orca 离线", () {}, active: true),
+                child: pill(error ?? connectionError!, () {}, active: true),
               ),
               hit: false,
             );

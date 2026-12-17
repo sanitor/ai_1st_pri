@@ -49,18 +49,23 @@ Seat seat(
 class MockOrca extends OrcaAdapter {
   String? focused;
   bool fail = false;
+  Object? disconnected;
   List<Seat>? rows;
   @override
-  Future<OrcaSnapshot> loadSnapshot() async => OrcaSnapshot(
-    sessions:
-        rows ??
-        [
-          seat('A', 1, 'working'),
-          seat('A', 2, 'waiting'),
-          seat('A', 3, 'done', reply: '已合并。测试通过。'),
-          seat('B', 4, 'working'),
-        ],
-  );
+  Future<OrcaSnapshot> loadSnapshot() async {
+    if (disconnected != null) throw disconnected!;
+    return OrcaSnapshot(
+      sessions:
+          rows ??
+          [
+            seat('A', 1, 'working'),
+            seat('A', 2, 'waiting'),
+            seat('A', 3, 'done', reply: '已合并。测试通过。'),
+            seat('B', 4, 'working'),
+          ],
+    );
+  }
+
   @override
   Future<void> focusSession(Seat s) async {
     if (fail) throw const OrcaAdapterException('failed');
@@ -91,6 +96,36 @@ class TestPreferences extends Fake implements SharedPreferencesAsync {
 }
 
 void main() {
+  testWidgets(
+    'offline seats cannot switch, polling recovers after runtime restart',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      final adapter = MockOrca()..rows = [seat('project', 1, 'working')];
+      await t.pumpWidget(DesktopClassroom(rig: rig, adapter: adapter));
+      await t.pump();
+      adapter.disconnected = const OrcaCliMissing();
+      await t.pump(const Duration(seconds: 3));
+      await t.pump();
+      expect(find.textContaining('请安装 Orca'), findsOneWidget);
+      await t.tap(find.byType(Doll));
+      await t.pump();
+      expect(adapter.focused, isNull);
+      adapter.disconnected = const FormatException();
+      await t.pump(const Duration(seconds: 5));
+      await t.pump();
+      expect(find.textContaining('数据不兼容'), findsOneWidget);
+      adapter.disconnected = null;
+      await t.pump(const Duration(seconds: 5));
+      await t.pump();
+      expect(find.textContaining('数据不兼容'), findsNothing);
+      await t.tap(find.byType(Doll));
+      await t.pump();
+      expect(adapter.focused, 'term1');
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   test(
     'uniform follows project across workspaces, face and hair follow individual seats',
     () {

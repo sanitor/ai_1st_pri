@@ -1,9 +1,51 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:ai_1st_school_overlay/orca_adapter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Finder launch resolves bundled Orca without Homebrew PATH', () {
+    const bin = '/Applications/Orca.app/Contents/Resources/bin/orca';
+    expect(
+      ProcessOrcaCommandRunner.resolveMacExecutable(
+        home: '/tmp/home',
+        exists: (path) => path == bin,
+      ),
+      bin,
+    );
+    expect(
+      ProcessOrcaCommandRunner.resolveMacExecutable(
+        home: null,
+        exists: (_) => false,
+      ),
+      'orca',
+    );
+  });
+  test('missing executable is distinct from a stopped runtime', () async {
+    final adapter = OrcaAdapter(
+      runner: const ProcessOrcaCommandRunner(executable: '/missing-ai1/orca'),
+    );
+    await expectLater(adapter.loadSnapshot(), throwsA(isA<OrcaCliMissing>()));
+  });
+  test('a stalled command is terminated', () async {
+    const runner = ProcessOrcaCommandRunner(
+      executable: '/bin/sleep',
+      timeout: Duration(milliseconds: 100),
+    );
+    await expectLater(runner.run(['15']), throwsA(isA<TimeoutException>()));
+  }, skip: !Platform.isMacOS);
+  test('unknown Orca states report incompatible data', () {
+    expect(
+      () => OrcaAgentSnapshot.fromJson({
+        'paneKey': 'tab:a',
+        'state': 'future-state',
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('joins agent pane keys to runtime-scoped terminal handles', () async {
     final runner = _FakeRunner({
       'worktree ps --json': _json({

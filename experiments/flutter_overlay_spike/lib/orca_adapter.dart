@@ -19,19 +19,60 @@ class OrcaCommandResult {
 }
 
 class ProcessOrcaCommandRunner implements OrcaCommandRunner {
-  const ProcessOrcaCommandRunner({this.executable = 'orca'});
+  const ProcessOrcaCommandRunner({
+    this.executable,
+    this.timeout = const Duration(seconds: 10),
+  });
+  final String? executable;
+  final Duration timeout;
 
-  final String executable;
+  // Finder applications do not inherit the terminal's Homebrew PATH.
+  static String resolveMacExecutable({
+    required String? home,
+    required bool Function(String) exists,
+  }) {
+    for (final path in [
+      '/Applications/Orca.app/Contents/Resources/bin/orca',
+      if (home != null)
+        '$home/Applications/Orca.app/Contents/Resources/bin/orca',
+      '/opt/homebrew/bin/orca',
+      '/usr/local/bin/orca',
+    ]) {
+      if (exists(path)) return path;
+    }
+    return 'orca';
+  }
 
   @override
   Future<OrcaCommandResult> run(List<String> arguments) async {
-    final result = await Process.run(executable, arguments);
+    final command =
+        executable ??
+        (Platform.isMacOS
+            ? resolveMacExecutable(
+                home: Platform.environment['HOME'],
+                exists: (p) => File(p).existsSync(),
+              )
+            : 'orca');
+    final process = await Process.start(command, arguments);
+    final output = process.stdout.transform(utf8.decoder).join();
+    final errors = process.stderr.transform(utf8.decoder).join();
+    final code = await process.exitCode.timeout(
+      timeout,
+      onTimeout: () {
+        process.kill(ProcessSignal.sigkill);
+        throw TimeoutException('Orca timed out');
+      },
+    );
     return OrcaCommandResult(
-      exitCode: result.exitCode,
-      stdout: result.stdout.toString(),
-      stderr: result.stderr.toString(),
+      exitCode: code,
+      stdout: await output,
+      stderr: await errors,
     );
   }
+}
+
+class OrcaCliMissing implements Exception {
+  const OrcaCliMissing();
 }
 
 class OrcaAdapterException implements Exception {
@@ -66,7 +107,9 @@ class OrcaAgentSnapshot {
       OrcaAgentSnapshot(
         paneKey: _requiredString(json, 'paneKey'),
         parentPaneKey: _optionalString(json['parentPaneKey']),
-        state: OrcaAgentState.values.byName(_requiredString(json, 'state')),
+        state:
+            OrcaAgentState.values.asNameMap()[_requiredString(json, 'state')] ??
+            (throw const FormatException('Unsupported Orca agent state')),
         agentType: _optionalString(json['agentType']),
         prompt: _optionalString(json['prompt']) ?? '',
         taskTitle: _optionalString(json['taskTitle']),
@@ -187,8 +230,8 @@ class OrcaSnapshot {
 class OrcaAdapter {
   OrcaAdapter({
     OrcaCommandRunner? runner,
-    this.commandTimeout = const Duration(seconds: 30),
-  }) : _runner = runner ?? const ProcessOrcaCommandRunner();
+    this.commandTimeout = const Duration(seconds: 10),
+  }) : _runner = runner ?? ProcessOrcaCommandRunner(timeout: commandTimeout);
 
   final OrcaCommandRunner _runner;
   final Duration commandTimeout;
@@ -303,6 +346,7 @@ class OrcaAdapter {
         'Orca command timed out: ${arguments.join(' ')}',
       );
     } on ProcessException catch (error) {
+      if (error.errorCode == 2) throw const OrcaCliMissing();
       throw OrcaAdapterException(error.message);
     }
     if (!allowFailure && result.exitCode != 0) {

@@ -63,7 +63,28 @@ async function bake(){
       if(!face&&!i&&!blink)capture('hands/'+key)
     }
   }
-  document.body.textContent=JSON.stringify({png:atlas.toDataURL().split(',')[1],rig:{layers,actions,branches,masks}})
+  // Compile the macOS icon from the same rig as the classroom.
+  const icons={}
+  for(const size of [16,32,64,128,256,512,1024]){
+    const icon=document.createElement('canvas')
+    icon.width=icon.height=size
+    const ctx=icon.getContext('2d')
+    ctx.scale(size/440,size/440)
+    ctx.beginPath()
+    ctx.roundRect(38,38,364,364,84)
+    const paper=ctx.createLinearGradient(0,38,0,402)
+    paper.addColorStop(0,'#fff6d3')
+    paper.addColorStop(1,'#e8aa59')
+    ctx.fillStyle=paper
+    ctx.fill()
+    ctx.clip()
+    const student=document.createElement('canvas')
+    student.width=440;student.height=660
+    paint(student.getContext('2d'),{shirt:1,hair:1,pants:1,shoes:1,face:0},'up',false)
+    ctx.drawImage(student,38,78,388,582)
+    icons[size]=icon.toDataURL().split(',')[1]
+  }
+  document.body.textContent=JSON.stringify({icons,png:atlas.toDataURL().split(',')[1],rig:{layers,actions,branches,masks}})
 }
 try{
   for(const folder of ['doll','heads'])fs.cpSync(path.resolve(__dirname,'../../m0',folder),path.join(dir,folder),{recursive:true})
@@ -72,7 +93,11 @@ try{
   const output=execFileSync(process.env.CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     ['--headless','--disable-gpu','--allow-file-access-from-files','--user-data-dir='+dir+'/profile','--virtual-time-budget=10000','--dump-dom','file://'+html],
     {encoding:'utf8',maxBuffer:50e6})
-  const {png,rig}=JSON.parse(output.split('<body>')[1].split('</body>')[0])
+  const {png,rig,icons}=JSON.parse(output.split('<body>')[1].split('</body>')[0])
+  for(const [size,icon] of Object.entries(icons)){
+    const file=path.resolve(__dirname,'../macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_'+size+'.png')
+    fs.writeFileSync(file,Buffer.from(icon,'base64'))
+  }
   fs.writeFileSync(path.join(dest,'atlas.png'),Buffer.from(png,'base64'))
   fs.writeFileSync(path.join(dest,'rig.json'),JSON.stringify(rig))
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
