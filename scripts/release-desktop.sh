@@ -62,7 +62,12 @@ for asset in "$zip" "$zip.sha256" "$dmg" "$dmg.sha256"; do
     '.assets[] | select(.name==$name and .digest==$hash and .state=="uploaded")' <<< "$snapshot" >/dev/null
 done
 body=$(printf '%s\n> %s\n\n' "$marker" "$signing"; cat "$notes")
-gh api --method PATCH "$release" -f body="$body" -F draft="$keep_draft" -F prerelease=true --jq .html_url
+# Keep the explicit version when editing a draft (GitHub also uses an
+# internal untagged-* slug for its private URL).
+updated=$(gh api --method PATCH "$release" -f tag_name="$tag" -f target_commitish="$sha" \
+  -f body="$body" -F draft="$keep_draft" -F prerelease=true)
+jq -er --arg tag "$tag" --argjson draft "$keep_draft" \
+  'select(.tag_name==$tag and .draft==$draft and .prerelease) | .html_url' <<< "$updated"
 if [[ "$keep_draft" == true ]]; then
   echo "Draft ready. To publish this Alpha, run the workflow on $tag with publish_ad_hoc_alpha enabled." >> "$GITHUB_STEP_SUMMARY"
 fi
