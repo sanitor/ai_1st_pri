@@ -1,29 +1,35 @@
 # AI 一小 · AI 1st Pri.
 
-[English](README.md) · 简体中文 · [下载 macOS Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) · [从源码运行](#从源码运行)
+[English](README.md) · 简体中文
 
-**不用来回切换窗口，瞥一眼就知道哪个编程助手在等你。** AI 一小把主屏右边缘变成一间小教室。每个项目占一行，每位学生代表一个 Agent。看到有人举手，悬停读一眼问题，点击就能回到对应会话。
+**哪个编程助手在等你？看谁举手了。**
 
-![Paper Kite 项目向左展开四位学生，其中一位举手询问是否保留封面插图。Orchard 和 Pebble 仍保持收起。](docs/screenshots/classroom-zh.png)
+AI 一小把桌面右边缘变成一间小教室。每个项目坐一排，每个 AI 编程助手是一位学生。它们忙着写代码时，你可以专心做自己的事。有人举手，鼠标移过去就能看见问题，点一下就回到对应会话。
 
-*截图取自当前 Flutter 界面，背景为演示插画。所有项目、工作区和消息均为虚构。*
+**[下载 Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[下载 macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)** · [快速上手](#快速上手)
 
-## 选择版本
+![Paper Kite 项目向左展开四位学生，一位举手，一位举着星星。Orchard 和 Pebble 仍保持收起。](docs/screenshots/classroom-zh.png)
 
-| | [v0.1.0 macOS Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) | 当前源码版 |
+*Paper Kite 这一排里，举手的学生等你拿主意，举星星的学生有新成果等你看。截图使用真实应用界面、虚构会话和插画背景。*
+
+## 快速上手
+
+两个平台目前都提供 Alpha 版。使用前需要在支持的工具里运行编程助手。两个版本都支持 **Orca**，Windows v0.2.0 还可以试用 **ThinkRail** 和 **T3 Code**。
+
+| 平台 | 安装方法 | 发布说明与 SHA-256 校验 |
 | --- | --- | --- |
-| 会话来源 | Orca | Orca、ThinkRail、T3 Code 三选一 |
-| 界面语言 | 简体中文 | 跟随系统、简体中文、英文 |
-| 悬停摘要 | 有内容时始终显示 | 可以关闭 |
-| 学生外观 | 项目统一服装、成员独立外观 | 增加服饰、配饰和首次随机形象 |
+| Windows x64 | [下载 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)，完整解压后运行 `ai_1st_school_overlay.exe`。请保留同目录的 DLL 和 `data` 文件夹。 | [v0.2.0](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) |
+| macOS · Apple Silicon 和 Intel | [下载通用 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)，打开后将「AI 一小」拖入「应用程序」。 | [v0.1.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) |
 
-**安装 Alpha** 时，请先启动 Orca 并启用 CLI。下载适用于 Apple Silicon 和 Intel 的通用 DMG，打开后将应用拖入「应用程序」。发布页提供 SHA-256 校验文件。当前安装包使用 Apple Development 证书签名，尚未公证，macOS 可能会阻止启动。
+Windows 版尚未签名，需要 Microsoft Visual C++ x64 运行库。macOS 版使用 Apple Development 证书签名，尚未公证。系统可能会提示风险或阻止启动。
 
-[Windows x64 Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) 支持下列功能。完整解压 ZIP，运行 `ai_1st_school_overlay.exe`。此版本未签名，需要 Visual C++ x64 运行库。
+1. **先让助手开始工作。** 启动 Orca，启用 CLI，打开一个编程助手会话。其他工具请查看[接入方法](#连接编排器)。
+2. **打开 AI 一小。** 主屏右侧会出现学生。把鼠标移到学生身上，就能看到它在忙什么。
+3. **回到对应会话。** 点击学生即可跳转。一个项目有多位学生时，先点桌牌展开这一排，再点想找的学生。
+
+下文介绍的是 **Windows v0.2.0 和当前源码版**。macOS v0.1.0 安装包仅支持简体中文和 Orca，有摘要时始终显示。Mac 用户如需英文界面、更多会话来源、摘要开关和更多换装选项，可以[从源码运行](#从源码运行)。
 
 ## 看懂小教室
-
-图里的 **Paper Kite** 项目有四位学生，来自不同工作区。其中两位需要关注。一位正举手等你确认印刷版的封面，另一位举着星星，表示有新完成的工作等你查看。
 
 | 学生的动作 | 会话状态 |
 | --- | --- |
@@ -68,6 +74,10 @@
 
 主版本不同会报错并阻止连接，次版本不同会警告但可继续使用，仅补丁版本不同不提示。如果没有学生出现，请检查所选服务是否启动、项目中是否有活跃会话，以及是否开启了「仅显示需关注」。[查看接入说明和实机验证记录](docs/orchestrators.md)。
 
+## 参与试用
+
+欢迎在 [GitHub Issues](https://github.com/sanitor/ai_1st_pri/issues) 分享使用场景、建议或问题。反馈显示异常时，请写明系统版本、应用版本、会话来源、屏幕缩放比例和复现步骤。附图前请遮住项目名、路径和对话内容。
+
 ## 从源码运行
 
 Windows 需要 Visual Studio 的「使用 C++ 的桌面开发」工作负载和 Flutter 3.44.8。在仓库根目录执行以下命令。
@@ -82,10 +92,10 @@ flutter run -d windows
 
 ```sh
 cd experiments/flutter_overlay_spike
-flutter pub get
+flutter pub get --enforce-lockfile
 flutter run -d macos
 ```
 
 开发时在同一目录运行 `dart analyze --fatal-infos` 和 `flutter test`。在 macOS 上运行 `flutter test tool/readme_test.dart` 可重新生成中英文截图。[截图工具](experiments/flutter_overlay_spike/tool/readme_test.dart)只渲染使用虚构数据的 Flutter 界面，不采集桌面。
 
-[Flutter 工程](experiments/flutter_overlay_spike/) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [发布清单](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)
+[Flutter 工程](experiments/flutter_overlay_spike/) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [Windows CI/CD](.github/workflows/windows.yml) · [macOS 发布清单](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)

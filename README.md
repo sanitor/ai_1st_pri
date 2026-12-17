@@ -1,29 +1,35 @@
 # AI 1st Pri. · AI 一小
 
-English · [简体中文](README.zh-CN.md) · [Download macOS Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) · [Build from source](#build-from-source)
+English · [简体中文](README.zh-CN.md)
 
-**See which coding agent needs you without switching windows.** AI 1st Pri. gives each project a row of students along the right edge of your main display. A raised hand means an agent needs input. Hover to read the question, then click to open that session.
+**When a coding agent needs you, it raises its hand.**
 
-![Paper Kite expanded across four desks. One student raises a hand to ask about the print edition, while Orchard and Pebble stay folded.](docs/screenshots/classroom.png)
+AI 1st Pri. turns the right edge of your desktop into a tiny classroom. Each student represents a coding agent, and each row belongs to a project. Keep writing code while they work. When a hand goes up, hover to read the question and click the student to return to the session.
 
-*The current Flutter interface on an illustrated background. All projects, workspaces and messages in these images are fictional.*
+**[Download Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[Download macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)** · [Setup](#get-started)
 
-## Choose a version
+![Paper Kite expanded across four desks. One student raises a hand while another holds up a star. Orchard and Pebble stay folded.](docs/screenshots/classroom.png)
 
-| | [v0.1.0 macOS Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) | Current source build |
+*In Paper Kite, one agent is waiting for a decision and another has a result ready to review. The app UI is shown with fictional sessions on an illustrated desktop.*
+
+## Get started
+
+Both downloads are Alpha builds. You’ll need a running session in a supported app. **Orca** works with both releases. Windows v0.2.0 also supports **ThinkRail** and **T3 Code** experimentally.
+
+| Platform | Install | Release notes and SHA-256 |
 | --- | --- | --- |
-| Session source | Orca | Orca, ThinkRail or T3 Code |
-| Interface | Simplified Chinese | System language, Simplified Chinese or English |
-| Hover summaries | Always shown when available | Can be turned off |
-| Student appearance | Project uniforms and individual looks | More styles, accessories and automatic first-time outfits |
+| Windows x64 | [Download the ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip), extract the entire folder and run `ai_1st_school_overlay.exe`. Keep the DLLs and `data` folder beside it. | [v0.2.0](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) |
+| macOS · Apple Silicon and Intel | [Open the universal DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg) and drag **AI 一小** into Applications. | [v0.1.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) |
 
-**Installing the Alpha** · Start Orca with its CLI enabled. Download the universal DMG for Apple Silicon and Intel, open it and drag the app into Applications. The release includes a SHA-256 checksum. The Alpha uses an Apple Development certificate and is not notarized, so macOS may block launch.
+The Windows build is unsigned and requires the Microsoft Visual C++ x64 runtime. The macOS build uses an Apple Development certificate and hasn’t been notarized. Your OS may show a warning or block launch.
 
-[Windows x64 Alpha](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) includes the features below. Extract the full ZIP and run `ai_1st_school_overlay.exe`. This unsigned build requires the Visual C++ x64 runtime.
+1. **Start a session.** Open Orca with its CLI enabled and start a coding agent. For another source, follow the [connection guide](#connect-an-orchestrator).
+2. **Launch AI 1st Pri.** Look for a student on the right edge of your main display. Hover over a student to see what they’re working on.
+3. **Return to the right session.** Click a student to jump back. If a project has several agents, click its nameplate to expand the row first.
+
+The guide below covers **Windows v0.2.0 and the current source build**. The macOS v0.1.0 download is in Simplified Chinese, connects to Orca only and always shows available summaries. Build [from source](#build-from-source) on Mac for English, additional session sources, the summary toggle and expanded appearance options.
 
 ## Read the classroom
-
-In the screenshot, **Paper Kite** has four agents across its workspaces. Two need attention. One has a question and another has finished work you haven't read yet.
 
 | Student | Session state |
 | --- | --- |
@@ -68,6 +74,10 @@ Select **Settings → Session source**. Only one source is active at a time. Swi
 
 A different major version blocks the connection. A different minor version shows a warning and lets you continue. Patch differences are accepted. If no students appear, check that the selected service is running, that it has an active session and that the attention filter is off. [Setup details and verification notes](docs/orchestrators.md).
 
+## Share feedback
+
+[Open an issue](https://github.com/sanitor/ai_1st_pri/issues) with a use case, suggestion or bug report. For display issues, include your OS, app version, session source, display scaling and steps to reproduce. Hide project names, paths and conversations before sharing screenshots.
+
 ## Build from source
 
 On Windows install Visual Studio with Desktop development with C++ and Flutter 3.44.8. From the repository root run
@@ -78,15 +88,14 @@ flutter pub get --enforce-lockfile
 flutter run -d windows
 ```
 
-
 On macOS, install Xcode and Flutter with macOS desktop support. CI uses Flutter 3.44.3. Start your preferred orchestrator, then run these commands from the repository root.
 
 ```sh
 cd experiments/flutter_overlay_spike
-flutter pub get
+flutter pub get --enforce-lockfile
 flutter run -d macos
 ```
 
 For development, run `dart analyze --fatal-infos` and `flutter test` in the same directory. Regenerate these images on macOS with `flutter test tool/readme_test.dart`. The [screenshot tool](experiments/flutter_overlay_spike/tool/readme_test.dart) renders only an isolated Flutter widget tree with sample data.
 
-[Flutter project](experiments/flutter_overlay_spike/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)
+[Flutter project](experiments/flutter_overlay_spike/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Windows CI/CD](.github/workflows/windows.yml) · [macOS release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)
