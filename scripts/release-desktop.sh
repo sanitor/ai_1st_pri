@@ -19,11 +19,16 @@ unzip -tq "$zip"
 
 marker="<!-- desktop-ci-ad-hoc:$sha -->"
 if [[ -z "$draft" ]]; then
-  gh release create "$tag" --verify-tag --draft --prerelease --target "$sha" \
-    --title "AI 一小 $tag · Windows + macOS Alpha" --notes "$marker"
-  draft=$(gh api "$api" --paginate --jq ".[] | select(.tag_name == \"$tag\")")
+  # Use the creation response directly. Listing releases immediately after
+  # creation may return an older page without the draft.
+  draft=$(gh api --method POST "$api" -f tag_name="$tag" -f target_commitish="$sha" \
+    -F draft=true -F prerelease=true -f name="AI 一小 $tag · Windows + macOS Alpha" -f body="$marker")
 fi
-jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha' <<< "$draft" >/dev/null
+if ! jq -e --arg sha "$sha" --arg tag "$tag" \
+    '.draft and .prerelease and .target_commitish == $sha and .tag_name == $tag' <<< "$draft" >/dev/null; then
+  echo "Expected a prerelease draft for $tag at $sha" >&2
+  exit 1
+fi
 release="$api/$(jq -er .id <<< "$draft")"
 keep_draft=false
 if jq -e --arg marker "$marker" '(.body // "") | startswith($marker)' <<< "$draft" >/dev/null; then
@@ -43,7 +48,13 @@ else
   signing='macOS · Apple Development 签名，未经公证。Signed with Apple Development, not notarized.'
 fi
 gh release upload "$tag" "$zip" "$zip.sha256" --clobber
-snapshot=$(gh api "$release")
+for attempt in 1 2 3 4; do
+  snapshot=$(gh api "$release")
+  if jq -e '(.assets | length)==4 and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then
+    break
+  fi
+  sleep "$attempt"
+done
 jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==4' <<< "$snapshot" >/dev/null
 for asset in "$zip" "$zip.sha256" "$dmg" "$dmg.sha256"; do
   digest=$(shasum -a 256 "$asset" | cut -d' ' -f1)
