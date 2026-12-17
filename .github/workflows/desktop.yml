@@ -7,6 +7,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish_ad_hoc_alpha:
+        description: 'Publish this tag as an Alpha with ad hoc macOS signing (no Apple developer identity or notarization)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -115,6 +120,7 @@ jobs:
           path: dist
       - name: Verify both packages and publish one Alpha
         env:
+          PUBLISH_AD_HOC_ALPHA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_ad_hoc_alpha }}
           GH_TOKEN: ${{ github.token }}
           MACOS_SIGNING_CERT_SHA1: ${{ vars.MACOS_SIGNING_CERT_SHA1 }}
         run: bash scripts/release-desktop.sh "$GITHUB_REF_NAME"

@@ -6,7 +6,7 @@ tag=${1:?version tag required}
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 sha=$(git rev-parse HEAD)
 [[ "$(git rev-parse "refs/tags/$tag^{commit}")" == "$sha" ]]
-notes="docs/releases/$tag.md"
+notes="$PWD/docs/releases/$tag.md"
 test -s "$notes"
 api="repos/$GITHUB_REPOSITORY/releases"
 draft=$(gh api "$api" --paginate --jq ".[] | select(.tag_name == \"$tag\")")
@@ -17,22 +17,31 @@ cd dist
 [[ "$(shasum -a 256 "$zip")" == "$(tr -d '\r' < "$zip.sha256")" ]]
 unzip -tq "$zip"
 
-if [[ -n "$draft" ]]; then
-  jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha' <<< "$draft" >/dev/null
-fi
-
-# A developer-signed draft must be pinned to this exact commit.
+marker="<!-- desktop-ci-ad-hoc:$sha -->"
 if [[ -z "$draft" ]]; then
-  echo "A developer-signed draft is required for $tag" >&2
-  exit 1
+  gh release create "$tag" --verify-tag --draft --prerelease --target "$sha" \
+    --title "AI 一小 $tag · Windows + macOS Alpha" --notes "$marker"
+  draft=$(gh api "$api" --paginate --jq ".[] | select(.tag_name == \"$tag\")")
 fi
-for asset in "$dmg" "$dmg.sha256"; do
-  id=$(jq -er --arg name "$asset" '.assets[] | select(.name==$name) | .id' <<< "$draft")
-  gh api -H 'Accept: application/octet-stream' "$api/assets/$id" > "$asset"
-done
-../scripts/verify-macos.sh "$tag"
-
+jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha' <<< "$draft" >/dev/null
 release="$api/$(jq -er .id <<< "$draft")"
+keep_draft=false
+if jq -e --arg marker "$marker" '(.body // "") | startswith($marker)' <<< "$draft" >/dev/null; then
+  # A cloud release always uses fresh artifacts from this run.
+  ../scripts/verify-macos.sh "$tag" --ad-hoc
+  signing='macOS · 仅使用 ad hoc 签名，没有 Apple 开发者身份认证，未经公证。Ad hoc signature only, no verified developer identity or notarization.'
+  if [[ "${PUBLISH_AD_HOC_ALPHA:-false}" != true ]]; then keep_draft=true; fi
+  gh release upload "$tag" "$dmg" "$dmg.sha256" --clobber
+else
+  # A manually staged draft requires the pinned certificate. Never downgrade it.
+  marker=''
+  for asset in "$dmg" "$dmg.sha256"; do
+    id=$(jq -er --arg name "$asset" '.assets[] | select(.name==$name) | .id' <<< "$draft")
+    gh api -H 'Accept: application/octet-stream' "$api/assets/$id" > "$asset"
+  done
+  ../scripts/verify-macos.sh "$tag"
+  signing='macOS · Apple Development 签名，未经公证。Signed with Apple Development, not notarized.'
+fi
 gh release upload "$tag" "$zip" "$zip.sha256" --clobber
 snapshot=$(gh api "$release")
 jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==4' <<< "$snapshot" >/dev/null
@@ -41,4 +50,8 @@ for asset in "$zip" "$zip.sha256" "$dmg" "$dmg.sha256"; do
   jq -e --arg name "$asset" --arg hash "sha256:$digest" \
     '.assets[] | select(.name==$name and .digest==$hash and .state=="uploaded")' <<< "$snapshot" >/dev/null
 done
-gh api --method PATCH "$release" -F draft=false -F prerelease=true --jq .html_url
+body=$(printf '%s\n> %s\n\n' "$marker" "$signing"; cat "$notes")
+gh api --method PATCH "$release" -f body="$body" -F draft="$keep_draft" -F prerelease=true --jq .html_url
+if [[ "$keep_draft" == true ]]; then
+  echo "Draft ready. To publish this Alpha, run the workflow on $tag with publish_ad_hoc_alpha enabled." >> "$GITHUB_STEP_SUMMARY"
+fi

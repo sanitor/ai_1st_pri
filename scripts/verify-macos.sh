@@ -19,7 +19,7 @@ mode=${2:-}
 verify_signature() {
   if [[ "$mode" == --ad-hoc ]]; then
     codesign --verify --strict "$1"
-    codesign -dv "$1" 2>&1 | grep -q '^Signature=adhoc$'
+    codesign -dv "$1" 2>&1 | grep '^Signature=adhoc$' >/dev/null
     return
   fi
   codesign --verify --strict --verbose=1 -R="certificate leaf = H\"$cert\"" "$1"
