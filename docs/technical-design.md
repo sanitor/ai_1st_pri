@@ -80,3 +80,7 @@
 - Finder 启动时也应能找到 Orca。检查已安装的 Orca 应用内置 CLI、常见安装目录和 PATH。区分未安装、运行时离线和快照格式不兼容，失败时保留画面，恢复后重新匹配终端。CLI 超时要终止子进程。
 - 以 Flutter 工程 pubspec.yaml 为版本来源。GitHub Actions 对 PR、main 和版本标签运行 macOS 测试及 Release 构建。标签必须与版本一致。仅标签构建通过后可进入具有发布权限的任务。交付包含两个架构的 DMG 和 SHA-256 校验文件。
 - Alpha 在本机用 Apple Development 证书签名，GitHub 核对证书指纹和发布草稿，详见[发版流程](releasing-macos.md)。尚无 Developer ID 签名或 Apple 公证。发布说明必须注明安装限制。正式签名、公证、长时间资源基线、跨屏与休眠唤醒实机矩阵继续跟踪。
+
+## 6. M2.8 个人外观与项目服装
+
+[参数对照与实施顺序](appearance.md)。沿用 Flutter 2D 纸娃娃和既有动作。头部轮廓、五官和配饰分开组合，避免把所有组合烘焙进图集。个人造型跟随 Agent，服装跟随项目，修改即时保存。旧版用户升级保留原有形象。

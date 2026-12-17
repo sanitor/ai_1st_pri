@@ -16,6 +16,22 @@ async function bake(){
   sample.width=36;sample.height=54
   const sampler=sample.getContext('2d',{willReadFrequently:true})
   let x=0,y=0,h=0
+  function sampleMask(id,dx=0,dy=0){
+    sampler.clearRect(0,0,36,54)
+    sampler.imageSmoothingQuality='high'
+    sampler.drawImage(canvas,dx*36/286,dy*54/429,36,54)
+    const rgba=sampler.getImageData(0,0,36,54).data
+    const spans=[]
+    for(let row=0;row<54;row++){
+      let start=-1
+      for(let col=0;col<=36;col++){
+        const filled=col<36&&rgba[(row*36+col)*4+3]>=24
+        if(filled&&start<0)start=col
+        if(!filled&&start>=0){spans.push(row,start,col);start=-1}
+      }
+    }
+    masks[id]=spans
+  }
   function capture(name){
     const pixels=c.getImageData(0,0,286,429).data
     let l=286,t=429,r=-1,b=-1
@@ -30,20 +46,7 @@ async function bake(){
         if(x+w+2>4096){x=0;y+=h+4;h=0}
         if(y+height>4096)throw Error('atlas overflow')
         a.drawImage(canvas,l,t,w,height,x,y,w,height)
-        sampler.clearRect(0,0,36,54)
-        sampler.imageSmoothingQuality='high'
-        sampler.drawImage(canvas,0,0,36,54)
-        const rgba=sampler.getImageData(0,0,36,54).data
-        const spans=[]
-        for(let row=0;row<54;row++){
-          let start=-1
-          for(let col=0;col<=36;col++){
-            const filled=col<36&&rgba[(row*36+col)*4+3]>=24
-            if(filled&&start<0)start=col
-            if(!filled&&start>=0){spans.push(row,start,col);start=-1}
-          }
-        }
-        masks[x+','+y]=spans
+        if(!name.includes('@'))sampleMask(x+','+y)
         known.set(hash,[x,y,w,height,l,t])
         h=Math.max(h,height);x+=w+4
       }
@@ -51,17 +54,40 @@ async function bake(){
     }
     c.clearRect(0,0,440,660)
   }
-  for(const key in poses)for(const blink of [false,true]){
-    if(blink&&!['idle','up'].includes(key))continue
-    for(let i=0;i<3;i++)for(let face=0;face<3;face++){
-      const skin={shirt:i,hair:i,pants:i%2,shoes:i%2,face}
-      paint(c,skin,key,blink,part=>{
-        if(part==='head')capture('head/'+key+'/'+i+'/'+face+'/'+Number(blink))
-        else if(!face&&!blink)capture(part+'/'+key+'/'+skin[part])
+  const anchors={}
+  for(const [key,[view,hx,hy]] of Object.entries(poses)){
+    anchors[key]=[view,hx,hy]
+    for(let i=0;i<shirts.length;i++){
+      const skin={shirt:i,hair:0,pants:i%trousers.length,shoes:i%2,face:null}
+      paint(c,skin,key,false,part=>{
+        if(part!=='head' && (part==='shirt'||i<(part==='pants'?trousers.length:2)))capture(part+'/'+key+'/'+skin[part])
         else c.clearRect(0,0,440,660)
       })
-      if(!face&&!i&&!blink)capture('hands/'+key)
+      if(!i)capture('hands/'+key)
     }
+  }
+  const faces=portraits.map(row=>hairBases.map(i=>row[i].slice(6)))
+  for(let view=0;view<4;view++){
+    function register(name,draw){
+      c.save();c.translate(220,340);draw();c.restore()
+      for(const [key,[v,hx,hy]] of Object.entries(anchors)){
+        if(view===v){
+          const id=name.slice(0,name.lastIndexOf('/')).replace('@',key)
+          if(!masks[id])sampleMask(id,(hx-220)*.65,(hy-340)*.65)
+        }
+      }
+      capture(name)
+      const [x,y,w,h,l,t]=layers[name]
+      for(const [key,[v,hx,hy]] of Object.entries(anchors)){
+        if(view===v){
+          const layer=name.replace('@',key)
+          layers[layer]=[x,y,w,h,l+(hx-220)*.65,t+(hy-340)*.65,layer.slice(0,layer.lastIndexOf('/'))]
+        }
+      }
+      delete layers[name]
+    }
+    for(let hair=0;hair<hairBases.length;hair++)for(let tint=0;tint<6;tint++)
+      register('head/@/'+hair+'/'+tint,()=>portrait(c,view,hair,tint))
   }
   // Compile the macOS icon from the same rig as the classroom.
   const icons={}
@@ -84,12 +110,12 @@ async function bake(){
     ctx.drawImage(student,38,78,388,582)
     icons[size]=icon.toDataURL().split(',')[1]
   }
-  document.body.textContent=JSON.stringify({icons,png:atlas.toDataURL().split(',')[1],rig:{layers,actions,branches,masks}})
+  document.body.textContent=JSON.stringify({icons,png:atlas.toDataURL().split(',')[1],rig:{anchors,faces,layers,actions,branches,masks}})
 }
 try{
   for(const folder of ['doll','heads'])fs.cpSync(path.resolve(__dirname,'../../m0',folder),path.join(dir,folder),{recursive:true})
   const html=path.join(dir,'doll/export.html')
-  fs.writeFileSync(html,`<body><script src="../heads/head.js"></script><script src="rig.js"></script><script src="render.js"></script><script>(${bake})().catch(e=>document.body.textContent=e.message)</script>`)
+  fs.writeFileSync(html,`<body><script src="../heads/head.js"></script><script src="rig.js"></script><script src="render.js"></script><script>${fs.readFileSync(path.join(__dirname,"portrait.js"),"utf8")}</script><script>(${bake})().catch(e=>document.body.textContent=e.message)</script>`)
   const output=execFileSync(process.env.CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     ['--headless','--disable-gpu','--allow-file-access-from-files','--user-data-dir='+dir+'/profile','--virtual-time-budget=10000','--dump-dom','file://'+html],
     {encoding:'utf8',maxBuffer:50e6})

@@ -109,6 +109,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
   Timer? errorTimer;
   double? settingsTop;
   String? editing;
+  final random = math.Random();
   late Wardrobe wardrobe = widget.settings.wardrobe;
   Future<void> pendingSave = Future.value();
 
@@ -229,6 +230,8 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
     try {
       final snap = await widget.adapter.loadSnapshot();
       if (!mounted) return;
+      final initialized = wardrobe.initialize(snap.sessions, random);
+      if (!identical(initialized, wardrobe)) changeStyle(initialized);
       setState(() {
         sessions = stableSeats(sessions, snap.sessions);
         connectionError = null;
@@ -591,7 +594,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
               ? null
               : sessions.where((s) => s.id == editing).firstOrNull;
           if (settingsTop != null && selected != null) {
-            final panelHeight = math.min(394.0, height - 8);
+            final panelHeight = math.min(432.0, height - 8);
             place(
               205,
               settingsTop!.clamp(4.0, height - panelHeight - 4),

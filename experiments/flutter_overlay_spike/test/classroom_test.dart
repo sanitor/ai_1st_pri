@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:math';
 import 'package:ai_1st_school_overlay/classroom.dart';
 import 'package:ai_1st_school_overlay/doll.dart';
 import 'package:ai_1st_school_overlay/seat_summary.dart';
@@ -75,6 +77,7 @@ class MockOrca extends OrcaAdapter {
 
 class TestPreferences extends Fake implements SharedPreferencesAsync {
   final values = <String, Object?>{};
+  final wardrobeWrites = <String>[];
   @override
   Future<Map<String, Object?>> getAll({Set<String>? allowList}) async => {
     for (final key in allowList!) key: values[key],
@@ -86,6 +89,7 @@ class TestPreferences extends Fake implements SharedPreferencesAsync {
 
   @override
   Future<void> setString(String key, String value) async {
+    if (key == Wardrobe.key) wardrobeWrites.add(value);
     values[key] = value;
   }
 
@@ -96,6 +100,16 @@ class TestPreferences extends Fake implements SharedPreferencesAsync {
 }
 
 void main() {
+  const defaultDetails = (
+    tint: 0,
+    eyes: 0,
+    size: 0,
+    gap: 0,
+    brow: 0,
+    mouth: 0,
+    cheeks: 0,
+    glasses: 0,
+  );
   testWidgets(
     'offline seats cannot switch, polling recovers after runtime restart',
     (t) async {
@@ -138,6 +152,15 @@ void main() {
           .select(one, StylePart.shoes, 0)
           .select(two, StylePart.face, 2)
           .select(two, StylePart.hair, 1);
+      final legacy = Wardrobe.decode(
+        '{"agent/${one.id}":{"hair":4,"nose":2,"phones":1,"glasses":3},"agent/${two.id}":{"hair":5,"tint":3}}',
+      );
+      expect(legacy.outfit(one).hair, 1);
+      expect(legacy.outfit(two).hair, 0);
+      expect(legacy.outfit(two).details.tint, 3);
+      expect(legacy.outfit(one).details.glasses, 3);
+      expect(legacy.encode(), isNot(contains('nose')));
+      expect(legacy.encode(), isNot(contains('phones')));
       final loaded = Wardrobe.decode(styles.encode());
       expect(loaded.outfit(one), (
         shirt: 2,
@@ -145,6 +168,7 @@ void main() {
         shoes: 0,
         hair: 0,
         face: 0,
+        details: defaultDetails,
       ));
       expect(loaded.outfit(two), (
         shirt: 2,
@@ -152,6 +176,7 @@ void main() {
         shoes: 0,
         hair: 1,
         face: 2,
+        details: defaultDetails,
       ));
       expect(loaded.outfit(other), const Wardrobe().outfit(other));
       expect(loaded.reset(two, uniform: true).outfit(two), (
@@ -160,6 +185,7 @@ void main() {
         shoes: 1,
         hair: 1,
         face: 2,
+        details: defaultDetails,
       ));
       expect(loaded.reset(two, uniform: false).outfit(two), loaded.outfit(one));
       expect(
@@ -168,6 +194,94 @@ void main() {
       );
     },
   );
+  test('initialization keeps manual scopes and explicit resets intact', () {
+    final a = seat('a', 1, 'working', repoId: 'one');
+    final b = seat('b', 2, 'working', repoId: 'two');
+    final manual = const Wardrobe()
+        .select(a, StylePart.shirt, 4)
+        .select(b, StylePart.hair, 3);
+    final first = manual.initialize([a, b], Random(42));
+    for (final part in StylePart.values) {
+      final owner = part.uniform ? a : b;
+      expect(first.choice(owner, part), manual.choice(owner, part));
+    }
+    final data = jsonDecode(first.encode()) as Map;
+    expect(
+      data['agent/${a.id}'].keys,
+      unorderedEquals(
+        StylePart.values
+            .where((part) => !part.uniform)
+            .map((part) => part.name),
+      ),
+    );
+    expect(
+      data['project/${b.worktree.projectId}'].keys,
+      unorderedEquals(['shirt', 'pants', 'shoes']),
+    );
+    expect(
+      first.encode(),
+      isNot(manual.initialize([a, b], Random(7)).encode()),
+    );
+    final reset = first.reset(a, uniform: true).reset(a, uniform: false);
+    final restored = Wardrobe.decode(reset.encode());
+    expect(restored.initialize([a, b], Random(99)), same(restored));
+    expect(restored.outfit(a), const Wardrobe().outfit(a));
+    expect(restored.outfit(b), first.outfit(b));
+  });
+
+  testWidgets(
+    'random styles are saved once including hidden seats and later arrivals',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      final prefs = TestPreferences();
+      prefs.values[ClassroomSettings.compactKey] = true;
+      final a = seat('main', 1, 'waiting', repoId: 'x');
+      final b = seat('other', 2, 'working', repoId: 'x');
+      final hidden = seat('hidden', 3, 'working', repoId: 'y');
+      final adapter = MockOrca()..rows = [a, b, hidden];
+      Future<void> launch() async {
+        await t.pumpWidget(
+          DesktopClassroom(
+            rig: rig,
+            adapter: adapter,
+            settings: await ClassroomSettings.load(prefs),
+            preferences: prefs,
+          ),
+        );
+        await t.pump();
+      }
+
+      await launch();
+      expect(find.byType(Doll), findsOneWidget);
+      expect(prefs.wardrobeWrites, hasLength(1));
+      final first = (await ClassroomSettings.load(prefs)).wardrobe;
+      expect(jsonDecode(first.encode()), hasLength(5));
+      expect(t.widget<Doll>(find.byType(Doll)).outfit, first.outfit(a));
+      for (final part in StylePart.values.where((part) => part.uniform)) {
+        expect(first.choice(a, part), first.choice(b, part));
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+      adapter.rows = [hidden, b, a];
+      await launch();
+      await t.pump(const Duration(seconds: 3));
+      expect(prefs.wardrobeWrites, hasLength(1));
+      expect(t.widget<Doll>(find.byType(Doll)).outfit, first.outfit(a));
+      final lateSeat = seat('extra', 4, 'working', repoId: 'x');
+      adapter.rows = [a, lateSeat];
+      await t.pump(const Duration(seconds: 3));
+      await t.pump();
+      expect(prefs.wardrobeWrites, hasLength(2));
+      final updated = (await ClassroomSettings.load(prefs)).wardrobe;
+      expect(jsonDecode(updated.encode()), hasLength(6));
+      for (final seat in [a, b, hidden]) {
+        expect(updated.outfit(seat), first.outfit(seat));
+      }
+      expect(updated.outfit(lateSeat).shirt, first.outfit(a).shirt);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('right click and settings edit the same saved appearance', (
     t,
   ) async {
@@ -180,6 +294,13 @@ void main() {
         seat('feature', 2, 'waiting', project: 'garden', repoId: 'x'),
         seat('other', 3, 'done', project: 'garden', repoId: 'y'),
       ];
+    // Simulate previously edited users so this test starts with known defaults.
+    final rows = adapter.rows!;
+    prefs.values[Wardrobe.key] = const Wardrobe()
+        .select(rows[0], StylePart.hair, 1)
+        .select(rows[1], StylePart.hair, 0)
+        .select(rows[2], StylePart.shirt, 1)
+        .encode();
     Future<void> launch() async {
       await t.pumpWidget(
         DesktopClassroom(
@@ -207,13 +328,63 @@ void main() {
     await t.pump();
     expect(find.text('feature · omp'), findsOneWidget);
     expect(adapter.focused, isNull);
-    for (final item in ['砖红', '卡其', '帆布鞋', '短发', '红脸颊']) {
+    for (final item in ['服装', '砖红', '卡其', '帆布鞋', '造型', '短发', '红脸颊']) {
       await tap(find.text(item));
     }
-    expect(current(), (shirt: 2, pants: 0, shoes: 0, hair: 2, face: 2));
+    expect(current(), (
+      shirt: 2,
+      pants: 0,
+      shoes: 0,
+      hair: 2,
+      face: 2,
+      details: defaultDetails,
+    ));
+    for (final item in [
+      '赤褐',
+      '眉眼',
+      '杏眼',
+      '大',
+      '宽',
+      '弯眉',
+      '面容',
+      '猫嘴',
+      '雀斑',
+      '圆框',
+    ]) {
+      await tap(find.text(item));
+    }
+    final custom = current();
+    expect(custom.details, (
+      tint: 2,
+      eyes: 3,
+      size: 2,
+      gap: 2,
+      brow: 2,
+      mouth: 2,
+      cheeks: 3,
+      glasses: 1,
+    ));
+    for (final action in [
+      'waiting_user',
+      'working',
+      'idle',
+      'completed',
+      'failed',
+      'portrait',
+    ]) {
+      await tap(find.byTooltip('下一个动作'));
+      expect(t.widget<Doll>(preview).action, action);
+    }
     expect(t.widget<Doll>(find.byType(Doll).first).outfit, current());
     await tap(find.byTooltip('下一个成员'));
-    expect(current(), (shirt: 2, pants: 0, shoes: 0, hair: 1, face: 0));
+    expect(current(), (
+      shirt: 2,
+      pants: 0,
+      shoes: 0,
+      hair: 1,
+      face: 0,
+      details: defaultDetails,
+    ));
     await tap(find.byTooltip('下一个项目'));
     expect(current().shirt, 1);
     await t.pumpWidget(const SizedBox.shrink());
@@ -222,9 +393,17 @@ void main() {
     await tap(find.text('学生外观'));
     expect(current().shirt, 2);
     await tap(find.byTooltip('下一个成员'));
-    expect(current(), (shirt: 2, pants: 0, shoes: 0, hair: 2, face: 2));
+    expect(current(), custom);
     await tap(find.byTooltip('重置个人外观'));
-    expect(current(), (shirt: 2, pants: 0, shoes: 0, hair: 0, face: 0));
+    expect(current(), (
+      shirt: 2,
+      pants: 0,
+      shoes: 0,
+      hair: 0,
+      face: 0,
+      details: defaultDetails,
+    ));
+    await tap(find.text('服装'));
     await tap(find.byTooltip('重置服装'));
     expect(current().shirt, 1);
     await tap(find.byTooltip('返回设置'));

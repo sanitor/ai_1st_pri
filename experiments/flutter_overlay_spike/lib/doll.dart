@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+part 'features.dart';
+
 class DollRig {
   DollRig(this.image, this.data);
   final ui.Image image;
@@ -12,14 +14,14 @@ class DollRig {
       .map((branch) => List<String>.from(branch))
       .toList(growable: false);
 
-  final _masks = <(Outfit, String, bool), List<Rect>>{};
+  final _masks = <(int, int, int, int, String), List<Rect>>{};
 
   Iterable<List> layers(Outfit skin, String pose, bool blink) sync* {
     for (final name in [
       'pants/$pose/${skin.pants}',
       'shoes/$pose/${skin.shoes}',
       'shirt/$pose/${skin.shirt}',
-      'head/$pose/${skin.hair}/${skin.face}/${blink ? 1 : 0}',
+      'head/$pose/${skin.hair}/${skin.details.tint}',
       'hands/$pose',
     ]) {
       final List? layer = data['layers'][name];
@@ -29,11 +31,15 @@ class DollRig {
 
   // Merge the exported alpha spans first horizontally, then vertically.
   List<Rect> mask(Outfit skin, String pose, bool blink) => _masks.putIfAbsent(
-    (skin, pose, blink),
+    (skin.hair, skin.shirt, skin.pants, skin.shoes, pose),
     () {
       final grid = List.generate(54, (_) => List.filled(37, false));
       for (final layer in layers(skin, pose, blink)) {
-        final spans = List<int>.from(data['masks']['${layer[0]},${layer[1]}']);
+        final spans = List<int>.from(
+          data['masks'][layer.length > 6
+              ? layer[6]
+              : '${layer[0]},${layer[1]}'],
+        );
         for (int i = 0; i < spans.length; i += 3) {
           grid[spans[i]].fillRange(spans[i + 1], spans[i + 2], true);
         }
@@ -96,7 +102,24 @@ class DollRig {
   }
 }
 
-typedef Outfit = ({int hair, int face, int shirt, int pants, int shoes});
+typedef Outfit = ({
+  int hair,
+  int face,
+  int shirt,
+  int pants,
+  int shoes,
+  Details details,
+});
+typedef Details = ({
+  int tint,
+  int eyes,
+  int size,
+  int gap,
+  int brow,
+  int mouth,
+  int cheeks,
+  int glasses,
+});
 
 class Doll extends StatefulWidget {
   const Doll({
@@ -132,6 +155,13 @@ class _DollState extends State<Doll> {
 
   void start(String? from) {
     timer?.cancel();
+    if (widget.action == 'portrait') {
+      frames = [
+        ['look', 0],
+      ];
+      index = loop = 0;
+      return;
+    }
     final List action = widget.rig.data['actions'][widget.action];
     final intro = widget.rig.transition(from, action[0][0]);
     frames = [
@@ -162,7 +192,7 @@ class _DollState extends State<Doll> {
 
   @override
   Widget build(BuildContext context) {
-    final painter = _Layers(
+    final painter = DollPainter(
       widget.rig,
       widget.outfit,
       frames[index][0],
@@ -175,8 +205,8 @@ class _DollState extends State<Doll> {
   }
 }
 
-class _Layers extends CustomPainter {
-  _Layers(this.rig, this.skin, this.pose, this.blink);
+class DollPainter extends CustomPainter {
+  DollPainter(this.rig, this.skin, this.pose, this.blink);
   final DollRig rig;
   final Outfit skin;
   final String pose;
@@ -198,6 +228,7 @@ class _Layers extends CustomPainter {
     bounds = size;
     for (final rect in rig.layers(skin, pose, blink)) {
       final [x, y, w, h, l, t] = rect
+          .take(6)
           .map((n) => (n as num).toDouble())
           .toList();
       canvas.drawImageRect(
@@ -206,11 +237,17 @@ class _Layers extends CustomPainter {
         Rect.fromLTWH(l, t, w, h),
         paint,
       );
+      if (identical(
+        rect,
+        rig.data['layers']['head/$pose/${skin.hair}/${skin.details.tint}'],
+      )) {
+        _features(canvas, rig, pose, skin, blink);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_Layers old) {
+  bool shouldRepaint(DollPainter old) {
     bounds = old.bounds;
     return old.pose != pose ||
         old.blink != blink ||

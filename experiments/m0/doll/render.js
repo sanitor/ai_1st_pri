@@ -28,8 +28,8 @@ function fabric(rgb){
   }
   return c.createPattern(tile,'repeat')
 }
-const shirts=[fabric('197,178,55'),fabric('151,185,216'),fabric('209,113,87')]
-const trousers=[fabric('176,133,96'),fabric('135,157,189')]
+const shirts=[fabric('197,178,55'),fabric('151,185,216'),fabric('209,113,87'),fabric('54,94,133'),fabric('239,173,68'),fabric('80,153,132'),fabric('168,138,191')]
+const trousers=[fabric('176,133,96'),fabric('135,157,189'),fabric('66,79,105'),fabric('113,132,92')]
 function loadArt(base=document.baseURI){
   return Promise.all([[sheet,'../heads/views.png'],[reading,'../heads/reading.png'],[daydream,'../heads/daydream.png'],[parts,'parts.png'],[hands,'hands.png']].map(([img,url])=>
     new Promise((resolve,reject)=>{
@@ -135,7 +135,18 @@ function paint(c,skin,key,blink,layer){
   layer?.('shoes')
   shirt()
 
-  if(skin.shirt!==1)shape('M220 316a5 5 0 1 0 1 0M220 338a5 5 0 1 0 1 0',cloth,4)
+  if(skin.shirt===3){
+    shape('M144 293 Q220 316 296 293 L310 308 Q220 334 130 308Z','#ffedcb',4)
+    shape('M125 325 Q220 348 315 325 L324 340 Q220 363 116 340Z','#ffedcb',4)
+  }
+  if(skin.shirt===5){
+    shape('M212 279 H228 V370 H212Z','#ffefcb',4)
+    shape('M244 315 H276 V337 L260 347 L244 337Z','#f7cd75',4)
+  }
+  if(skin.shirt===6){
+    shape('M154 272 L220 332 L286 272 L273 265 L220 311 L167 265Z','#fff1d6',5)
+  }
+  if(skin.shirt<3&&skin.shirt!==1)shape('M220 316a5 5 0 1 0 1 0M220 338a5 5 0 1 0 1 0',cloth,4)
   sprite('desk',220,507,364,280)
   if(!lifting)sprite('paper',220,411,249,93)
   const writing=['left','down','right','look','lowerPen'].includes(key)
@@ -144,7 +155,14 @@ function paint(c,skin,key,blink,layer){
   sleeve(!folded)
   sleeve(folded)
   if(!folded){
-    shape('M174 266L183 317L220 291L257 317L266 266Z',skin.shirt?'#fff2d7':cloth,6)
+    if(skin.shirt===4){
+      shape('M139 280 Q136 245 190 259 H250 Q304 245 301 280 Q292 312 220 312 Q148 312 139 280Z','#cb7134',6)
+      shape('M202 302 L199 338 M238 302 L241 338','#fff4d9',8)
+      c.strokeStyle='#fff4d9';c.lineWidth=4;c.stroke(new Path2D('M202 302 L199 338 M238 302 L241 338'))
+    }else if(skin.shirt===3){
+      shape('M157 267 Q220 340 283 267 L269 254 H171Z','#fff1d6',6)
+      shape('M220 294 L202 329 L220 346 L238 329Z','#db624c',5)
+    }else shape('M174 266L183 317L220 291L257 317L266 266Z',skin.shirt?'#fff2d7':cloth,6)
     shape('M185 271L220 292L255 271Z','#ffd89d',5)
   }
 

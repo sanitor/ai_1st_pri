@@ -41,6 +41,7 @@ function head(canvas,hair,view,style,blink,mood){
   const source=[sheet,reading,sheet,daydream][view]
   if(hair===1)c.drawImage(sidePart(view,source,sx,sy,sw,sh,w,h),-209,-404)
   else c.drawImage(source,sx,sy,sw,sh,-w/2,-h,w,h)
+  if(style===null){c.restore();return}
   c.translate(x,y)
   c.rotate(angle)
   const dreaming=view===3, weary=mood==='tired'

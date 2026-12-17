@@ -14,6 +14,7 @@ Flutter reads structured worktree and terminal snapshots from the local Orca CLI
 
 ## Art and prototypes
 
+- [Student customization](docs/appearance.md) and [pose previews](docs/appearance-preview.png)
 - [Classroom composition reference](art/style-baseline/classroom-overlay-final-reference.png)
 - [Shared paper-doll motion](experiments/m0/doll/) and [head variants](experiments/m0/heads/)
 - [Browser classroom for comparison](experiments/orca_live/)
