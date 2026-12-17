@@ -6,7 +6,7 @@
 
 | 来源 | 准备工作 | 点击学生 |
 | --- | --- | --- |
-| Orca | 启动 Orca 并启用 CLI | 重新确认终端对应关系，切换后唤起 macOS 窗口 |
+| Orca | 启动 Orca 并启用 CLI | 重新确认终端对应关系，切换后尝试唤起 Orca 窗口 |
 | ThinkRail（实验） | 启动本机 CLI 的浏览器服务，监听 localhost 的默认端口 24242（IPv4 或 IPv6） | 浏览器打开该项目、工作区和会话 |
 | T3 Code（实验） | 确保桌面进程能找到 t3，在设置中选择一个或多个项目目录 | 本机环境匹配时打开本地线程，否则使用 CLI 提供的官方链接。没有有效链接时仍可查看状态 |
 
@@ -47,3 +47,12 @@ Flutter 实机测试通过设置面板按 Orca → ThinkRail → T3 Code → Orc
 ```sh
 AI1_T3_PROJECT="/absolute/path/to/a/t3/project" flutter test --no-pub integration/switch_test.dart
 ```
+
+
+## 2026-12-17 Windows x64 实机记录
+
+使用 Flutter 3.44.8、Orca 1.4.232 和经 GitHub Release SHA-256 校验的 ThinkRail 0.5.0、T3 Code 0.1.16 Windows CLI。两个实验服务使用独立数据目录、临时项目和空会话，无需向模型发送消息。
+
+- `integration/switch_test.dart` 通过 Orca → ThinkRail → T3 Code → Orca 的界面切换，检查了桌牌和旧适配器释放。
+- Orca 确认了本项目的终端切换。ThinkRail 和 T3 Code 经适配器重新校验后，目标本地地址均返回 HTTP 200。该项用 HTTP 检查替代默认浏览器启动，未覆盖浏览器配对和页面内定位。
+- 混合 DPI 多屏、系统休眠以及长时间运行仍需验证。
