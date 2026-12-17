@@ -25,23 +25,20 @@ void main() {
   });
   test('missing executable is distinct from a stopped runtime', () async {
     final adapter = OrcaAdapter(
-      runner: const ProcessOrcaCommandRunner(executable: '/missing-ai1/orca'),
+      runner: ProcessOrcaCommandRunner(executable: '/missing-ai1/orca'),
     );
     await expectLater(adapter.loadSnapshot(), throwsA(isA<OrcaCliMissing>()));
   });
   test('a stalled command is terminated', () async {
-    const runner = ProcessOrcaCommandRunner(
+    final runner = ProcessOrcaCommandRunner(
       executable: '/bin/sleep',
-      timeout: Duration(milliseconds: 100),
+      timeout: const Duration(milliseconds: 100),
     );
     await expectLater(runner.run(['15']), throwsA(isA<TimeoutException>()));
   }, skip: !Platform.isMacOS);
   test('unknown Orca states report incompatible data', () {
     expect(
-      () => OrcaAgentSnapshot.fromJson({
-        'paneKey': 'tab:a',
-        'state': 'future-state',
-      }),
+      () => parseOrcaAgent({'paneKey': 'tab:a', 'state': 'future-state'}),
       throwsFormatException,
     );
   });
@@ -92,7 +89,7 @@ void main() {
 
     expect(snapshot.sessions, hasLength(1));
     expect(snapshot.sessions.single.terminalHandle, 'term-live');
-    expect(snapshot.sessions.single.agent.state, OrcaAgentState.waiting);
+    expect(snapshot.sessions.single.agent.state, AgentState.waiting);
   });
 
   test('refreshes a stale terminal handle once before focusing', () async {

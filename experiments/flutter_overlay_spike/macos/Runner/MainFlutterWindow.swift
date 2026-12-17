@@ -162,6 +162,17 @@ class MainFlutterWindow: NSWindow {
     )
     channel = overlayChannel
     overlayChannel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "chooseProjectFolders" {
+        let picker = NSOpenPanel()
+        picker.canChooseFiles = false
+        picker.canChooseDirectories = true
+        picker.allowsMultipleSelection = true
+        NSApp.activate(ignoringOtherApps: true)
+        picker.begin { response in
+          result(response == .OK ? picker.urls.map { $0.path } : nil)
+        }
+        return
+      }
       if call.method == "revealOrca" {
         revealRunningApplication("com.stablyai.orca") { visible in
           if visible { result(nil) }

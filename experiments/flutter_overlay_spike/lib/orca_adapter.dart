@@ -1,6 +1,9 @@
+import 'cli_commands.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'session.dart';
+export 'session.dart';
 
 abstract interface class OrcaCommandRunner {
   Future<OrcaCommandResult> run(List<String> arguments);
@@ -19,7 +22,8 @@ class OrcaCommandResult {
 }
 
 class ProcessOrcaCommandRunner implements OrcaCommandRunner {
-  const ProcessOrcaCommandRunner({
+  final commands = CliCommands();
+  ProcessOrcaCommandRunner({
     this.executable,
     this.timeout = const Duration(seconds: 10),
   });
@@ -53,25 +57,16 @@ class ProcessOrcaCommandRunner implements OrcaCommandRunner {
                 exists: (p) => File(p).existsSync(),
               )
             : 'orca');
-    final process = await Process.start(command, arguments);
-    final output = process.stdout.transform(utf8.decoder).join();
-    final errors = process.stderr.transform(utf8.decoder).join();
-    final code = await process.exitCode.timeout(
-      timeout,
-      onTimeout: () {
-        process.kill(ProcessSignal.sigkill);
-        throw TimeoutException('Orca timed out');
-      },
-    );
+    final result = await commands.run(command, arguments, timeout);
     return OrcaCommandResult(
-      exitCode: code,
-      stdout: await output,
-      stderr: await errors,
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      stderr: result.stderr,
     );
   }
 }
 
-class OrcaCliMissing implements Exception {
+class OrcaCliMissing extends SourceUnavailable {
   const OrcaCliMissing();
 }
 
@@ -84,101 +79,42 @@ class OrcaAdapterException implements Exception {
   String toString() => 'OrcaAdapterException: $message';
 }
 
-enum OrcaAgentState { working, blocked, waiting, done }
+AgentSnapshot parseOrcaAgent(Map<String, Object?> json) => AgentSnapshot(
+  paneKey: _requiredString(json, 'paneKey'),
+  parentPaneKey: _optionalString(json['parentPaneKey']),
+  state:
+      const {
+        'working': AgentState.working,
+        'done': AgentState.done,
+        'waiting': AgentState.waiting,
+        'blocked': AgentState.blocked,
+      }[_requiredString(json, 'state')] ??
+      (throw const FormatException('Unsupported Orca agent state')),
+  agentType: _optionalString(json['agentType']),
+  prompt: _optionalString(json['prompt']) ?? '',
+  taskTitle: _optionalString(json['taskTitle']),
+  displayName: _optionalString(json['displayName']),
+  lastAssistantMessage: _optionalString(json['lastAssistantMessage']),
+  toolName: _optionalString(json['toolName']),
+  toolInput: _optionalString(json['toolInput']),
+  interrupted: json['interrupted'] == true,
+  stateStartedAt: _requiredInt(json, 'stateStartedAt'),
+  updatedAt: _requiredInt(json, 'updatedAt'),
+);
 
-class OrcaAgentSnapshot {
-  const OrcaAgentSnapshot({
-    required this.paneKey,
-    required this.parentPaneKey,
-    required this.state,
-    required this.agentType,
-    required this.prompt,
-    required this.taskTitle,
-    required this.displayName,
-    required this.lastAssistantMessage,
-    required this.toolName,
-    required this.toolInput,
-    required this.interrupted,
-    required this.stateStartedAt,
-    required this.updatedAt,
-  });
-
-  factory OrcaAgentSnapshot.fromJson(Map<String, Object?> json) =>
-      OrcaAgentSnapshot(
-        paneKey: _requiredString(json, 'paneKey'),
-        parentPaneKey: _optionalString(json['parentPaneKey']),
-        state:
-            OrcaAgentState.values.asNameMap()[_requiredString(json, 'state')] ??
-            (throw const FormatException('Unsupported Orca agent state')),
-        agentType: _optionalString(json['agentType']),
-        prompt: _optionalString(json['prompt']) ?? '',
-        taskTitle: _optionalString(json['taskTitle']),
-        displayName: _optionalString(json['displayName']),
-        lastAssistantMessage: _optionalString(json['lastAssistantMessage']),
-        toolName: _optionalString(json['toolName']),
-        toolInput: _optionalString(json['toolInput']),
-        interrupted: json['interrupted'] == true,
-        stateStartedAt: _requiredInt(json, 'stateStartedAt'),
-        updatedAt: _requiredInt(json, 'updatedAt'),
-      );
-
-  final String paneKey;
-  final String? parentPaneKey;
-  final OrcaAgentState state;
-  final String? agentType;
-  final String prompt;
-  final String? taskTitle;
-  final String? displayName;
-  final String? lastAssistantMessage;
-  final String? toolName;
-  final String? toolInput;
-  final bool interrupted;
-  final int stateStartedAt;
-  final int updatedAt;
-}
-
-class OrcaWorktreeSnapshot {
-  const OrcaWorktreeSnapshot({
-    required this.worktreeId,
-    required this.displayName,
-    required this.status,
-    this.repo,
-    this.repoId,
-    required this.unread,
-    required this.agents,
-  });
-
-  factory OrcaWorktreeSnapshot.fromJson(Map<String, Object?> json) =>
-      OrcaWorktreeSnapshot(
-        worktreeId: _requiredString(json, 'worktreeId'),
-        displayName: _requiredString(json, 'displayName'),
-        status: _requiredString(json, 'status'),
-        repo: _optionalString(json['repo']),
-        repoId: _optionalString(json['repoId']),
-        unread: json['unread'] == true,
-        agents: _jsonList(json, 'agents')
-            .map(_jsonObject)
-            .map(OrcaAgentSnapshot.fromJson)
-            .toList(growable: false),
-      );
-
-  final String worktreeId;
-  final String displayName;
-  final String status;
-  final String? repo;
-  final String? repoId;
-
-  String get projectId => repoId != null
-      ? 'id:$repoId'
-      : repo != null
-      ? 'repo:$repo'
-      : 'worktree:$worktreeId';
-  String get projectName =>
-      repo?.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).lastOrNull ??
-      '未命名项目';
-  final bool unread;
-  final List<OrcaAgentSnapshot> agents;
-}
+WorkspaceSnapshot parseOrcaWorkspace(Map<String, Object?> json) =>
+    WorkspaceSnapshot(
+      worktreeId: _requiredString(json, 'worktreeId'),
+      displayName: _requiredString(json, 'displayName'),
+      status: _requiredString(json, 'status'),
+      repo: _optionalString(json['repo']),
+      repoId: _optionalString(json['repoId']),
+      unread: json['unread'] == true,
+      agents: _jsonList(
+        json,
+        'agents',
+      ).map(_jsonObject).map(parseOrcaAgent).toList(growable: false),
+    );
 
 class OrcaTerminalSnapshot {
   const OrcaTerminalSnapshot({
@@ -207,27 +143,18 @@ class OrcaTerminalSnapshot {
   String get paneKey => '$tabId:$leafId';
 }
 
-class OrcaSessionSnapshot {
-  const OrcaSessionSnapshot({
-    required this.worktree,
-    required this.agent,
-    required this.terminalHandle,
-  });
+class OrcaAdapter implements SessionAdapter {
+  @override
+  SessionSource get source => SessionSource.orca;
+  int _generation = 0;
+  @override
+  void close() {
+    _generation++;
+    if (_runner is ProcessOrcaCommandRunner) {
+      _runner.commands.cancel();
+    }
+  }
 
-  final OrcaWorktreeSnapshot worktree;
-  final OrcaAgentSnapshot agent;
-  final String? terminalHandle;
-
-  String get id => '${worktree.worktreeId}:${agent.paneKey}';
-}
-
-class OrcaSnapshot {
-  const OrcaSnapshot({required this.sessions});
-
-  final List<OrcaSessionSnapshot> sessions;
-}
-
-class OrcaAdapter {
   OrcaAdapter({
     OrcaCommandRunner? runner,
     this.commandTimeout = const Duration(seconds: 10),
@@ -255,7 +182,8 @@ class OrcaAdapter {
     return runtime['reachable'] == true;
   }
 
-  Future<OrcaSnapshot> loadSnapshot() async {
+  @override
+  Future<SessionList> loadSnapshot() async {
     final results = await Future.wait([
       _run(const ['worktree', 'ps', '--json']),
       _run(const ['terminal', 'list', '--json']),
@@ -269,7 +197,7 @@ class OrcaAdapter {
     final worktrees = _jsonList(worktreePayload, 'worktrees')
         .map(_jsonObject)
         .where((row) => row['isArchived'] != true)
-        .map(OrcaWorktreeSnapshot.fromJson)
+        .map(parseOrcaWorkspace)
         .toList(growable: false);
     final terminals = _jsonList(terminalPayload, 'terminals')
         .map(_jsonObject)
@@ -283,11 +211,11 @@ class OrcaAdapter {
           ? null
           : terminal.handle;
     }
-    return OrcaSnapshot(
+    return SessionList(
       sessions: [
         for (final worktree in worktrees)
           for (final agent in worktree.agents)
-            OrcaSessionSnapshot(
+            SessionSnapshot(
               worktree: worktree,
               agent: agent,
               terminalHandle:
@@ -297,9 +225,16 @@ class OrcaAdapter {
     );
   }
 
-  Future<void> focusSession(OrcaSessionSnapshot session) async {
+  @override
+  Future<void> focusSession(SessionSnapshot session) async {
+    if (session.source != SessionSource.orca) {
+      throw const OrcaAdapterException("Unexpected source");
+    }
+    final generation = _generation;
     for (var attempt = 0; attempt < 2; attempt++) {
+      if (_generation != generation) throw const SourceUnavailable();
       final handle = await _resolveHandle(session);
+      if (_generation != generation) throw const SourceUnavailable();
       final result = await _run([
         'terminal',
         'switch',
@@ -323,7 +258,7 @@ class OrcaAdapter {
     );
   }
 
-  Future<String> _resolveHandle(OrcaSessionSnapshot session) async {
+  Future<String> _resolveHandle(SessionSnapshot session) async {
     final snapshot = await loadSnapshot();
     final current = snapshot.sessions.where(
       (candidate) => candidate.id == session.id,

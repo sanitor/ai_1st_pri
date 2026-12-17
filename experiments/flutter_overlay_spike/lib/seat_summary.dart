@@ -1,5 +1,6 @@
+import 'l10n/strings.dart';
 import 'package:flutter/widgets.dart';
-import 'orca_adapter.dart';
+import 'session.dart';
 
 // Keep excerpts local. Do not fall back to tool arguments or terminal text.
 String _plain(String? text) => (text ?? '')
@@ -18,7 +19,8 @@ String _short(String text, int limit) {
   return chars.length <= limit ? text : '${chars.take(limit - 1)}…';
 }
 
-String seatSummary(OrcaAgentSnapshot agent) {
+String seatSummary(AgentSnapshot agent, [Strings? strings]) {
+  final l = strings ?? lookupStrings(const Locale('zh'));
   final task = [
     agent.taskTitle,
     agent.prompt,
@@ -26,13 +28,13 @@ String seatSummary(OrcaAgentSnapshot agent) {
   ].map(_plain).where((s) => s.isNotEmpty).firstOrNull;
   final reply = _plain(agent.lastAssistantMessage);
   if (agent.interrupted ||
-      agent.state == OrcaAgentState.waiting ||
-      agent.state == OrcaAgentState.blocked) {
-    return _short(reply.isNotEmpty ? reply : task ?? '暂无任务说明', 110);
+      agent.state == AgentState.waiting ||
+      agent.state == AgentState.blocked) {
+    return _short(reply.isNotEmpty ? reply : task ?? l.noTask, 110);
   }
-  if (agent.state == OrcaAgentState.done) {
+  if (agent.state == AgentState.done) {
     if (reply.isEmpty) {
-      return task == null ? '未提供完成总结' : '未提供完成总结。任务为${_short(task, 75)}';
+      return task == null ? l.noResult : l.resultTask(_short(task, 75));
     }
     // Include a verification or caveat even when it comes after a long change list.
     final parts = reply
@@ -65,6 +67,6 @@ String seatSummary(OrcaAgentSnapshot agent) {
     return _short(reply, 100);
   }
   final tool = _short(_plain(agent.toolName), 20);
-  final work = task ?? (reply.isEmpty ? '暂无任务说明' : reply);
+  final work = task ?? (reply.isEmpty ? l.noTask : reply);
   return '${tool.isEmpty ? "" : "$tool · "}${_short(work, 88)}';
 }

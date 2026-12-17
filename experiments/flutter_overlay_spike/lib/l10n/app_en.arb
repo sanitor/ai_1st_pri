@@ -1,0 +1,219 @@
+{
+  "@@locale": "en",
+  "settings": "Settings",
+  "closeSettings": "Close settings",
+  "reset": "Reset",
+  "attentionOnly": "Needs attention only",
+  "summaries": "Show task summaries",
+  "students": "Student appearance",
+  "empty": "No students",
+  "language": "Language",
+  "system": "System",
+  "source": "Session source",
+  "disconnected": "Disconnected",
+  "waiting": "Needs input",
+  "working": "Working",
+  "unread": "Done · Unread",
+  "read": "Done · Seen",
+  "interrupted": "Interrupted",
+  "idle": "Idle",
+  "offline": "Offline",
+  "saveFailed": "Could not save appearance",
+  "reconnect": "Reconnecting",
+  "missing": "Install Orca or enable its CLI",
+  "incompatible": "Check the Orca version",
+  "startOrca": "Start Orca · Retrying",
+  "terminalDown": "Terminal disconnected",
+  "revealFailed": "Could not show Orca",
+  "focusFailed": "Could not locate terminal",
+  "collapse": "Fold",
+  "nextPage": "Next {number}/{total}",
+  "@nextPage": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "unnamed": "Untitled project",
+  "noTask": "No task description",
+  "noResult": "No result summary",
+  "resultTask": "No result summary. Task: {task}",
+  "@resultTask": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "previous": "Previous {item}",
+  "@previous": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "next": "Next {item}",
+  "@next": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "uniform": "Project uniform",
+  "personal": "Personal style",
+  "resetUniform": "Reset uniform",
+  "resetPersonal": "Reset personal style",
+  "back": "Back to settings",
+  "closeAppearance": "Close appearance",
+  "project": "Project",
+  "member": "Member",
+  "action": "Pose",
+  "tabLook": "Style",
+  "tabEyes": "Eyes",
+  "tabFace": "Face",
+  "tabClothes": "Clothes",
+  "front": "Front",
+  "raised": "Hand up",
+  "writing": "Writing",
+  "resting": "Rest",
+  "prize": "Prize",
+  "tired": "Tired",
+  "members": " · {count} total",
+  "@members": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attentionCount": " · {count} alerts",
+  "@attentionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detail": "{name} · {number} · {state}",
+  "@detail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "partShirt": "Top",
+  "shirt0": "Olive",
+  "shirt1": "Blue",
+  "shirt2": "Brick",
+  "shirt3": "Sailor",
+  "shirt4": "Hoodie",
+  "shirt5": "Utility",
+  "shirt6": "Knit",
+  "partPants": "Pants",
+  "pants0": "Khaki",
+  "pants1": "Denim",
+  "pants2": "Navy",
+  "pants3": "Moss",
+  "partShoes": "Shoes",
+  "shoes0": "Canvas",
+  "shoes1": "Leather",
+  "partHair": "Hair",
+  "hair0": "Tousled",
+  "hair1": "Parted",
+  "hair2": "Bob",
+  "hair3": "Buns",
+  "partFace": "Base",
+  "face0": "Round",
+  "face1": "Dots",
+  "face2": "Blush",
+  "partTint": "Color",
+  "tint0": "Original",
+  "tint1": "Black",
+  "tint2": "Auburn",
+  "tint3": "Blond",
+  "tint4": "Brunette",
+  "tint5": "Tan",
+  "partEyes": "Eyes",
+  "eyes0": "Base",
+  "eyes1": "Round",
+  "eyes2": "Dots",
+  "eyes3": "Almond",
+  "eyes4": "Stars",
+  "eyes5": "Gaze",
+  "partSize": "Size",
+  "size0": "Normal",
+  "size1": "Small",
+  "size2": "Large",
+  "partGap": "Gap",
+  "gap0": "Normal",
+  "gap1": "Close",
+  "gap2": "Wide",
+  "partBrow": "Brows",
+  "brow0": "Natural",
+  "brow1": "Flat",
+  "brow2": "Arched",
+  "brow3": "Bold",
+  "partMouth": "Mouth",
+  "mouth0": "Natural",
+  "mouth1": "Smile",
+  "mouth2": "Cat",
+  "mouth3": "Oval",
+  "partCheeks": "Cheeks",
+  "cheeks0": "Base",
+  "cheeks1": "Plain",
+  "cheeks2": "Blush",
+  "cheeks3": "Freckles",
+  "partGlasses": "Glasses",
+  "glasses0": "None",
+  "glasses1": "Round",
+  "glasses2": "Square",
+  "glasses3": "Amber",
+  "glasses4": "Gold",
+  "openFailed": "Cannot open session",
+  "noLink": "No session link available",
+  "done": "Done",
+  "sourceOffline": "Cannot connect to {name}",
+  "@sourceOffline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "thinkHint": "Local server · Port 24242",
+  "chooseFolders": "Choose project folders",
+  "folderCount": "Project folders: {count}",
+  "@folderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noFolders": "Select T3 folders in settings",
+  "noSessions": "No sessions",
+  "saveSettings": "Could not save settings",
+  "sourceData": "Incompatible {name} data",
+  "@sourceData": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sourceSwitch": "Switch orchestrator",
+  "closeApp": "Quit"
+}

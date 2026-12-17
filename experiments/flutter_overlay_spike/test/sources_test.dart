@@ -1,0 +1,148 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:ai_1st_school_overlay/thinkrail_adapter.dart';
+import 'package:ai_1st_school_overlay/t3_adapter.dart';
+import 'package:ai_1st_school_overlay/session.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'ThinkRail reads local metadata, rechecks before opening the chat',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final opened = <Uri>[];
+      final adapter = ThinkRailAdapter(
+        port: server.port,
+        openLink: (url) async {
+          opened.add(url);
+        },
+      );
+      addTearDown(adapter.close);
+      var reads = 0;
+      server.listen((request) async {
+        expect(request.uri.path, '/ws');
+        final socket = await WebSocketTransformer.upgrade(request);
+        socket.add(
+          jsonEncode({
+            'channel': 'server.welcome',
+            'data': {
+              'projects': [
+                {'id': 'p', 'name': 'Shared'},
+              ],
+            },
+          }),
+        );
+        await for (final raw in socket) {
+          final msg = jsonDecode(raw as String);
+          final sessions = msg['method'] == 'session.stateList';
+          if (sessions) {
+            reads++;
+          } else {
+            expect(msg['method'], 'workspace.list');
+            expect(msg['params']['projectId'], 'p');
+          }
+          socket.add(
+            jsonEncode({
+              'id': msg['id'],
+              'ok': true,
+              'result': sessions
+                  ? [
+                      for (final (i, state) in [
+                        {
+                          'execution': 'idle',
+                          'completion': {'outcome': 'succeeded'},
+                          'completionUnread': true,
+                        },
+                        {
+                          'execution': 'running',
+                          'needsInput': {'kind': 'dialog'},
+                        },
+                        {'execution': 'idle', 'backgroundWork': true},
+                        {
+                          'execution': 'idle',
+                          'completion': {'outcome': 'failed'},
+                        },
+                      ].indexed)
+                        {
+                          'sessionId': 'chat $i',
+                          'projectId': 'p',
+                          'workspaceId': 'w',
+                          'state': state,
+                        },
+                    ]
+                  : [
+                      {'projectId': 'p', 'id': 'w', 'name': 'main'},
+                    ],
+            }),
+          );
+        }
+      });
+      final seats = (await adapter.loadSnapshot()).sessions;
+      expect(seats.map((e) => e.agent.state), [
+        AgentState.done,
+        AgentState.waiting,
+        AgentState.working,
+        AgentState.done,
+      ]);
+      expect(seats.first.unread, true);
+      expect(seats.last.agent.interrupted, true);
+      await adapter.focusSession(seats.first);
+      expect(reads, 2);
+      expect(
+        opened.single.toString(),
+        'http://127.0.0.1:${server.port}/#/v1/projects/p/workspaces/w/chats/chat%200',
+      );
+    },
+  );
+  test(
+    'T3 uses exact project arguments and rejects unsafe or changed links',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('classroom');
+      addTearDown(() => temp.delete(recursive: true));
+      final cli = File('${temp.path}/t3');
+      const link = 'https://app.t3.codes/threads/env/one';
+      void fixture(String url) {
+        cli.writeAsStringSync('''#!/bin/sh
+[ "\$*" = "thread list --project /Users/test/My Project --json" ] || exit 1
+echo '[{"threadId":"one","projectId":"p","status":"completed","link":"$url"},{"threadId":"two","projectId":"p","status":"running","waitingForInput":true,"link":"file:///tmp/x"},{"threadId":"sub","projectId":"p","relationshipToParent":"subagent","status":"idle"}]'
+''');
+      }
+
+      fixture(link);
+      await Process.run('chmod', ['+x', cli.path]);
+      final opened = <Uri>[];
+      final adapter = T3CodeAdapter(
+        ['/Users/test/My Project'],
+        executable: cli.path,
+        openLink: (url) async {
+          opened.add(url);
+        },
+      );
+      addTearDown(adapter.close);
+      final seats = (await adapter.loadSnapshot()).sessions;
+      expect(seats.length, 2);
+      expect(seats.first.worktree.projectName, 'My Project');
+      expect(seats.first.unread, isNull);
+      expect(seats.first.agent.state, AgentState.done);
+      expect(seats.last.agent.state, AgentState.waiting);
+      expect(seats.last.connected, true);
+      expect(seats.last.canFocus, false);
+      expect(T3CodeAdapter.threadLink(link, 'two'), isNull);
+      expect(
+        T3CodeAdapter.threadLink(
+          'https://evil.t3.codes/threads/env/one',
+          'one',
+        ),
+        isNull,
+      );
+      await adapter.focusSession(seats.first);
+      fixture('t3-thread://v2/new/one');
+      await expectLater(
+        adapter.focusSession(seats.first),
+        throwsA(isA<SourceUnavailable>()),
+      );
+      expect(opened.single.toString(), link);
+    },
+  );
+}

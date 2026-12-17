@@ -1,3 +1,4 @@
+import 'l10n/strings.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -79,10 +80,10 @@ class WorkspaceBubble extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (count > 1) Text(' · $count 人'),
+              if (count > 1) Text(Strings.of(context).members(count)),
               if (count > 1 && attentionCount > 0)
                 Text(
-                  ' · $attentionCount 人需关注',
+                  Strings.of(context).attentionCount(attentionCount),
                   style: const TextStyle(color: Color(0xff94461c)),
                 ),
             ],

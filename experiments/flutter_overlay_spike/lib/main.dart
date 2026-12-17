@@ -151,15 +151,16 @@ class SessionPreview {
     this.orcaSession,
   });
 
-  factory SessionPreview.fromOrca(OrcaSessionSnapshot session) {
+  factory SessionPreview.fromOrca(SessionSnapshot session) {
     final agent = session.agent;
     final visualState = agent.interrupted
         ? SessionVisualState.failed
         : switch (agent.state) {
-            OrcaAgentState.working => SessionVisualState.working,
-            OrcaAgentState.blocked ||
-            OrcaAgentState.waiting => SessionVisualState.waiting,
-            OrcaAgentState.done => SessionVisualState.completed,
+            AgentState.working => SessionVisualState.working,
+            AgentState.blocked ||
+            AgentState.waiting => SessionVisualState.waiting,
+            AgentState.done => SessionVisualState.completed,
+            AgentState.idle => SessionVisualState.idle,
           };
     return SessionPreview(
       id: session.id,
@@ -168,9 +169,9 @@ class SessionPreview {
       agent: agent.agentType ?? 'Agent',
       attention:
           agent.interrupted ||
-          agent.state == OrcaAgentState.blocked ||
-          agent.state == OrcaAgentState.waiting ||
-          (agent.state == OrcaAgentState.done && session.worktree.unread),
+          agent.state == AgentState.blocked ||
+          agent.state == AgentState.waiting ||
+          (agent.state == AgentState.done && session.worktree.unread),
       state: visualState,
       orcaSession: session,
     );
@@ -181,7 +182,7 @@ class SessionPreview {
   final String agent;
   final bool attention;
   final SessionVisualState state;
-  final OrcaSessionSnapshot? orcaSession;
+  final SessionSnapshot? orcaSession;
 
   SessionPreview withAttention(bool value) => SessionPreview(
     id: id,

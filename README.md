@@ -6,11 +6,11 @@
 
 The [Flutter 2D desktop app](experiments/flutter_overlay_spike/) places one row per active project along the right edge of the primary display. A student writes while working, raises a hand for input, shows unread work and rests after it has been seen, or lowers their head after an interruption. The attention filter keeps rows that need a response.
 
-A nameplate on the rightmost desk shows the project name. Hover a student for workspace details and a local excerpt of the task or result. Click a multi-agent row to reveal students from all its workspaces to the left. Click a student to focus the corresponding Orca terminal, or use **收起** or the nameplate to collapse the row. Single-agent rows focus directly.
+A nameplate on the rightmost desk shows the project name. Hover a student for workspace details and a local excerpt of the task or result. Click a multi-agent row to reveal students from all its workspaces to the left. Click a student to open the corresponding session, or use **收起** or the nameplate to collapse the row. Single-agent rows focus directly.
 
 ## Architecture
 
-Flutter reads structured worktree and terminal snapshots from the local Orca CLI. Orca owns agents, terminals and session recovery. The desktop app does not require a browser or a Node server. Godot is deferred until the 3D phase. See the [current technical design](docs/technical-design.md) and [archived 3D proposal](docs/godot-3d-proposal.md).
+The source build uses one orchestrator at a time. Select Orca (default), ThinkRail or T3 Code in settings. The latter two integrations are experimental. See [setup and verification](docs/orchestrators.md). The app remembers the selection and keeps each source’s student appearances separate. Settings also let you follow the system language or choose Simplified Chinese or English. Godot is deferred until the 3D phase. See the [current technical design](docs/technical-design.md) and [archived 3D proposal](docs/godot-3d-proposal.md).
 
 ## Art and prototypes
 

@@ -27,7 +27,7 @@ Seat seat(
   String? toolName,
   String? reply,
 }) => Seat(
-  worktree: OrcaWorktreeSnapshot(
+  worktree: WorkspaceSnapshot(
     worktreeId: workspace,
     displayName: project == null ? 'main' : workspace,
     repo: project ?? workspace,
@@ -36,7 +36,7 @@ Seat seat(
     unread: unread,
     agents: [],
   ),
-  agent: OrcaAgentSnapshot.fromJson({
+  agent: parseOrcaAgent({
     'paneKey': 'tab:$n',
     'state': state,
     'prompt': prompt,
@@ -55,13 +55,13 @@ class MockOrca extends OrcaAdapter {
   Object? disconnected;
   List<Seat>? rows;
   int loads = 0;
-  Future<OrcaSnapshot>? delayed;
+  Future<SessionList>? delayed;
   @override
-  Future<OrcaSnapshot> loadSnapshot() async {
+  Future<SessionList> loadSnapshot() async {
     loads++;
     if (delayed != null) return delayed!;
     if (disconnected != null) throw disconnected!;
-    return OrcaSnapshot(
+    return SessionList(
       sessions:
           rows ??
           [
@@ -77,6 +77,17 @@ class MockOrca extends OrcaAdapter {
   Future<void> focusSession(Seat s) async {
     if (fail) throw const OrcaAdapterException('failed');
     focused = s.terminalHandle;
+  }
+}
+
+class MockSource extends MockOrca {
+  MockSource(this.source);
+  @override
+  final SessionSource source;
+  bool closed = false;
+  @override
+  void close() {
+    closed = true;
   }
 }
 
@@ -99,12 +110,146 @@ class TestPreferences extends Fake implements SharedPreferencesAsync {
   }
 
   @override
+  Future<void> setStringList(String key, List<String> value) async {
+    values[key] = value;
+  }
+
+  @override
   Future<void> setBool(String key, bool value) async {
     values[key] = value;
   }
 }
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    binding.platformDispatcher.localesTestValue = const [Locale('zh')];
+    addTearDown(binding.platformDispatcher.clearLocalesTestValue);
+  });
+  testWidgets(
+    'single selection discards late rows, restores source and language without polling Orca',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      final prefs = TestPreferences();
+      final orca = MockOrca();
+      final stale = Completer<SessionList>();
+      final t3 = MockSource(SessionSource.t3code)..rows = [];
+      final think = MockSource(SessionSource.thinkRail)..delayed = stale.future;
+      DesktopClassroom app(ClassroomSettings settings) => DesktopClassroom(
+        rig: rig,
+        adapter: orca,
+        settings: settings,
+        preferences: prefs,
+        sourceFactory: (source, adapter, folders) => switch (source) {
+          SessionSource.orca => adapter,
+          SessionSource.thinkRail => think,
+          SessionSource.t3code => t3,
+        },
+      );
+      await t.pumpWidget(app(const ClassroomSettings()));
+      await t.pump();
+      Future<void> tap(String text) async {
+        await t.tap(find.text(text));
+        await t.pump();
+        await t.pump();
+      }
+
+      await t.tap(find.byIcon(Icons.settings_outlined));
+      await t.pump();
+      await tap('English');
+      expect(find.text('Language'), findsOneWidget);
+      await tap('ThinkRail');
+      expect(find.byType(Doll), findsNothing);
+      await tap('T3 Code');
+      expect(think.closed, true);
+      stale.complete(SessionList(sessions: [seat('late', 1, 'done')]));
+      await t.pump(const Duration(seconds: 8));
+      expect(orca.loads, 1);
+      expect(think.loads, 1);
+      expect(find.byType(Doll), findsNothing);
+      final saved = await ClassroomSettings.load(prefs);
+      expect(saved.source, SessionSource.t3code);
+      expect(saved.language, AppLanguage.en);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpWidget(app(saved));
+      await t.pump();
+      expect(find.text('Select T3 folders in settings'), findsOneWidget);
+      expect(orca.loads, 1);
+      await t.tap(find.byIcon(Icons.settings_outlined));
+      await t.pump();
+      const channel = MethodChannel('ai1st/overlay');
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async =>
+            call.method == 'chooseProjectFolders' ? ['/a', '/b'] : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tap('Choose project folders');
+      expect(t3.loads, 1);
+      expect((await ClassroomSettings.load(prefs)).folders, ['/a', '/b']);
+      await tap('Orca');
+      expect(t3.closed, true);
+      expect(orca.loads, 2);
+      await tap('Student appearance');
+      for (final title in ['Eyes', 'Face', 'Clothes', 'Style']) {
+        await tap(title);
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  test(
+    'project uniforms and personal styles stay scoped to the selected source',
+    () {
+      final orca = seat('same', 1, 'working');
+      Seat copy(SessionSource source) =>
+          Seat(worktree: orca.worktree, agent: orca.agent, source: source);
+      final think = copy(SessionSource.thinkRail);
+      final t3 = copy(SessionSource.t3code);
+      final styles = const Wardrobe()
+          .select(orca, StylePart.shirt, 1)
+          .select(think, StylePart.shirt, 2)
+          .select(t3, StylePart.shirt, 3)
+          .select(orca, StylePart.hair, 0)
+          .select(t3, StylePart.hair, 2)
+          .select(think, StylePart.hair, 3);
+      final saved = Wardrobe.decode(styles.encode());
+      expect(
+        [
+          for (final s in [orca, think, t3]) saved.choice(s, StylePart.shirt),
+        ],
+        [1, 2, 3],
+      );
+      expect(
+        [
+          for (final s in [orca, think, t3]) saved.choice(s, StylePart.hair),
+        ],
+        [0, 3, 2],
+      );
+    },
+  );
+  testWidgets(
+    'system language follows locale changes and falls back to English',
+    (t) async {
+      final rig = (await t.runAsync(DollRig.load))!;
+      addTearDown(rig.image.dispose);
+      final adapter = MockOrca();
+      await t.pumpWidget(DesktopClassroom(rig: rig, adapter: adapter));
+      await t.pump();
+      expect(find.byTooltip('设置'), findsOneWidget);
+      binding.platformDispatcher.localesTestValue = const [Locale('fr', 'CA')];
+      await t.pump();
+      await t.pump();
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      binding.platformDispatcher.localesTestValue = const [Locale('zh', 'CN')];
+      await t.pump();
+      await t.pump();
+      expect(find.byTooltip('设置'), findsOneWidget);
+      expect(adapter.loads, 1);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
   const defaultDetails = (
     tint: 0,
     eyes: 0,
@@ -132,14 +277,14 @@ void main() {
         await t.pump();
       }
 
-      final stale = Completer<OrcaSnapshot>();
+      final stale = Completer<SessionList>();
       adapter.delayed = stale.future;
       await t.pump(const Duration(seconds: 3));
       expect(adapter.loads, 2);
       await event('systemSleep');
       await t.pump(const Duration(seconds: 15));
       expect(adapter.loads, 2);
-      final fresh = Completer<OrcaSnapshot>();
+      final fresh = Completer<SessionList>();
       adapter.delayed = fresh.future;
       await event('systemWake');
       expect(adapter.loads, 3);
@@ -147,11 +292,11 @@ void main() {
       expect(adapter.focused, isNull);
       adapter.delayed = null;
       adapter.rows = [seat('new', 2, 'waiting')];
-      fresh.complete(OrcaSnapshot(sessions: adapter.rows!));
+      fresh.complete(SessionList(sessions: adapter.rows!));
       await t.pump();
       await t.pump();
       expect(find.text('new'), findsOneWidget);
-      stale.complete(OrcaSnapshot(sessions: [seat('old', 1, 'working')]));
+      stale.complete(SessionList(sessions: [seat('old', 1, 'working')]));
       await t.pump();
       expect(find.text('old'), findsNothing);
       await t.pump(const Duration(seconds: 3));

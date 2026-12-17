@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
-import 'orca_adapter.dart';
+import 'session.dart';
+import 'sources.dart';
+import 'session_feed.dart';
+import 'l10n/strings.dart';
 import 'doll.dart';
 import 'seat_summary.dart';
 import 'workspace_bubble.dart';
@@ -15,33 +18,39 @@ import 'classroom_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef _HitRegion = ({int x, int y, int width, int height});
-typedef Seat = OrcaSessionSnapshot;
+typedef Seat = SessionSnapshot;
 
 extension SeatState on Seat {
-  String get status => !linked
-      ? '未连接'
+  String status(Strings l) => !linked
+      ? l.disconnected
       : switch (action) {
-          'waiting_user' => '等待确认',
-          'working' => '工作中',
-          'completed' => '已完成 · 未读',
-          'idle' => '已完成 · 已读',
-          'failed' => '已中断',
-          _ => '空闲',
+          'waiting_user' => l.waiting,
+          'working' => l.working,
+          'completed' => l.unread,
+          'idle' =>
+            agent.state == AgentState.idle
+                ? l.idle
+                : unread == null
+                ? l.done
+                : l.read,
+          'failed' => l.interrupted,
+          _ => l.idle,
         };
-  bool get linked => terminalHandle != null;
+  bool get linked => connected;
   String get action => !linked
       ? 'idle'
       : agent.interrupted
       ? 'failed'
       : switch (agent.state) {
-          OrcaAgentState.blocked || OrcaAgentState.waiting => 'waiting_user',
-          OrcaAgentState.working => 'working',
-          OrcaAgentState.done => worktree.unread ? 'completed' : 'idle',
+          AgentState.blocked || AgentState.waiting => 'waiting_user',
+          AgentState.working => 'working',
+          AgentState.idle => 'idle',
+          AgentState.done => unread == true ? 'completed' : 'idle',
         };
   bool get attention =>
       action == 'waiting_user' ||
       action == 'failed' ||
-      (action == 'completed' && worktree.unread);
+      (action == 'completed' && unread == true);
   int get priority => attention
       ? 0
       : action == 'working'
@@ -54,17 +63,17 @@ extension SeatState on Seat {
 // Orca can reorder results when a workspace becomes active.
 List<Seat> stableSeats(List<Seat> previous, List<Seat> incoming) {
   final byProject = <String, Map<String, Seat>>{
-    for (final seat in previous) seat.worktree.projectId: {},
+    for (final seat in previous) seat.projectId: {},
   };
   final current = {for (final seat in incoming) seat.id: seat};
   for (final old in previous) {
     final fresh = current.remove(old.id);
     if (fresh != null) {
-      (byProject[fresh.worktree.projectId] ??= {})[fresh.id] = fresh;
+      (byProject[fresh.projectId] ??= {})[fresh.id] = fresh;
     }
   }
   for (final fresh in current.values) {
-    (byProject[fresh.worktree.projectId] ??= {})[fresh.id] = fresh;
+    (byProject[fresh.projectId] ??= {})[fresh.id] = fresh;
   }
   return [for (final group in byProject.values) ...group.values];
 }
@@ -72,7 +81,7 @@ List<Seat> stableSeats(List<Seat> previous, List<Seat> incoming) {
 List<List<Seat>> projectRows(List<Seat> sessions, bool compact) {
   final groups = <String, List<Seat>>{};
   for (final s in sessions) {
-    (groups[s.worktree.projectId] ??= []).add(s);
+    (groups[s.projectId] ??= []).add(s);
   }
   return [
     for (final group in groups.values)
@@ -85,6 +94,7 @@ class DesktopClassroom extends StatefulWidget {
     super.key,
     required this.rig,
     required this.adapter,
+    this.sourceFactory = createSource,
     this.revealOrca,
     this.settings = const ClassroomSettings(),
     this.preferences,
@@ -92,7 +102,9 @@ class DesktopClassroom extends StatefulWidget {
   final ClassroomSettings settings;
   final SharedPreferencesAsync? preferences;
   final DollRig rig;
-  final OrcaAdapter adapter;
+  final SessionAdapter adapter;
+  final SessionAdapter Function(SessionSource, SessionAdapter, List<String>)
+  sourceFactory;
   final Future<void> Function()? revealOrca;
   @override
   State<DesktopClassroom> createState() => _DesktopClassroomState();
@@ -103,13 +115,14 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
   ({String project, String anchor})? expanded;
   int page = 0, offset = 0;
   late bool showSummary = widget.settings.showSummary;
-  int pollGeneration = 0;
+  late SessionSource source = widget.settings.source;
+  late AppLanguage language = widget.settings.language;
+  late List<String> folders = widget.settings.folders;
+  late final feed = SessionFeed(receive, failed);
   late bool compact = widget.settings.compact;
-  String? connectionError;
+  String Function(Strings)? connectionError;
   bool get offline => connectionError != null;
-  bool opening = false;
-  Timer? timer;
-  String? error;
+  String Function(Strings)? error;
   Timer? errorTimer;
   double? settingsTop;
   String? editing;
@@ -131,7 +144,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
     pendingSave = pendingSave
         .then((_) => prefs.setString(Wardrobe.key, value.encode()))
         .catchError((Object _) {
-          if (mounted) notifyError('外观保存失败');
+          if (mounted) notifyError((l) => l.saveFailed);
         });
   }
 
@@ -140,7 +153,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
     ZoomPanel.maximum,
   );
 
-  void notifyError(String text) {
+  void notifyError(String Function(Strings) text) {
     errorTimer?.cancel();
     setState(() => error = text);
     errorTimer = Timer(const Duration(seconds: 3), () {
@@ -156,7 +169,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
       expanded = null;
       hovered = null;
     });
-    unawaited(widget.preferences?.setDouble(ClassroomSettings.zoomKey, value));
+    save((p) => p.setDouble(ClassroomSettings.zoomKey, value));
   }
 
   void setCompact(bool value) {
@@ -166,7 +179,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
       page = offset = 0;
       error = null;
     });
-    unawaited(widget.preferences?.setBool(ClassroomSettings.compactKey, value));
+    save((p) => p.setBool(ClassroomSettings.compactKey, value));
   }
 
   String? hovered;
@@ -236,96 +249,138 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
     channel.setMethodCallHandler((call) async {
       if (call.method == 'pointerOutside') hover(null);
       if (call.method == 'systemSleep' || call.method == 'systemWake') {
-        timer?.cancel();
-        pollGeneration++;
+        feed.stop();
         lastRegions = null;
         setState(() {
           hovered = null;
-          connectionError = '正在重新连接 Orca';
+          connectionError = (l) => l.reconnect;
         });
-        if (call.method == 'systemWake') unawaited(poll());
+        if (call.method == 'systemWake') start();
       }
     });
-    poll();
+    start();
   }
 
-  Future<void> poll() async {
-    final generation = pollGeneration;
-    try {
-      final snap = await widget.adapter.loadSnapshot();
-      if (!mounted || generation != pollGeneration) return;
-      final initialized = wardrobe.initialize(snap.sessions, random);
-      if (!identical(initialized, wardrobe)) changeStyle(initialized);
-      setState(() {
-        sessions = stableSeats(sessions, snap.sessions);
-        connectionError = null;
-        if (editing != null && !sessions.any((s) => s.id == editing)) {
-          editing = null;
-        }
-        final selected = expanded;
-        if (selected != null &&
-            !projectRows(sessions, compact).any(
-              (row) =>
-                  row.length > 1 &&
-                  row.first.worktree.projectId == selected.project &&
-                  row.any((s) => s.id == selected.anchor),
-            )) {
-          expanded = null;
-        }
-      });
-    } catch (failure) {
-      if (mounted && generation == pollGeneration) {
-        setState(
-          () => connectionError = switch (failure) {
-            OrcaCliMissing() => '请安装 Orca 或启用 CLI',
-            FormatException() => 'Orca 数据不兼容，请检查版本',
-            _ => '请启动 Orca · 正在重连',
-          },
-        );
+  void start() {
+    if (source == SessionSource.t3code && folders.isEmpty) {
+      connectionError = (l) => l.noFolders;
+      return;
+    }
+    feed.start(widget.sourceFactory(source, widget.adapter, folders));
+  }
+
+  void save(Future<void> Function(SharedPreferencesAsync) write) {
+    final prefs = widget.preferences;
+    if (prefs == null) return;
+    pendingSave = pendingSave.then((_) => write(prefs)).catchError((Object _) {
+      if (mounted) notifyError((l) => l.saveSettings);
+    });
+  }
+
+  void switchSource(SessionSource next, {List<String>? projects}) {
+    if (source == next && projects == null) return;
+    feed.stop();
+    setState(() {
+      source = next;
+      if (projects != null) folders = projects;
+      sessions = [];
+      expanded = null;
+      hovered = editing = null;
+      page = offset = 0;
+      error = connectionError = null;
+      start();
+    });
+    if (projects == null) {
+      save((p) => p.setString(ClassroomSettings.sourceKey, next.name));
+    } else {
+      save((p) => p.setStringList(ClassroomSettings.foldersKey, projects));
+    }
+  }
+
+  Future<void> chooseFolders() async {
+    final result = await channel.invokeListMethod<String>(
+      'chooseProjectFolders',
+    );
+    if (mounted && source == SessionSource.t3code && result != null) {
+      switchSource(source, projects: result);
+    }
+  }
+
+  void receive(SessionList snap) {
+    final initialized = wardrobe.initialize(snap.sessions, random);
+    if (!identical(initialized, wardrobe)) changeStyle(initialized);
+    setState(() {
+      sessions = stableSeats(sessions, snap.sessions);
+      connectionError = null;
+      if (editing != null && !sessions.any((s) => s.id == editing)) {
+        editing = null;
       }
-    }
-    if (mounted && generation == pollGeneration) {
-      timer = Timer(Duration(milliseconds: offline ? 5000 : 2500), poll);
-    }
+      final selected = expanded;
+      if (selected != null &&
+          !projectRows(sessions, compact).any(
+            (row) =>
+                row.length > 1 &&
+                row.first.projectId == selected.project &&
+                row.any((s) => s.id == selected.anchor),
+          )) {
+        expanded = null;
+      }
+    });
+  }
+
+  void failed(Object failure) {
+    setState(() {
+      connectionError = (l) {
+        final orca = source == SessionSource.orca;
+        if (failure is FormatException || failure is TypeError) {
+          return orca ? l.incompatible : l.sourceData(source.label);
+        }
+        if (orca) return failure is SourceUnavailable ? l.missing : l.startOrca;
+        return l.sourceOffline(source.label);
+      };
+    });
   }
 
   @override
   void dispose() {
     channel.setMethodCallHandler(null);
     errorTimer?.cancel();
-    timer?.cancel();
+    feed.stop();
     super.dispose();
   }
 
   Future<void> focus(Seat seat) async {
-    if (offline || opening) return;
-    if (!seat.linked) {
-      notifyError('终端未连接');
+    if (offline) return;
+    if (!seat.canFocus) {
+      notifyError((l) => seat.connected ? l.noLink : l.terminalDown);
       return;
     }
-    opening = true;
+
     try {
       final selection = expanded;
-      await widget.adapter.focusSession(seat);
-      if (!mounted) return;
-      if (widget.revealOrca != null) {
+      if (!await feed.focus(seat) || !mounted) return;
+      if (source == SessionSource.orca && widget.revealOrca != null) {
         try {
           await widget.revealOrca!();
         } catch (_) {
-          if (mounted) notifyError('未能唤起 Orca');
+          if (mounted && seat.source == source) {
+            notifyError((l) => l.revealFailed);
+          }
           return;
         }
       }
-      if (mounted && selection == expanded) {
+      if (mounted && seat.source == source && selection == expanded) {
         setState(() {
           expanded = null;
           error = null;
         });
       }
     } catch (_) {
-      if (mounted) notifyError('无法定位终端');
-    } finally {
-      opening = false;
+      if (mounted) {
+        notifyError(
+          (l) => source == SessionSource.orca ? l.focusFailed : l.openFailed,
+        );
+      }
     }
   }
 
@@ -369,6 +424,9 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
+    locale: language == AppLanguage.system ? null : Locale(language.name),
+    localizationsDelegates: Strings.localizationsDelegates,
+    supportedLocales: Strings.supportedLocales,
     home: Material(
       color: Colors.transparent,
       textStyle: const TextStyle(
@@ -378,6 +436,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
       ),
       child: LayoutBuilder(
         builder: (context, box) {
+          final l = Strings.of(context);
           final groups = projectRows(sessions, compact);
           final height = box.maxHeight, width = box.maxWidth;
           const headerHeight = 38.0;
@@ -439,7 +498,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             32,
             30,
             Tooltip(
-              message: '设置',
+              message: l.settings,
               child: GestureDetector(
                 onTap: () => setState(() {
                   settingsTop = settingsTop == null ? headerTop : null;
@@ -489,8 +548,8 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             );
           }
           for (final (i, group) in rows.indexed) {
-            final project = group.first.worktree.projectName;
-            final id = group.first.worktree.projectId;
+            final project = group.first.worktree.projectName ?? l.unnamed;
+            final id = group.first.projectId;
             final open = expanded?.project == id && group.length > 1;
             final lead = group.reduce(
               (a, b) => a.priority <= b.priority ? a : b,
@@ -521,8 +580,11 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             if (target != null && settingsTop == null) {
               final bubbleHeight = showSummary ? 136.0 : 76.0;
               final provider = target.agent.agentType ?? 'Agent';
-              final detail =
-                  '$provider · ${group.indexOf(target) + 1} · ${offline ? "离线" : target.status}';
+              final detail = l.detail(
+                provider,
+                group.indexOf(target) + 1,
+                offline ? l.offline : target.status(l),
+              );
               place(
                 right,
                 (top + step * .5 - bubbleHeight / 2).clamp(
@@ -541,7 +603,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
                         ? 0
                         : group.where((s) => s.attention).length,
                     detail: detail,
-                    summary: showSummary ? seatSummary(target.agent) : null,
+                    summary: showSummary ? seatSummary(target.agent, l) : null,
                   ),
                 ),
                 hit: false,
@@ -555,7 +617,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
                 controlTop,
                 58,
                 24,
-                pill('收起', () => toggle(id, lead)),
+                pill(l.collapse, () => toggle(id, lead)),
               );
               if (groupPages > 1) {
                 place(
@@ -564,7 +626,7 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
                   90,
                   24,
                   pill(
-                    '下一组 ${groupPage + 1}/$groupPages',
+                    l.nextPage(groupPage + 1, groupPages),
                     () => setState(() {
                       offset = ((groupPage + 1) % groupPages) * perPage;
                       hovered = null;
@@ -666,21 +728,33 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
             );
           } else if (settingsTop != null) {
             // Keep the slider stationary as the centered column changes height.
+            final panelHeight = math.min(
+              height - 4,
+              source == SessionSource.orca ? 354.0 : 402.0,
+            );
             place(
-              250,
-              math.min(settingsTop!, height - 232),
-              238,
-              230,
+              210,
+              math.min(settingsTop!, height - panelHeight - 2),
+              274,
+              panelHeight,
               ZoomPanel(
+                source: source,
+                language: language,
+                folderCount: folders.length,
+                connectionError: connectionError?.call(l),
+                onSource: switchSource,
+                onFolders: chooseFolders,
+                onLanguage: (next) {
+                  setState(() => language = next);
+                  save(
+                    (p) =>
+                        p.setString(ClassroomSettings.languageKey, next.name),
+                  );
+                },
                 showSummary: showSummary,
                 onSummaryChanged: (value) {
                   setState(() => showSummary = value);
-                  unawaited(
-                    widget.preferences?.setBool(
-                      ClassroomSettings.summaryKey,
-                      value,
-                    ),
-                  );
+                  save((p) => p.setBool(ClassroomSettings.summaryKey, value));
                 },
                 onAppearance: sessions.isEmpty
                     ? null
@@ -701,7 +775,11 @@ class _DesktopClassroomState extends State<DesktopClassroom> {
               220,
               30,
               IgnorePointer(
-                child: pill(error ?? connectionError!, () {}, active: true),
+                child: pill(
+                  (error ?? connectionError)!(l),
+                  () {},
+                  active: true,
+                ),
               ),
               hit: false,
             );

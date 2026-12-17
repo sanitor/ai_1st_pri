@@ -1,29 +1,28 @@
 import 'dart:convert';
 import 'dart:math';
 import 'doll.dart';
-import 'orca_adapter.dart';
+import 'session.dart';
 
 enum StylePart {
-  shirt('上衣', ['橄榄绿', '浅蓝', '砖红', '海军领', '连帽衫', '工装', '针织衫']),
-  pants('裤子', ['卡其', '牛仔蓝', '藏青', '苔绿']),
-  shoes('鞋子', ['帆布鞋', '棕皮鞋']),
-  hair('发型', ['碎发', '侧分', '短发', '双丸子']),
-  face('预设', ['圆眼', '豆豆眼', '红脸颊']),
-  tint('发色', ['原色', '墨黑', '赤褐', '金发', '深棕', '浅棕']),
-  eyes('眼型', ['随预设', '圆眼', '豆豆眼', '杏眼', '星眸', '望天眼']),
-  size('大小', ['标准', '小', '大']),
-  gap('眼距', ['标准', '窄', '宽']),
-  brow('眉形', ['自然', '平眉', '弯眉', '浓眉']),
-  mouth('嘴型', ['自然', '浅笑', '猫嘴', '小圆嘴']),
-  cheeks('脸颊', ['随预设', '素颜', '腮红', '雀斑']),
-  glasses('眼镜', ['无', '圆框', '方框', '玳瑁', '金丝']);
+  shirt(7),
+  pants(4),
+  shoes(2),
+  hair(4),
+  face(3),
+  tint(6),
+  eyes(6),
+  size(3),
+  gap(3),
+  brow(4),
+  mouth(4),
+  cheeks(4),
+  glasses(5);
 
-  const StylePart(this.title, this.choices);
-  final String title;
-  final List<String> choices;
+  const StylePart(this.count);
+  final int count;
   bool get uniform => this == shirt || this == pants || this == shoes;
 
-  int defaultFor(OrcaSessionSnapshot seat) {
+  int defaultFor(SessionSnapshot seat) {
     if (uniform) return 1;
     if (this != hair) return 0;
     return switch (seat.agent.agentType) {
@@ -58,7 +57,7 @@ class Wardrobe {
               _ => index,
             };
           }
-          if (index is int && index >= 0 && index < part.choices.length) {
+          if (index is int && index >= 0 && index < part.count) {
             (parsed[entry.key] ??= {})[part.name] = index;
           }
         }
@@ -70,13 +69,13 @@ class Wardrobe {
   }
 
   String encode() => jsonEncode(_styles);
-  String _scope(OrcaSessionSnapshot seat, bool uniform) =>
-      uniform ? 'project/${seat.worktree.projectId}' : 'agent/${seat.id}';
+  String _scope(SessionSnapshot seat, bool uniform) =>
+      uniform ? 'project/${seat.projectId}' : 'agent/${seat.id}';
 
-  int choice(OrcaSessionSnapshot seat, StylePart part) =>
+  int choice(SessionSnapshot seat, StylePart part) =>
       _styles[_scope(seat, part.uniform)]?[part.name] ?? part.defaultFor(seat);
 
-  Outfit outfit(OrcaSessionSnapshot seat) => (
+  Outfit outfit(SessionSnapshot seat) => (
     shirt: choice(seat, StylePart.shirt),
     pants: choice(seat, StylePart.pants),
     shoes: choice(seat, StylePart.shoes),
@@ -96,7 +95,7 @@ class Wardrobe {
 
   // An existing scope may be a sparse manual selection from an older version.
   // Leave its implicit defaults intact and only draw for brand new scopes.
-  Wardrobe initialize(Iterable<OrcaSessionSnapshot> seats, Random random) {
+  Wardrobe initialize(Iterable<SessionSnapshot> seats, Random random) {
     final additions = <String, Map<String, int>>{};
     for (final seat in seats) {
       for (final uniform in [true, false]) {
@@ -109,15 +108,15 @@ class Wardrobe {
             if (part.uniform == uniform)
               part.name: part == StylePart.glasses && !random.nextBool()
                   ? 0
-                  : random.nextInt(part.choices.length),
+                  : random.nextInt(part.count),
         };
       }
     }
     return additions.isEmpty ? this : Wardrobe({..._styles, ...additions});
   }
 
-  Wardrobe select(OrcaSessionSnapshot seat, StylePart part, int index) {
-    RangeError.checkValidIndex(index, part.choices);
+  Wardrobe select(SessionSnapshot seat, StylePart part, int index) {
+    RangeError.checkValueInInterval(index, 0, part.count - 1);
     final scope = _scope(seat, part.uniform);
     return Wardrobe({
       ..._styles,
@@ -125,12 +124,11 @@ class Wardrobe {
     });
   }
 
-  Wardrobe reset(OrcaSessionSnapshot seat, {required bool uniform}) =>
-      Wardrobe({
-        ..._styles,
-        _scope(seat, uniform): {
-          for (final part in StylePart.values)
-            if (part.uniform == uniform) part.name: part.defaultFor(seat),
-        },
-      });
+  Wardrobe reset(SessionSnapshot seat, {required bool uniform}) => Wardrobe({
+    ..._styles,
+    _scope(seat, uniform): {
+      for (final part in StylePart.values)
+        if (part.uniform == uniform) part.name: part.defaultFor(seat),
+    },
+  });
 }

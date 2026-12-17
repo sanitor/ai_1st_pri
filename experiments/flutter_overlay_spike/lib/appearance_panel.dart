@@ -1,6 +1,7 @@
+import 'l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'doll.dart';
-import 'orca_adapter.dart';
+import 'session.dart';
 import 'wardrobe.dart';
 
 class AppearancePanel extends StatelessWidget {
@@ -16,10 +17,10 @@ class AppearancePanel extends StatelessWidget {
     required this.onClose,
   });
   final DollRig rig;
-  final List<List<OrcaSessionSnapshot>> groups;
-  final OrcaSessionSnapshot seat;
+  final List<List<SessionSnapshot>> groups;
+  final SessionSnapshot seat;
   final Wardrobe wardrobe;
-  final ValueChanged<OrcaSessionSnapshot> onSeat;
+  final ValueChanged<SessionSnapshot> onSeat;
   final ValueChanged<Wardrobe> onChange;
   final VoidCallback onBack, onClose;
 
@@ -38,6 +39,7 @@ class AppearancePanel extends StatelessWidget {
       );
 
   Widget picker(
+    Strings l,
     String title,
     String label,
     int index,
@@ -45,10 +47,10 @@ class AppearancePanel extends StatelessWidget {
     ValueChanged<int> select,
   ) => Row(
     children: [
-      if (title != '动作') ...[Text(title), const SizedBox(width: 6)],
+      if (title != l.action) ...[Text(title), const SizedBox(width: 6)],
       button(
         Icons.chevron_left,
-        '上一个$title',
+        l.previous(title),
         length < 2 ? null : () => select((index - 1) % length),
       ),
       Expanded(
@@ -65,33 +67,34 @@ class AppearancePanel extends StatelessWidget {
       ),
       button(
         Icons.chevron_right,
-        '下一个$title',
+        l.next(title),
         length < 2 ? null : () => select((index + 1) % length),
       ),
     ],
   );
 
-  Widget section(bool uniform) => SizedBox(
+  Widget section(Strings l, bool uniform) => SizedBox(
     height: 32,
     child: Row(
       children: [
         Text(
-          uniform ? '项目统一服装' : '个人外观',
+          uniform ? l.uniform : l.personal,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         const Spacer(),
         button(
           Icons.restart_alt,
-          uniform ? '重置服装' : '重置个人外观',
+          uniform ? l.resetUniform : l.resetPersonal,
           () => onChange(wardrobe.reset(seat, uniform: uniform)),
         ),
       ],
     ),
   );
 
-  Widget choices(StylePart part) {
+  Widget choices(Strings l, StylePart part) {
+    final labels = part.choices(l);
     final selected = wardrobe.choice(seat, part);
-    final columns = part.choices.length > 5 ? 3 : part.choices.length;
+    final columns = labels.length > 5 ? 3 : labels.length;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -99,7 +102,7 @@ class AppearancePanel extends StatelessWidget {
           SizedBox(
             width: 34,
             child: Text(
-              part.title,
+              part.title(l),
               style: const TextStyle(color: Color(0xff82684f)),
             ),
           ),
@@ -108,7 +111,7 @@ class AppearancePanel extends StatelessWidget {
               builder: (context, box) => Wrap(
                 runSpacing: 4,
                 children: [
-                  for (final (i, label) in part.choices.indexed)
+                  for (final (i, label) in labels.indexed)
                     SizedBox(
                       width: box.maxWidth / columns,
                       height: 31,
@@ -126,11 +129,14 @@ class AppearancePanel extends StatelessWidget {
                             child: Center(
                               child: Semantics(
                                 selected: i == selected,
-                                child: Text(
-                                  label,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: i == selected ? Colors.white : ink,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    label,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: i == selected ? Colors.white : ink,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -150,8 +156,9 @@ class AppearancePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = Strings.of(context);
     final project = groups.indexWhere(
-      (g) => g.first.worktree.projectId == seat.worktree.projectId,
+      (g) => g.first.projectId == seat.projectId,
     );
     final members = groups[project];
     final index = members.indexOf(seat);
@@ -173,21 +180,23 @@ class AppearancePanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                button(Icons.arrow_back, '返回设置', onBack),
-                const Text('学生外观'),
+                button(Icons.arrow_back, l.back, onBack),
+                Text(l.students),
                 const Spacer(),
-                button(Icons.close, '关闭外观设置', onClose),
+                button(Icons.close, l.closeAppearance, onClose),
               ],
             ),
             picker(
-              '项目',
-              seat.worktree.projectName,
+              l,
+              l.project,
+              seat.worktree.projectName ?? l.unnamed,
               project,
               groups.length,
               (i) => onSeat(groups[i].first),
             ),
             picker(
-              '成员',
+              l,
+              l.member,
               '${seat.worktree.displayName} · ${seat.agent.agentType ?? "Agent"}',
               index,
               members.length,
@@ -211,22 +220,28 @@ class _Editor extends StatefulWidget {
 
 class _EditorState extends State<_Editor> {
   int page = 0, pose = 0;
-  static const groups = {
-    '造型': [StylePart.hair, StylePart.tint, StylePart.face],
-    '眉眼': [StylePart.eyes, StylePart.size, StylePart.gap, StylePart.brow],
-    '面容': [StylePart.mouth, StylePart.cheeks, StylePart.glasses],
-    '服装': [StylePart.shirt, StylePart.pants, StylePart.shoes],
-  };
-  static const poses = {
-    '正面': 'portrait',
-    '举手': 'waiting_user',
-    '低头': 'working',
-    '托腮': 'idle',
-    '领奖': 'completed',
-    '趴桌': 'failed',
-  };
   @override
   Widget build(BuildContext context) {
+    final l = Strings.of(context);
+    final groups = {
+      l.tabLook: [StylePart.hair, StylePart.tint, StylePart.face],
+      l.tabEyes: [
+        StylePart.eyes,
+        StylePart.size,
+        StylePart.gap,
+        StylePart.brow,
+      ],
+      l.tabFace: [StylePart.mouth, StylePart.cheeks, StylePart.glasses],
+      l.tabClothes: [StylePart.shirt, StylePart.pants, StylePart.shoes],
+    };
+    final poses = {
+      l.front: 'portrait',
+      l.raised: 'waiting_user',
+      l.writing: 'working',
+      l.resting: 'idle',
+      l.prize: 'completed',
+      l.tired: 'failed',
+    };
     final panel = widget.panel;
     final parts = groups.values.elementAt(page);
     return Column(
@@ -268,7 +283,8 @@ class _EditorState extends State<_Editor> {
                     ),
                   ),
                   panel.picker(
-                    '动作',
+                    l,
+                    l.action,
                     poses.keys.elementAt(pose),
                     pose,
                     poses.length,
@@ -281,8 +297,8 @@ class _EditorState extends State<_Editor> {
             Expanded(
               child: Column(
                 children: [
-                  panel.section(parts.first.uniform),
-                  for (final part in parts) panel.choices(part),
+                  panel.section(l, parts.first.uniform),
+                  for (final part in parts) panel.choices(l, part),
                 ],
               ),
             ),
@@ -291,4 +307,51 @@ class _EditorState extends State<_Editor> {
       ],
     );
   }
+}
+
+extension StyleLabels on StylePart {
+  String title(Strings l) => switch (this) {
+    StylePart.shirt => l.partShirt,
+    StylePart.pants => l.partPants,
+    StylePart.shoes => l.partShoes,
+    StylePart.hair => l.partHair,
+    StylePart.face => l.partFace,
+    StylePart.tint => l.partTint,
+    StylePart.eyes => l.partEyes,
+    StylePart.size => l.partSize,
+    StylePart.gap => l.partGap,
+    StylePart.brow => l.partBrow,
+    StylePart.mouth => l.partMouth,
+    StylePart.cheeks => l.partCheeks,
+    StylePart.glasses => l.partGlasses,
+  };
+  List<String> choices(Strings l) => switch (this) {
+    StylePart.shirt => [
+      l.shirt0,
+      l.shirt1,
+      l.shirt2,
+      l.shirt3,
+      l.shirt4,
+      l.shirt5,
+      l.shirt6,
+    ],
+    StylePart.pants => [l.pants0, l.pants1, l.pants2, l.pants3],
+    StylePart.shoes => [l.shoes0, l.shoes1],
+    StylePart.hair => [l.hair0, l.hair1, l.hair2, l.hair3],
+    StylePart.face => [l.face0, l.face1, l.face2],
+    StylePart.tint => [l.tint0, l.tint1, l.tint2, l.tint3, l.tint4, l.tint5],
+    StylePart.eyes => [l.eyes0, l.eyes1, l.eyes2, l.eyes3, l.eyes4, l.eyes5],
+    StylePart.size => [l.size0, l.size1, l.size2],
+    StylePart.gap => [l.gap0, l.gap1, l.gap2],
+    StylePart.brow => [l.brow0, l.brow1, l.brow2, l.brow3],
+    StylePart.mouth => [l.mouth0, l.mouth1, l.mouth2, l.mouth3],
+    StylePart.cheeks => [l.cheeks0, l.cheeks1, l.cheeks2, l.cheeks3],
+    StylePart.glasses => [
+      l.glasses0,
+      l.glasses1,
+      l.glasses2,
+      l.glasses3,
+      l.glasses4,
+    ],
+  };
 }
