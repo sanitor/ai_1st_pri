@@ -2,7 +2,11 @@
 
 Run `flutter pub get` and `flutter run -d macos` with Orca running and its CLI on PATH. The app reads Orca directly. No browser or Node server is required.
 
-The main display has one right-edge row per active project. Click a multi-agent row to fan out its students to the left. Click the project nameplate again to collapse it. Click an individual student to focus its terminal. Hover a student to see its workspace, provider, seat number and state in a temporary bubble. The top counter toggles attention mode, and × closes the window. Only the current macOS path has been verified with this layout.
+The main display has one right-edge row per active project. Click a multi-agent row to fan out its students to the left. Use **收起** or click the project nameplate again to collapse it. Click an individual student to focus its terminal. Hover a student to see its workspace, provider, seat number and state in a temporary bubble with a local task or result excerpt. Completed agents rest once Orca marks their workspace as read. On macOS a confirmed switch also requests that the system reopen the Orca window. The gear menu includes an attention-only filter, and × closes the window. Only the current macOS path has been verified with this layout.
+
+The toolbar and student column are centered vertically against the right edge of the primary display. The gear beside × opens Zoom. Drag the slider from 0.6× to 1.6× or use 重置 to restore 1.0×. Settings are stored locally and restored at startup, including Zoom and the attention-only filter. Navigation errors appear separately for three seconds.
+
+Open **学生外观** from the gear menu, or right-click a student to edit that seat directly. Use the arrows to switch projects and members. A project's shirt, pants and shoes apply across all workspaces. Each seat keeps its own hair and facial features. The two reset buttons work independently. Changes are previewed immediately and saved locally. A new pane inherits the uniform and starts with default facial features and hair.
 
 After changes to the M0 artwork or rig, run `node tool/export.cjs` with Google Chrome installed or CHROME pointing to a Chromium executable. This exports transparent layers, per-layer alpha spans and shared motion data into `assets/classroom`. Flutter composes each outfit at runtime. Run `flutter test` to check the workspace interaction and adapter.
 

@@ -4,9 +4,9 @@
 
 **AI 1st Pri.** is a desktop interface for working with multiple AI coding agents without constantly watching terminal windows. The Chinese name is **AI 一小**. “Pri.” is an abbreviation of “primary school.”
 
-The [Flutter 2D desktop app](experiments/flutter_overlay_spike/) places one row per active project along the right edge of the primary display. A student writes while working, raises a hand for input, shows completed work, or lowers their head after an interruption. The attention filter keeps rows that need a response.
+The [Flutter 2D desktop app](experiments/flutter_overlay_spike/) places one row per active project along the right edge of the primary display. A student writes while working, raises a hand for input, shows unread work and rests after it has been seen, or lowers their head after an interruption. The attention filter keeps rows that need a response.
 
-A nameplate on the rightmost desk shows the project name. Hover a student for workspace and status details. Click a multi-agent row to reveal students from all its workspaces to the left. Click a student to focus the corresponding Orca terminal, or click the nameplate to collapse the row. Single-agent rows focus directly.
+A nameplate on the rightmost desk shows the project name. Hover a student for workspace details and a local excerpt of the task or result. Click a multi-agent row to reveal students from all its workspaces to the left. Click a student to focus the corresponding Orca terminal, or use **收起** or the nameplate to collapse the row. Single-agent rows focus directly.
 
 ## Architecture
 
