@@ -15,12 +15,19 @@ plist="$app/Contents/Info.plist"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$version" ]]
 [[ "$(plutil -extract CFBundleIdentifier raw "$plist")" == io.github.sanitor.ai1stpri ]]
 lipo "$app/Contents/MacOS/ai_1st_school_overlay" -verify_arch arm64 x86_64
-codesign --verify --deep --strict "$app"
+
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 ditto "$app" "$stage/AI 一小.app"
 ln -s /Applications "$stage/Applications"
 cp "$root/LICENSE" "$stage/LICENSE.txt"
+identity=${SIGN_IDENTITY:--}
+# Sign from the inside out. Do not inherit Debug or get-task-allow entitlements.
+for framework in "$stage/AI 一小.app/Contents/Frameworks/"*.framework; do
+  codesign --force --options runtime --timestamp=none --sign "$identity" "$framework"
+done
+codesign --force --options runtime --timestamp=none --sign "$identity" "$stage/AI 一小.app"
+codesign --verify --deep --strict "$stage/AI 一小.app"
 cd "$root"
 mkdir -p dist
 cd dist
@@ -33,6 +40,10 @@ for attempt in 1 2 3; do
   if [[ $attempt == 3 ]]; then exit 1; fi
   sleep 4
 done
+if [[ -n ${SIGN_IDENTITY:-} ]]; then
+  codesign --force --timestamp=none --sign "$identity" "$file"
+  codesign --verify --strict "$file"
+fi
 hdiutil verify "$file"
 shasum -a 256 "$file" > "$file.sha256"
 shasum -a 256 -c "$file.sha256"

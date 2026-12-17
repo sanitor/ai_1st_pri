@@ -19,6 +19,12 @@ Flutter reads structured worktree and terminal snapshots from the local Orca CLI
 - [Browser classroom for comparison](experiments/orca_live/)
 - [Flutter app, atlas exporter and tests](experiments/flutter_overlay_spike/)
 
+## macOS Alpha
+
+[Download v0.1.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) for Apple Silicon and Intel. Start Orca first. The DMG uses an Apple Development certificate and has not been notarized. macOS may block launch. Source build instructions follow. See the [release checklist](docs/releasing-macos.md).
+
+Hover excerpts can contain task or reply text visible during screen sharing. The app processes them locally.
+
 ## Run and verify on macOS
 
 Start Orca and make sure its CLI and Flutter are on PATH.
