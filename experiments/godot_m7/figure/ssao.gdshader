@@ -50,6 +50,8 @@ void fragment() {
 		}
 		occlusion += horizon;
 	}
-	ALBEDO = vec3(.124,.034,.003);
-	ALPHA = min(.79,occlusion*.18);
+	// Keep broad shade light and roll off gently inside tight folds.
+	float weight = .215+.073*smoothstep(.9,3.4,occlusion);
+	ALBEDO = vec3(.092,.021,.001);
+	ALPHA = .91*tanh(occlusion*weight/.91);
 }

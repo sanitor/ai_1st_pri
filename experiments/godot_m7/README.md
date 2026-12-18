@@ -4,13 +4,31 @@
 
 [造型比较页](art/index.html) · [概念原图](art/styles.png) · [M7.1 桌面窗口](window/README.md) · [M7.2 双人样例](duo/README.md)
 
-## 换机接续 · M7.5 第九轮
+## 换机接续 · M7.5 第十四轮
 
-直接用浏览器打开 [art/index.html](art/index.html)，离线即可看原图、叠图、左右分割、剪影差异与三种 AO 对照。原始[造型板](art/styles.png)选中间一列 B，按[原始三视图](art/turnaround.png)校准。[实时三视图](figure/perspective.png)与[写字动画](figure/realtime.webp)是当前基线，`views.png` 和 `write.webp` 是早期正交烘焙对照。
+下一步进入 M7.6，先做托腮等待。骨骼和换装安排在 M7.7，减面与多人性能测试安排在 M7.8。见[M7 后续计划](../../docs/technical-design.md#m7-后续计划)。
 
-- 当前方案采用长焦透视、Godot Mobile 和自定义实时 SSAO。保留同一套高精度网格和写字定姿，三套相机参数见[第九轮记录](figure/README.md#第九轮透视校准)。机位已对齐头顶和落地点，造型尚未锁定。优先复查正面的手和书、侧面的眼睛和握笔、背面的发束及椅背。造型确认后再减面，PS2 时代 RPG 的面数只作参考。
+直接用浏览器打开 [art/index.html](art/index.html)，离线即可看原图、叠图、左右分割、剪影差异与三种 AO 对照。原始[造型板](art/styles.png)选中间一列 B，按[原始三视图](art/turnaround.png)校准。[实时三视图](figure/perspective.png)和[写字动画](figure/realtime.webp)已更新至第十四轮，`views.png` 和 `write.webp` 是早期正交烘焙对照。
+
+- 当前方案采用长焦透视、Godot Mobile 和自定义实时 SSAO。使用高精度网格，保留写字定姿，三套相机参数见[第九轮记录](figure/README.md#第九轮透视校准)。机位已对齐头顶和落地点，造型尚未锁定。优先复查正面的手和书、侧面的眼睛和握笔、背面的发束及椅背。造型确认后再减面，PS2 时代 RPG 的面数只作参考。
 - [build.py](figure/build.py) 生成角色、衣领、双手和桌椅，[shirt.py](figure/shirt.py) 生成连续肩袖，[export.py](figure/export.py) 写网格与图集。[study.gd](figure/study.gd) 控制相机和动作，[clay.gdshader](figure/clay.gdshader) 负责材质和袖子变形，[ssao.gdshader](figure/ssao.gdshader) 读取当前帧深度。
 - 高精度角色仅完成单人写字。托腮、完成举卡、完整骨架、真实换装和多人性能待验证。早期双人换装、窗口与十人短测用简化模型。3D 仍独立于 2D 发布，下一步继续在这个目录工作。[完整决策记录](../../docs/technical-design.md#m7-godot-技术预研)按时间排列。
+
+### 第十四轮 · 桌面写字动作
+
+[原尺寸和放大动画](art/index.html#writing) · [双手对照](art/index.html#hands)。保留无鼻脸型和暖色光影。降低桌面、袖口和书本，调整握笔手指及铅笔倾角。含桌椅共 708,892 个三角面。
+
+角色面朝 +Z，因此角色自己的左到右是模型的 −X 方向。正面观察时从画面右边向左写。每轮 4.8 秒，共 144 帧，八组笔画后抬腕回到行首。笔尖从网格读取，补偿肘部旋转造成的纵向偏移。检查覆盖书底与桌面高度、逐组运笔方向、纸面接触、提笔和回位。换算至 180 px 高度，横移约 14 px，抬笔约 4.4 px。
+
+Windows 下请求 136 × 180 的原生窗口可能得到 180 × 180。新增 `--desktop` 固定渲染纹理为 136 × 180 并在启动时校验。`run.py --check` 和 `run.py --bench` 自动使用此参数。下方第九轮短测仅记录请求的尺寸，实际纹理尺寸未核验。
+
+2026-12-19 在同一台 RTX 3050 Ti 笔记本上复测第十四轮。固定 136 × 180 渲染纹理，三次关闭 SSAO 的帧间隔中位数为 0.834、0.866、0.967 ms，开启后为 0.932、0.991、1.063 ms。开启时最高一组 P95 为 2.440 ms。仅测单人渲染帧间隔，未测透明桌面常驻功耗。
+
+### 第十至十三轮造型复查
+
+- 第十轮调整头发、下颌、肩袖、衣摆和握笔手。第十一轮对照三视图加宽脸颊，修圆下巴。第十二轮移除鼻尖，保留脸宽和写字定姿。
+- 第十三轮收薄耳廓，把内凹移向脸颊，补足侧面额头和眉骨的弧度。材质让背光面偏暖，实时 AO 加深接触处并平滑过渡，地面阴影改为暖棕色。该轮模型含桌椅共 707,484 个三角面。
+- [脸部放大](art/index.html#faces)和[三种 AO 对照](art/index.html#ao)使用本轮 Windows 实机静帧。下文性能数据来自第九轮。
 
 ### Windows x64
 
@@ -27,7 +45,23 @@ py -3.11 -m venv .venv
 
 启动脚本首次生成 `dense.bin`，建模代码更新后自动重建。强制重建用 `run.py --rebuild`。拖动旋转，空格暂停，Esc 退出。模型和预览无需 Flutter、Configura 或编排器。Git 不包含 Godot、虚拟环境、生成的模型和缓存。
 
-Windows 路径使用 Mobile / Vulkan，已确认两个 Python 依赖均有 CPython 3.11 Windows x64 预编译包。模型重建、动画和实时渲染在 macOS / Metal 上验证，Windows 图形驱动、窗口交互和性能尚未实测。`preview.sh`、窗口审计和桌面短测按原 macOS 环境保留。[macOS 使用方法](figure/README.md#运行)。
+也可把解压后的两个 exe 放在仓库根目录的 `.tools` 下。启动器依次检查 GODOT、PATH 和本地工具目录。[macOS 使用方法](figure/README.md#运行)。
+
+### Windows 单人写字实测
+
+2026-12-18，基于 ff6ebe8，Python 3.11.18、Godot 4.5.1 Standard、Mobile / Vulkan 1.3.280、RTX 3050 Ti Laptop GPU。重建得到 697,920 个三角形（含桌椅）。144 个姿势通过，180 px 高度下笔尖接触最大误差 0.028 px。
+
+使用相同机位分别以 `--ssao` 和 `--no-ao` 输出三视图。按 RGB 三通道均值计算，打开 SSAO 后正、侧、背分别有 147,548、153,661、120,679 个像素变暗至少 3 级。与仓库 perspective.png 相比，开启 SSAO 时各视角的平均绝对亮度差为 0.426、0.463、0.468（0–255）。这项对照用于排查深度采样失效，造型仍需人工复核。
+
+在 figure 目录运行 `.\.venv\Scripts\python.exe run.py --bench`。单人 136 × 180，两个模式都关闭烘焙 AO 和 MSAA，使用 2 倍渲染缩放。每组独立启动，解除帧率限制并请求关闭垂直同步，预热 48 帧，记录 288 帧。第二轮先测开启。
+
+| 轮次 | 关闭 SSAO 中位数 / P95（ms） | 开启 SSAO 中位数 / P95（ms） |
+| --- | --- | --- |
+| 1 | 0.764 / 1.370 | 0.716 / 1.221 |
+| 2 | 0.633 / 0.878 | 0.610 / 1.201 |
+| 3 | 0.668 / 1.247 | 0.779 / 1.488 |
+
+连续渲染结束信号的间隔在两组间有重叠，无法分离 SSAO 的 GPU 耗时。尚未测核显、透明窗口交互、多人高精度角色或长期功耗。窗口审计和桌面短测仍沿用 macOS 环境。
 
 ## 开源复用筛选
 

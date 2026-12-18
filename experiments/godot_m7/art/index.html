@@ -43,6 +43,9 @@ a {color:#475a28}
 .details {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
 .crop {aspect-ratio:400/184;overflow:hidden;border-radius:12px}
 .crop img {display:block;width:443.5%;transform:translate(calc(-100% * var(--x) / 1774),-40%)}
+#faces + .details {grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+#faces + .details .crop {aspect-ratio:400/225}
+#faces + .details .crop img {transform:translate(calc(-100% * var(--x) / 1774),-21%)}
 .details small {display:block;padding:6px}
 .ao-row {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .ao-row img {width:100%;display:block;border-radius:12px;margin-top:6px}
@@ -87,7 +90,7 @@ summary {cursor:pointer;color:#475a28;padding:14px 0}
   <button data-mode="shape" aria-pressed="false">剪影差异</button>
 </div>
 <p id="legend" hidden>深色为重合部分，<b style="color:#08767e">青色为原图多出的部分</b>，<b style="color:#bb4719">橙色为模型多出的部分</b>。原图剪影按颜色估算，浅色书页、桌牌与暗部可能有误差。</p>
-<footer><a href="turnaround.png">原始参考全图</a>　<a href="../figure/perspective.png">透视实机全图</a>　<a href="#hands">放大衣领与双手</a>　<a href="../figure/realtime.webp">写字循环</a>　<a href="../figure/views.png">正交烘焙基线</a></footer>
+<footer><a href="turnaround.png">原始参考全图</a>　<a href="../figure/perspective.png">透视实机全图</a>　<a href="#hands">放大衣领与双手</a>　<a href="#writing">第十四轮写字循环</a>　<a href="../figure/views.png">正交烘焙基线</a></footer>
 <script>
 const sheet = document.querySelector('.sheet');
 const actual = document.querySelector('#actual');
@@ -128,11 +131,17 @@ mix.forEach(b => b.onclick = () => setBlend(b.dataset.mix));
 blend.oninput = () => setBlend(blend.value);
 setBlend(50);
 </script>
-<h2 id="hands">衣领与双手</h2>
+<h2 id="faces">第十四轮 · 眉骨、耳廓与暖色阴影</h2>
+<div class="details"></div>
+<h2 id="hands">第十四轮 · 衣领与双手</h2>
 <p>上排为原始参考，下排为实机。侧面沿下颌检查翻领，正面检查握笔和指尖落点。</p>
 <div class="details"></div>
 <script>
-for (const [label, x] of [['正面',134],['侧面',683],['背面',1249]]) {
+for (const container of document.querySelectorAll('.details')) {
+const faces = container.previousElementSibling.id === 'faces';
+const angles = [['正面',134],['侧面',683]];
+if (!faces) angles.push(['背面',1249]);
+for (const [label, x] of angles) {
   const pair = document.createElement('div');
   pair.style.setProperty('--x', x);
   for (const [name,src] of [['参考','turnaround.png'],['Godot','../figure/perspective.png']]) {
@@ -146,24 +155,26 @@ for (const [label, x] of [['正面',134],['侧面',683],['背面',1249]]) {
     crop.append(img);
     pair.append(caption,crop);
   }
-  document.querySelector('.details').append(pair);
+  container.append(pair);
+}
 }
 </script>
-<h2 id="ao">长焦透视 · 同机位遮蔽对比</h2>
-<p>三张静帧的姿势相同。实时版每帧从深度图计算遮蔽。<a href="../figure/perspective.png">透视三视图</a>　<a href="../figure/realtime.webp">写字动画</a>　<a href="#views">返回三视图 ↑</a></p>
+<h2 id="ao">第十四轮 · 同机位遮蔽对比</h2>
+<p>三张静帧的姿势相同。实时版每帧从深度图计算遮蔽。<a href="../figure/perspective.png">透视三视图</a>　<a href="../figure/realtime.webp">第十四轮写字动画</a>　<a href="#views">返回三视图 ↑</a></p>
 <div class="ao-row">
   <a href="../figure/off.png">关闭 AO<img src="../figure/off.png" alt="仅基础光照"></a>
   <a href="../figure/baked.png">烘焙 AO<img src="../figure/baked.png" alt="离线计算遮蔽"></a>
   <a href="../figure/realtime.png">实时 AO<img src="../figure/realtime.png" alt="逐帧计算屏幕空间遮蔽"></a>
 </div>
-<details><summary>展开实时写字循环和透明背景预览</summary>
+<h2 id="writing">第十四轮 · 写字循环</h2>
+<p>从同学自己的左边写到右边。面对同学时，笔尖从画面右侧往左移动，提笔后回到行首。下方是放大版和深浅两种桌面上的原尺寸动画。</p>
 <div class="compare">
   <img src="../figure/realtime.webp" alt="实时 AO 写字循环">
   <div style="text-align:center"><p>136 × 180 透明视口</p>
-    <img style="width:136px;margin:auto;background:#252930" src="../figure/desktop.png" alt="深色桌面">
-    <img style="width:136px;margin:auto;background:white" src="../figure/desktop.png" alt="浅色桌面">
+    <img style="width:136px;margin:auto;background:#252930" src="../figure/desktop.webp" alt="深色桌面">
+    <img style="width:136px;margin:auto;background:white" src="../figure/desktop.webp" alt="浅色桌面">
   </div>
-</div></details>
+</div>
 <details><summary>早期正交机位与烘焙 AO</summary><h2 id="study">Godot 实际渲染 · 绿衣同学写字</h2>
 <p>写字循环长 4.8 秒。可放大检查握笔、落笔和提笔时的肩线。<a href="../figure/front.png">查看正面静帧</a></p>
 <div class="compare">

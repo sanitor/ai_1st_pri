@@ -70,19 +70,6 @@ def ball(c, radii, color, tilt=0, res=32):
     rings = (4,8)
     if max(radii)<.09 or color == '69843d':
         rings = (3,6)
-    if color == skin and tilt and res==32:
-        # Sculpt the pinna directly, keeping the lobe attached to the cheek.
-        points = (d*radii)@rot+c
-        normal = unit(d/radii)@rot
-        inward = unit(np.array([np.sign(c[0]),.06,.27]))
-        hollow = np.exp(-((points[...,1]-4.883)/.222)**2
-                        -((points[...,2]+.165)/.144)**2)
-        hollow *= np.clip(normal@inward,0,1)
-        points -= .211*hollow[...,None]*inward
-        ear_n = unit(np.cross(np.gradient(points,axis=0),np.roll(points,-1,axis=1)-np.roll(points,1,axis=1)))
-        ear_n[[0,-1]] = normal[[0,-1]]
-        grid(points,ear_n,color,True,(7,12))
-        return
     if color == '53301d':
         # Aim the pole of the oval at the camera so the rim stays round.
         d = d[:,:,[0,2,1]]
@@ -152,37 +139,81 @@ def sculpt(c, size, color, exponents=(.8,.8), lod=(7,12), res=40):
     grid(point(u,v),n,color,True,lod)
 
 
+def ear(side):
+    # A broad rolled C opens towards the face. The front edge recedes
+    # into the temple instead of closing the rim around a central dimple.
+    u,v = np.meshgrid(np.arange(64)*2*pi/64,np.linspace(-pi/2,pi/2,41))
+    out = np.array([.8*side,0,.6])
+    along = np.array([-.6*side,0,.8])
+    z,y = cos(v)*cos(u),cos(v)*sin(u)
+    front = np.maximum(sin(v),0)**2
+    arc = np.hypot((z-.38)/.98,(y-.04)/.87)
+    rim = np.exp(-((arc-.87)/.42)**2)
+    inset = np.exp(-((z-.48)/.68)**2-((y-.015)/.58)**2)
+    depth = .175*sin(v)+front*(.068*rim-.081*inset)
+    points = (np.array([side*1.338,4.956,-.19])+depth[...,None]*out
+              + (.330*z-.031*y)[...,None]*along)
+    points[...,1] += .371*y
+    points[...,0] += side*(.105*y-.047*np.maximum(z,0)**2)
+    points[...,2] += .065*np.maximum(-y,0)**2
+    du = np.roll(points,-1,axis=1)-np.roll(points,1,axis=1)
+    normals = side*unit(np.cross(np.gradient(points,axis=0),du))
+    normals[0],normals[-1] = -out,unit(normals[-2].mean(axis=0))
+    grid(points,normals,skin,True,(12,20))
+
+
 def face_profile(y):
     # Full cheeks, with a shorter, forward-set chin and a distinct nape.
-    t = (y-5.345)/1.362
+    t = (y-5.345)/1.411
     cv = np.sqrt(np.maximum(0,1-np.abs(t)**3.08))
-    return 1.197*cv**.72, 1.396*cv**.94, -.01-.246*np.minimum(0,t)**3
+    # Keep the cheek wide down to the smile, then roll into the chin.
+    # Both halves join with a vertical tangent at the widest latitude.
+    lower = np.clip((4.82-y)/.886,0,1)
+    upper = np.clip((y-4.82)/1.936,0,1)
+    width = (1.204 - .042*np.exp(-((y-4.46)/.265)**2)
+             + .055*np.exp(-((y-4.048)/.151)**2))
+    rx = width*np.sqrt(np.maximum(0,1-lower**2.66-upper**2.7))
+    # Round the cheeks without pushing the lips forward.
+    cheek = .064*np.exp(-((y-4.46)/.255)**2)
+    center = -.01-.246*np.minimum(0,t)**3 + .183*np.minimum(0,t)**6
+    return rx, (1.396+cheek)*cv**.96, center
+
+
+def brow_volume(x,y):
+    # Round only the forehead, fading laterally before the temples.
+    return .087*np.exp(-((y-5.38)/.55)**2-(x/.89)**4)
 
 
 def face_front(x,y):
     rx,rz,z = face_profile(y)
-    return z+rz*(1-(abs(x)/rx)**(2/.92))**.46
+    return z+rz*np.sqrt(np.maximum(0,1-(x/rx)**2)) + brow_volume(x,y) - socket(x,y)
 
 
-def nose(x,y):
-    return .067*np.exp(-((x/.103)**2+((y-4.576)/.094)**2))
+def socket(x,y):
+    # Spread the recess over the cheek to avoid a hollow under each eye.
+    return .155*(1-np.exp(-(x/.38)**2))*np.exp(-((y-4.81)/.54)**2)
 
 
 def cheeks():
     u,v = np.meshgrid(np.arange(288)*2*pi/288,np.linspace(-pi/2,pi/2,145))
     def point(u,v):
-        y = 5.345+1.362*rounded(sin(v),2/3.08)
+        y = 5.345+1.411*sin(v)
         rx,rz,z = face_profile(y)
-        x = rx*rounded(cos(u),.92)
-        return np.stack((x,y,z+rz*rounded(sin(u),.92)*np.where(sin(u)<0,.706,1.)+nose(x,y)*(sin(u)>0)),axis=-1)
+        x = rx*cos(u)
+        # Compress the rear hemisphere progressively so the normal stays
+        # continuous at the cheek. Fade facial relief before the UV seam.
+        front = sin(u)
+        depth = rz*front*(1-.395*np.minimum(front,0)**2)
+        relief = (brow_volume(x,y)-socket(x,y))*np.clip(front*3,0,1)**2
+        return np.stack((x,y,z+depth+relief),axis=-1)
     n = unit(np.cross(point(u,v+.001)-point(u,v-.001),point(u+.001,v)-point(u-.001,v)))
     grid(point(u,v),n,skin,True,(16,28))
 
 
 def sleeve_path():
     # Continuous shoulder/elbow/forearm, with a rounded shoulder cap.
-    path = np.array([[.469,3.702,-.29],[.838,3.541,-.167],[1.118,3.301,-.009],
-                     [1.214,3.268,.24],[1.241,3.273,.55],[1.225,3.26,.78]])
+    path = np.array([[.412,3.642,-.29],[.773,3.576,-.19],[1.074,3.302,-.045],
+                     [1.206,3.18,.24],[1.206,3.172,.55],[1.185,3.172,.86]])
     tangents = np.gradient(path,axis=0)
     lengths = np.linalg.norm(tangents,axis=1)
     tangents *= np.array([.38,.39,.31,.296,.311,.305])[:,None]/lengths[:,None]
@@ -191,7 +222,7 @@ def sleeve_path():
                              t*(1-t)**2*da + t*t*(t-1)*db
                              for a,b,da,db in zip(path,path[1:],tangents,tangents[1:])])
     radius = np.interp(np.arange(len(center)),[0,1,2,4,7,10,22,31,38,49],
-                       [.001,.142,.222,.292,.331,.342,.349,.333,.333,.288])
+                       [.001,.142,.222,.292,.334,.354,.363,.35,.334,.286])
     return center,radius
 
 
@@ -199,12 +230,12 @@ wood, rail, cream = 'ecaa51','da923d','ffe2af'
 skin, hair, shirt = 'ffca91','a45c2d','9c8b29'
 shoe, pants = '714429','955c36'
 # Desk, nameplate, chair
-box((0,2.68,1.264),(4.22,.499,2.7),.224,wood)
+box((0,2.586,1.264),(4.22,.499,2.7),.224,wood)
 # Leave knee clearance between the two side aprons.
-box((0,2.124,2.29),(3.29,.872,.23),.09,rail)
+box((0,2.075,2.29),(3.29,.872,.23),.09,rail)
 for side in (-1,1):
-    box((side*1.51,2.085,1.314),(.186,.826,1.89),.074,rail)
-box((0,2.105,2.45),(1.22,.43,.105),.05,cream)
+    box((side*1.51,2.035,1.314),(.186,.826,1.89),.074,rail)
+box((0,2.05,2.45),(1.22,.43,.105),.05,cream)
 box((0,1.43,-.227),(2.47,.38,2.158),.14,wood)
 box((0,2.973,-1.10),(2.38,1.10,.44),.21,wood)
 for s in [-1,1]:
@@ -241,16 +272,16 @@ for s in [-1,1]:
 # into the shoulder rather than ending in a round cap underneath the sleeve.
 sections = np.array([
     [2.038,.01,-.368,-.366],[2.047,.837,-.97,.235],
-    [2.102,.99,-1.056,.327],[2.22,1.031,-1.088,.371],
-    [2.66,1.035,-1.016,.472],[3.03,1.032,-.957,.598],
-    [3.32,1.014,-.872,.604],[3.52,1.014,-.791,.586],
-    [3.67,1.046,-.732,.538],[3.78,.98,-.675,.442],
-    [3.87,.902,-.614,.313],[3.938,.758,-.553,.221],
-    [3.977,.601,-.465,.13],[3.972,.002,-.186,-.184]])
+    [2.102,.99,-1.056,.327],[2.22,1.079,-1.088,.371],
+    [2.66,1.044,-1.016,.472],[3.03,.988,-.957,.598],
+    [3.32,.934,-.872,.604],[3.52,.895,-.791,.586],
+    [3.67,.865,-.732,.538],[3.78,.823,-.675,.442],
+    [3.87,.765,-.614,.313],[3.938,.68,-.553,.221],
+    [3.977,.601,-.465,.13],[3.982,.002,-.186,-.184]])
 pos,normals,triangles = shirt_mesh(sections,*sleeve_path())
 parts.append((pos,normals,np.array(list(bytes.fromhex(shirt)))/255.,triangles))
 patches.append(("shirt",(len(pos)+383)//384,384,False,None))
-sculpt((0,4.078,.074),(.344,.56,.42),skin,(.91,.62),lod=(6,12))
+sculpt((0,4.078,.074),(.473,.56,.47),skin,(.91,.62),lod=(6,12))
 sweep([(0,3.68,.568),(0,3.34,.608),(0,3.06,.591)],.014,'908331',end=.55)
 ball((0,3.394,.608),(.088,.086,.044),'bf9f39')
 
@@ -290,19 +321,19 @@ folded_collar()
 for s in [-1,1]:
     group = "arm" if s < 0 else "body"
     start = len(parts)
-    sculpt((s*1.226,3.277,.838),(.373,.348,.205),'a28d28',(.91,.545),lod=(6,12))
+    sculpt((s*1.175,3.176,.919),(.357,.342,.205),'a28d28',(.91,.545),lod=(6,12))
     # The forearm rests on the desk. Lean its upper edge inward so the
     # contour continues the line of the upper arm in the rear view.
     for pts,ns,_,_ in parts[start:]:
         y,z = pts[:,1],pts[:,2]
         t = np.clip((z+.09)/.41,0,1)
         blend = t*t*(3-2*t)
-        height = y-3.211
+        height = y-3.117
         span = np.sqrt(height**2+.087**2)
         h = .5*(height+span)
-        pts[:,0] -= s*blend*(.32*h+.86*h*h)
-        ns[:,1] += s*blend*(.32+1.72*h)*h/span*ns[:,0]
-        ns[:,2] += s*6*t*(1-t)/.41*(.32*h+.86*h*h)*ns[:,0]
+        pts[:,0] -= s*blend*(.12*h+.23*h*h)
+        ns[:,1] += s*blend*(.12+.46*h)*h/span*ns[:,0]
+        ns[:,2] += s*6*t*(1-t)/.41*(.12*h+.23*h*h)*ns[:,0]
         ns[:] = unit(ns)
 book_start = len(parts)
 group = "book"
@@ -384,41 +415,42 @@ hand([.799,3.275,1.711],[.442,.283,.384],[
 group = "pencil"
 # Pencil shaft and writing hand
 tip=np.array([-.291,3.035+.070*sin(pi*(.291-.003)/1.35)**.78,2.15])
-v=unit(np.array([-.713,.82,-.534]))
+v=unit(np.array([-.689,.91,-.45]))
 rod(tip,tip+v*.23,.008,'e7b16a',13)
 rod(tip,tip+v*.078,.006,'493228',5.2)
-rod(tip+v*.23,tip+v*1.31,.107,'708238')
+rod(tip+v*.23,tip+v*1.31,.103,'eda52c')
 rod(tip+v*1.184,tip+v*1.276,.108,'f6c46a')
 ball(tip+v*1.31,(.103,.103,.103),'69843d')
 group = 'arm'
 # Thumb opposes the curled fingers behind the shaft.
-hand([-.873,3.353,1.751],[.366,.347,.37],[
-    ([-.822,3.48,1.782],[-.614,3.479,1.796],[-.516,3.443,1.794],.145),
-    ([-.948,3.497,1.974],[-.736,3.545,2.116],[-.565,3.382,2.056],.121),
-    ([-.986,3.365,2.005],[-.803,3.323,2.17],[-.671,3.219,2.096],.113),
-    ([-1.007,3.221,1.986],[-.9,3.139,2.08],[-.793,3.141,2.026],.104)])
+hand([-.868,3.314,1.751],[.349,.291,.341],[
+    ([-.83,3.455,1.75],[-.598,3.462,1.792],[-.51,3.407,1.824],.136),
+    ([-.948,3.497,1.974],[-.758,3.47,2.158],[-.557,3.286,2.084],.113),
+    ([-.986,3.365,2.005],[-.834,3.282,2.176],[-.665,3.173,2.107],.102),
+    ([-1.007,3.221,1.986],[-.936,3.141,2.127],[-.83,3.148,2.073],.098)])
 
 # Align book and writing hand with the elbow in profile.
 for pts,ns,_,_ in parts[book_start:]:
-    pts[:,2] -= .653
-    pts[:,1] += .023
+    pts[:,2] -= .548
+    # Cover underside 2.956 - .067/2 - .087 meets the desktop at 2.8355.
+    pts[:,1] -= .087
 
 group = 'head'
 face_start = len(parts)
 cheeks()
 for s in [-1,1]:
-    ball((s*1.337,4.866,-.222),(.344,.364,.31),skin,-s*46)
+    ear(s)
 
     group = "eyes"
-    ball((s*.50,4.735,0),(.133,.164,.048),'53301d',s*2)
+    ball((s*.514,4.705,0),(.133,.164,.047),'53301d',s*2)
     eye,normal,_,_ = parts[-1]
     eye[:,2] += face_front(eye[:,0],eye[:,1])+.009
     group = "head"
-    sweep([(s*.297,5.329,1.412),(s*.503,5.48,1.367),(s*.784,5.228,1.20)],.071,'804523',power=.25)
+    sweep([(s*.297,5.329,1.471),(s*.503,5.48,1.394),(s*.784,5.228,1.158)],.071,'804523',power=.25)
 # Follow the jaw so the smile turns away at the corners.
 sweep([(-.27,4.389,0),(0,4.182,0),(.27,4.389,0)],.029,'834323',power=.18)
 lip,n,_,_ = parts[-1]
-lip[:,2] += face_front(lip[:,0],lip[:,1])+.004
+lip[:,2] += face_front(lip[:,0],lip[:,1])-.016
 for axis in (0,1):
     dx,dy = (.001,0) if axis==0 else (0,.001)
     x,y = lip[:,:2].T
@@ -429,10 +461,10 @@ group = "hair"
 head_start = len(parts)
 # Dome and tapered locks wrap around the skull. Side locks use a lateral
 # section plane, so their profiles read from the side as well as the front.
-ball((0,5.776,-.233),(1.562,1.445,1.408),'904f26',res=64)
+ball((0,5.776,-.233),(1.529,1.445,1.265),'904f26',res=64)
 ball((0,5.57,-1.063),(1.322,1.321,.918),'935027',res=64)
 for s in [-1,1]:
-    ball((s*1.247,5.478,.139),(.218,.689,.315),hair,-s*9)
+    ball((s*1.231,5.508,.187),(.188,.646,.281),hair,-s*9)
     sweep([(s*.15,7.138,-.07),(s*1.401,6.85,-.421),(s*1.46,5.516,-.21)],.357,'ac6435',1.42,taper=.08,res=36)
     sweep([(s*1.083,6.924,-.175),(s*1.499,6.06,-1.088),(s*.805,4.545,-.809)],.45,'9d5527',.8,taper=.04,res=36,axis=(1,0,0))
     sweep([(s*.44,6.802,-1.093),(s*1.274,5.346,-1.847),(s*.358,4.284,-.965)],.616,'965126',taper=.04,res=36)
@@ -443,10 +475,10 @@ for s in [-1,1]:
 for pts,r,tint in [
     ([(.54,7.04,-.66),(-.818,7.103,-1.58),(-1.365,5.54,-1.148)],.395,'ae642f'),
     ([(.38,6.928,-.82),(-.43,5.61,-2.316),(-.04,4.258,-1.294)],.732,'955126'),
-    ([(.44,7.026,-.994),(-.28,6.139,-2.38),(.012,4.59,-1.899)],.577,'a2592a'),
-    ([(.49,7.058,-.94),(-.47,6.812,-2.239),(-1.075,5.566,-1.405)],.427,'ad6030'),
+    ([(.44,7.026,-.994),(-.54,6.139,-2.50),(.012,4.59,-1.899)],.577,'a2592a'),
+    ([(.49,7.058,-.94),(-.47,6.812,-2.47),(-1.075,5.566,-1.56)],.427,'ad6030'),
     ([(.45,7.022,-1.064),(1.309,6.211,-1.876),(.987,5.153,-1.29)],.432,'a45a2a'),
-    ([(.466,7.091,-.988),(.621,6.588,-2.193),(.433,5.28,-1.93)],.405,'b46934')]:
+    ([(.466,7.091,-.988),(.94,6.588,-2.38),(.521,5.28,-1.96)],.405,'b46934')]:
     sweep(pts,r,tint,.84,taper=.12,res=36)
 sweep([(-.76,6.95,.54),(-.082,7.48,.18),(1.22,7.032,.16)],.312,'b16b38',1.76,res=36)
 for pts,r,tint in [
@@ -463,27 +495,30 @@ for pts,r,tint in [
 # a visible neck above the shirt when viewed from the back.
 pts,ns,_,_ = parts[face_start]
 z = pts[:,2]
-factor = np.clip((.38-z)/.94,0,1)
+t = np.clip((.32-z)/1.08,0,1)
+factor = t*t*(3-2*t)
 lower = np.clip((4.91-pts[:,1]),0,1)
 pts[:,1] += .269*factor*lower
-ns[:,2] += .269*lower*ns[:,1]/.94
+ns[:,2] += .269*lower*6*t*(1-t)*ns[:,1]/1.08
 ns[:] = unit(ns)
 for pts,ns,_,_ in parts[head_start:]:
     neg = np.minimum(pts[:,2],0.)
     # Round the nape inward and remove the ledge behind the crown.
     nape = np.clip((5.72-pts[:,1])/1.33,0,1)
     crown = np.clip((pts[:,1]-6.16)/.88,0,1)
-    depth = .659-.161*nape*nape-.132*crown*crown
+    depth = .659-.218*nape*nape-.092*crown*crown
     pts[:,2] += (depth-1)*neg
-    ns[:,1] -= ns[:,2]*neg*(.322*nape/1.33-.264*crown/.88)/depth
+    ns[:,1] -= ns[:,2]*neg*(.436*nape/1.33-.184*crown/.88)/depth
     pts[:,1] -= np.clip((pts[:,1]-5.94)/1.38,0,1)*.142
     pts[:,1] += np.maximum(-neg-.45,0)*np.clip(5.05-pts[:,1],0,1)*.051
     # Pull the crown in over a fuller ring at ear height.
     h = np.clip((pts[:,1]-5.47)/1.47,0,1)
-    width = 1.003-.255*h*h-.102*np.exp(-((h-.644)/.152)**2)*np.clip(pts[:,2]+.94,0,1)
-    ns[:,1] += ns[:,0]*pts[:,0]*.572*h*(h<1)/(1.47*width)
+    width = .986-.236*h*h
+    ns[:,1] += ns[:,0]*pts[:,0]*.472*h*(h<1)/(1.47*width)
     pts[:,0] *= width
-    pts[:,0] -= .036*np.exp(-((pts[:,1]-5.93)/.45)**2)*np.clip(abs(pts[:,0])-.73,0,1)
+    # Fill out the lower sides behind the ears, rounding the nape.
+    lower = np.clip((5.72-pts[:,1])/1.42,0,1)
+    pts[:,0] *= 1+.106*lower*np.clip(-pts[:,2]*2,0,1)
     pts[:,2] += .159*np.clip(pts[:,2]-.32,0,1)*np.clip((6.347-pts[:,1])/.65,0,1)
     # Ease the tips into the hairline; keep a wide, rounded crown.
     pts[:,1] += .115*np.clip(pts[:,1]-5.52,0,1)*np.clip(pts[:,2],0,1)

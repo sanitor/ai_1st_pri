@@ -1,8 +1,9 @@
 extends SceneTree
 
 const PERIOD := 4.8
-const TIP := Vector3(-.291,3.105,1.497)
-const ELBOW := Vector3(-1.28,3.27,.2)
+const PAGE_BASE := 2.948
+const ELBOW := Vector3(-1.206,3.18,.24)
+var tip: Vector3
 const NECK := Vector3(0,3.85,.17)
 var figure := Node3D.new()
 var camera := Camera3D.new()
@@ -56,10 +57,22 @@ func load_model(path: String) -> bool:
 
 func start() -> void:
 	var args := OS.get_cmdline_user_args()
+	# Windows can enforce a minimum native window width even when borderless.
+	# Keep the render target independent of the presentation window.
+	if args.has("--desktop"):
+		root.content_scale_size = Vector2i(136,180)
+		root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+		root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_size() != Vector2(136,180):
+			push_error("Desktop render target: " + str(root.get_texture().get_size()))
+			quit(1)
+			return
 	perspective = args.has("--perspective")
 	if not load_model("res://dense.bin"):
 		quit(1)
 		return
+	tip = pencil_apex()
 	if args.has("--ssao") or args.has("--no-ao"):
 		clay.set_shader_parameter("use_baked",false)
 	shirt_material = clay.duplicate()
@@ -68,6 +81,7 @@ func start() -> void:
 	parts.shirt.material_override = shirt_material
 	paper_material = clay.duplicate()
 	paper_material.set_shader_parameter("paper",true)
+	paper_material.set_shader_parameter("tip",tip)
 	parts.book.material_override = paper_material
 	root.add_child(figure)
 	if args.has("--silhouette"):
@@ -130,34 +144,40 @@ func around(pivot: Vector3, basis: Basis) -> Transform3D:
 func pose(t: float) -> void:
 	var u := fposmod(t,PERIOD)/PERIOD
 	var w := TAU*u
-	var progress := minf(1,u/.8)
+	# Ease into and out of the line while retaining an even writing speed.
+	var line := minf(1,u/.8)
+	var edge := minf(line,1.-line)
+	var ramp := minf(edge,.055)
+	var travel := (edge-ramp+.5*ramp*ramp/.055)/.945
+	var progress := travel if line < .5 else 1.-travel
 	var reset := smoothstep(.8,1,u)
-	var lift := sin(PI*clampf((u-.8)/.2,0,1))
-	var stroke := TAU*8*progress
-	var yaw := -.215+.31*(progress-reset)+.018*sin(stroke)
+	var lift := pow(sin(PI*clampf((u-.8)/.2,0,1)),2.)
+	var stroke := TAU*8*line
+	var envelope := smoothstep(0,.055,line)*(1.-smoothstep(.945,1.,line))
+	# The writer faces +Z, so their right is -X in the front view.
+	var along := progress-reset
+	var yaw := .095-.475*along-.034*sin(stroke)*envelope
 	var arm := around(ELBOW,Basis(Vector3.UP,yaw))
-	var point := arm*TIP
-	var paper := 3.058+.070*pow(sin(PI*(-point.x-.003)/1.35),.78)
-	arm.origin.y += paper-point.y+.11*lift
-	arm.origin.z += .056*sin(stroke*2)+.036*lift
+	var point := arm*tip
+	var paper := PAGE_BASE+.070*pow(sin(PI*(-point.x-.003)/1.35),.78)
+	arm.origin.y += paper-point.y+.215*lift
+	# Cancel the elbow arc so successive strokes stay on one line.
+	arm.origin.z += tip.z-point.z+.094*sin(stroke*2)*envelope-.092*lift
 	parts.arm.transform = arm
 	parts.shirt.transform = arm
 	shirt_material.set_shader_parameter("arm_inverse",arm.affine_inverse())
 	parts.pencil.transform = arm
-	paper_material.set_shader_parameter("tip",arm*TIP)
+	paper_material.set_shader_parameter("tip",arm*tip)
 	paper_material.set_shader_parameter("raise",lift)
-	var tilt := .04-.018*cos(w*2)-.035*lift
-	var head := around(NECK,Basis(Vector3.UP,.095*(progress-reset-.5))*Basis(Vector3.RIGHT,tilt))
+	var tilt := .061-.029*cos(w*2)-.073*lift
+	var head := around(NECK,Basis(Vector3.UP,.185*(.5-along))*Basis(Vector3.RIGHT,tilt))
 	parts.head.transform = head
 	parts.hair.transform = head
 	var blink := 1.0-.93*exp(-pow((u-.869)/.015,2))
 	clay.set_shader_parameter("eyelid",blink)
-	parts.eyes.transform = head*around(Vector3(0,4.735,0),Basis.from_scale(Vector3(1,blink,1)))
+	parts.eyes.transform = head*around(Vector3(0,4.705,0),Basis.from_scale(Vector3(1,blink,1)))
 
-# Measure the actual pencil apex against the triangulated page, not the
-# analytic surface used to generate the motion.
-func check_motion() -> void:
-	var page: PackedVector3Array = parts.book.mesh.get_faces()
+func pencil_apex() -> Vector3:
 	var pencil: PackedVector3Array = parts.pencil.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var apex := Vector3.ZERO
 	# Average the tip ring, excluding the repeated UV seam vertex.
@@ -166,25 +186,52 @@ func check_motion() -> void:
 		count += 1
 	for i in count:
 		apex += pencil[i]/count
+	return apex
+
+func check_motion() -> void:
+	var page: PackedVector3Array = parts.book.mesh.get_faces()
+	var book_bottom: float = parts.book.mesh.get_aabb().position.y
+	var desktop := -INF
+	var desk: PackedVector3Array = parts.desk.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for vertex in desk:
+		if vertex.z > 1.5:
+			desktop = maxf(desktop,vertex.y)
+	assert(absf(book_bottom-desktop)<.001)
 	var worst := 0.0
 	var highest := 0.0
+	var start := Vector3.ZERO
+	var finish := Vector3.ZERO
+	var previous := INF
+	var returned := Vector3.ZERO
 	for frame in 144:
 		pose(frame/30.0)
-		var pt: Vector3 = parts.pencil.transform*apex
+		var pt: Vector3 = parts.pencil.transform*tip
+		assert(pt.x < -.003 and pt.x > -1.353)
 		var top := -INF
 		for i in range(0,page.size(),3):
 			var hit = Geometry3D.ray_intersects_triangle(pt+Vector3.UP,Vector3.DOWN,page[i],page[i+1],page[i+2])
 			if hit != null:
 				top = maxf(top,hit.y)
-		assert(top>3.0)
+		assert(top >= PAGE_BASE-.001 and top <= PAGE_BASE+.071)
 		assert(parts.arm.transform == parts.pencil.transform)
 		assert(parts.hair.transform == parts.head.transform)
 		if frame < 116:
 			worst = maxf(worst,absf(pt.y-top))
+			if frame == 0:
+				start = pt
+			# Compare complete strokes, allowing short reverse strokes within a letter.
+			if frame % 14 == 0:
+				assert(pt.x < previous)
+				previous = pt.x
+			finish = pt
 		else:
 			highest = maxf(highest,pt.y-top)
+			returned = pt
 	var error := worst*180/8.87
-	assert(error < .1 and highest > .09)
+	assert(error < .1 and highest > .18)
+	assert(start.x-finish.x > .65 and absf(start.z-finish.z) < .01)
+	assert(returned.distance_to(start) < .02)
+	print("Writer left to right: ",start," -> ",finish," return=",returned)
 	print("PASS 144 poses, max contact error @180px=",error," lift=",highest)
 	quit()
 
@@ -232,8 +279,8 @@ void fragment() {
 	a += .28*contact(p,vec2(.812,-1.241),vec2(.23));
 	a += .28*contact(p,vec2(.812,-.253),vec2(.23));
 	a += .46*contact(p,vec2(.495,1.016),vec2(.51,.68));
-	ALBEDO = vec3(.25,.115,.04);
-	ALPHA = a;
+	ALBEDO = vec3(.23,.078,.018);
+	ALPHA = min(.94,1.14*a);
 }"""
 	floor_shadow.material_override = material
 	figure.add_child(floor_shadow)

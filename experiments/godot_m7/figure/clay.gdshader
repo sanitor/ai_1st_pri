@@ -10,7 +10,7 @@ uniform mat4 arm_inverse;
 varying float anchor;
 uniform bool use_baked = true;
 uniform bool paper = false;
-uniform vec3 tip = vec3(-.291,3.105,1.497);
+uniform vec3 tip;
 uniform float raise = 0.;
 varying vec3 coord;
 void vertex() {
@@ -19,7 +19,7 @@ void vertex() {
 	cloth = vec4(0.);
 	if (seamless_shirt) {
 		cloth = textureLod(surface_data,UV,0.);
-		anchor = 1.-smoothstep(.02,.625,coord.z)*smoothstep(.854,1.125,-coord.x)*smoothstep(2.86,3.04,coord.y)*(1.-smoothstep(3.61,3.78,coord.y));
+		anchor = 1.-smoothstep(.02,.625,coord.z)*smoothstep(.854,1.125,-coord.x)*smoothstep(2.76,2.94,coord.y)*(1.-smoothstep(3.61,3.78,coord.y));
 		VERTEX = mix(coord, (arm_inverse*vec4(coord,1.)).xyz, anchor);
 	}
 }
@@ -33,13 +33,16 @@ void fragment() {
 	float k = dot(n, normalize(vec3(-.38,.80,.53)));
 	float fill = max(0.,dot(n,normalize(vec3(.86,.40,.23))));
 	float rim = pow(1.-max(0.,n.z),3.);
-	vec3 pigment = COLOR.rgb * (.9+.24*k+.108*fill) + .053*max(k,0.) + rim*.09;
+	float shade = 1.-smoothstep(-.85,.62,k+.32*fill);
+	vec3 pigment = COLOR.rgb * (.9+.24*k+.108*fill) + .053*max(k,0.);
+	pigment *= exp(-shade*vec3(.028,.142,.324));
+	pigment += rim*vec3(.061,.032,.012);
 	// The baked contact shadow of the open eyes must fade during blinks.
 	float eye_mask = 1.-smoothstep(.12,.36,length(vec3(abs(coord.x),coord.yz)-vec3(.50,4.735,1.15)));
 	float ao = float(use_baked)*baked.a*(1.-eye_mask*(1.-eyelid));
 	// Preserve open surfaces and deepen local folds and contact shadows.
 	float density = ao*(.63+.41*smoothstep(.14,.62,ao));
-	pigment *= exp(-density*vec3(1.,1.395,1.94));
+	pigment *= exp(-density*vec3(1.08,1.64,2.36));
 	if (use_baked && paper && coord.x<0.) {
 		vec2 offset = coord.xz-tip.xz;
 		vec2 palm = offset + vec2(.47,.18);

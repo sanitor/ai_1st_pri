@@ -18,8 +18,8 @@ def shirt_mesh(sections, path, radii):
 
     # Same inward lean as the cuff. Sweep a round section along the arm.
     t = np.clip((z+.09)/.41,0,1)
-    h = .5*(y-3.211+np.hypot(y-3.211,.087))
-    sx = x+t*t*(3-2*t)*(.32*h+.86*h*h)
+    h = .5*(y-3.117+np.hypot(y-3.117,.087))
+    sx = x+t*t*(3-2*t)*(.12*h+.23*h*h)
     sleeve = np.full_like(body,1.)
     for (a,b,c),radius in zip(path,radii):
         # Evaluate only the narrow band containing this section.
@@ -30,7 +30,7 @@ def shirt_mesh(sections, path, radii):
     mid = len(sleeve)//2
     sleeve[:mid] = sleeve[:mid:-1]
     # Wider blend at the shoulder cap, tighter fold at the armpit.
-    width = .066+.087*np.clip((y-3.24)/.48,0,1)
+    width = .088+.172*np.clip((y-3.24)/.48,0,1)
     field = np.minimum(body,sleeve)-np.maximum(width-abs(body-sleeve),0)**2/(4*width)
     return surface_nets(field,origin,step)
 
