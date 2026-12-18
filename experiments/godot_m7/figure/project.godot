@@ -1,0 +1,9 @@
+config_version=5
+[application]
+config/name="AI 1st Pri Clay Study"
+boot_splash/show_image=false
+run/max_fps=30
+[rendering]
+renderer/rendering_method="mobile"
+anti_aliasing/quality/msaa_3d=3
+environment/defaults/default_clear_color=Color(0.967,0.943,0.911,1)

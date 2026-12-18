@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 一小 · 绿衣同学造型比较</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#f5f2eb;color:#392d22;font:15px/1.6 system-ui,sans-serif}
+main {max-width:1100px;margin:auto;padding:4vh 24px}
+header, nav {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header {justify-content:space-between;margin-bottom:24px}
+small {color:#70654e;font-weight:600;letter-spacing:.08em}
+h1 {font-size:27px;margin:4px 0}
+button {font:inherit;font-weight:600;background:#fffaf3;border:1px solid #dcd4c6;border-radius:30px;padding:6px 18px;color:inherit;cursor:pointer}
+button[aria-pressed=true] {background:#46532f;color:white;border-color:#46532f}
+section {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+article {text-align:center;background:#fffdf9;border:1px solid #e4dccf;border-radius:18px;overflow:hidden}
+h2 {font-size:17px;margin:16px 0 0}
+p {color:#756750;margin:4px 0 16px}
+figure {margin:0;padding:10px 0;background:#f7f0e9}
+svg {display:block;margin:auto;height:var(--height,180px);width:auto;max-width:100%}
+footer {margin-top:18px;color:#736555}
+a {color:#475a28}
+@media(max-width:720px){main{padding:18px 8px}section{gap:4px}h2{font-size:14px}article p{display:none}figure{margin-top:10px}section{overflow:auto;grid-template-columns:repeat(3,minmax(var(--width,155px),1fr))}}
+.compare {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:16px}
+.compare img {width:100%;display:block;border-radius:14px}
+.views {display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+.views button {padding:5px 12px}
+.sheet {position:relative;overflow:hidden;border-radius:16px}
+.sheet img {display:block;width:100%}
+.sheet.single {max-width:min(540px,47vh);margin:auto}
+.sheet.single img {width:calc(1774 / 560 * 100%);transform:translateX(var(--offset))}
+#actual {position:absolute;inset:0}
+.controls {display:flex;align-items:center;gap:10px;justify-content:center;margin-top:10px}
+#blend {accent-color:#46532f;min-width:40px;width:40%}
+.controls button {padding:6px 12px;white-space:nowrap}
+.sheet img {height:auto}
+.modes {margin-top:12px}
+.wipe::after {content:"";position:absolute;top:0;bottom:0;left:var(--split);width:1px;background:#46532f;pointer-events:none}
+.outline {background:white}
+.outline img:first-child {filter:url(#reference-ink)}
+.outline #actual {filter:url(#model-ink);mix-blend-mode:multiply}
+.details {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.crop {aspect-ratio:400/184;overflow:hidden;border-radius:12px}
+.crop img {display:block;width:443.5%;transform:translate(calc(-100% * var(--x) / 1774),-40%)}
+.details small {display:block;padding:6px}
+.ao-row {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.ao-row img {width:100%;display:block;border-radius:12px;margin-top:6px}
+summary {cursor:pointer;color:#475a28;padding:14px 0}
+</style>
+<svg width="0" style="height:0;position:absolute" aria-hidden="true">
+<defs>
+  <!-- Use the warm foreground against the neutral paper. Keep the original intact. -->
+  <filter id="reference-ink" color-interpolation-filters="sRGB">
+    <feColorMatrix values="-30 0 30 0 5.2  -30 0 30 0 5.2  -30 0 30 0 5.2  0 0 0 1 0"/>
+    <feColorMatrix values=".91 0 0 0 .09  0 .36 0 0 .64  0 0 .31 0 .69  0 0 0 1 0"/>
+  </filter>
+  <filter id="model-ink" color-interpolation-filters="sRGB">
+    <feColorMatrix values=".04 0 0 0 .96  0 .56 0 0 .44  0 0 .79 0 .21  0 0 0 1 0"/>
+  </filter>
+</defs>
+</svg>
+<main>
+<header>
+<div><small>AI 一小　/　M7.5　哑光手办</small><h1>绿衣同学 · 写字</h1></div>
+</header>
+<h2 id="views">原始参考 × Godot 实时渲染</h2>
+<p>同一模型，三个透视机位。拖动滑块切换参考图与实时 AO，选择单个角度可放大。<a href="#ao">查看遮蔽对比</a></p>
+<div class="views" role="group" aria-label="放大视角">
+  <button data-x="0" aria-pressed="true">三视图</button>
+  <button data-x="54" aria-pressed="false">正面</button>
+  <button data-x="607" aria-pressed="false">侧面</button>
+  <button data-x="1169" aria-pressed="false">背面</button>
+</div>
+<div class="sheet">
+  <img src="turnaround.png" alt="原始三视图参考" width="1774" height="887">
+  <img id="actual" src="../figure/perspective.png" alt="透视相机实时 AO 三视图">
+</div>
+<div class="controls">
+  <button type="button" data-mix="0">原始参考</button>
+  <input id="blend" type="range" min="0" max="100" value="50" aria-label="实时渲染占比">
+  <button type="button" data-mix="100">Godot 实机</button>
+</div>
+<div class="views modes" role="group" aria-label="对照方式">
+  <button data-mode="blend" aria-pressed="true">半透明叠图</button>
+  <button data-mode="wipe" aria-pressed="false">左右分割</button>
+  <button data-mode="shape" aria-pressed="false">剪影差异</button>
+</div>
+<p id="legend" hidden>深色为重合部分，<b style="color:#08767e">青色为原图多出的部分</b>，<b style="color:#bb4719">橙色为模型多出的部分</b>。原图剪影按颜色估算，浅色书页、桌牌与暗部可能有误差。</p>
+<footer><a href="turnaround.png">原始参考全图</a>　<a href="../figure/perspective.png">透视实机全图</a>　<a href="#hands">放大衣领与双手</a>　<a href="../figure/realtime.webp">写字循环</a>　<a href="../figure/views.png">正交烘焙基线</a></footer>
+<script>
+const sheet = document.querySelector('.sheet');
+const actual = document.querySelector('#actual');
+const views = document.querySelectorAll('[data-x]');
+const blend = document.querySelector('#blend');
+const mix = document.querySelectorAll('[data-mix]');
+const modes = document.querySelectorAll('[data-mode]');
+let mode = 'blend';
+let offset = 0;
+function setBlend(value) {
+  blend.value = value;
+  actual.style.opacity = mode === 'blend' ? value / 100 : 1;
+  const width = offset ? 560 : 1774;
+  const edge = (offset + width*(1-value/100))*100/1774;
+  actual.style.clipPath = mode === 'wipe' ? 'inset(0 0 0 '+edge+'%)' : 'none';
+  sheet.style.setProperty('--split', (100-value)+'%');
+  mix.forEach(b => b.setAttribute('aria-pressed', String(mode !== 'shape' && b.dataset.mix===blend.value)));
+}
+views.forEach(button => button.onclick = () => {
+  offset = Number(button.dataset.x);
+  sheet.classList.toggle('single', offset !== 0);
+  sheet.style.setProperty('--offset', (-100*offset/1774)+'%');
+  views.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  setBlend(blend.value);
+});
+modes.forEach(button => button.onclick = () => {
+  mode = button.dataset.mode;
+  const outline = mode === 'shape';
+  sheet.classList.toggle('outline', outline);
+  sheet.classList.toggle('wipe', mode === 'wipe');
+  modes.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  actual.src = outline ? '../figure/perspective-mask.png' : '../figure/perspective.png';
+  blend.parentElement.style.display = outline ? 'none' : 'flex';
+  document.querySelector('#legend').hidden = !outline;
+  setBlend(50);
+});
+mix.forEach(b => b.onclick = () => setBlend(b.dataset.mix));
+blend.oninput = () => setBlend(blend.value);
+setBlend(50);
+</script>
+<h2 id="hands">衣领与双手</h2>
+<p>上排为原始参考，下排为实机。侧面沿下颌检查翻领，正面检查握笔和指尖落点。</p>
+<div class="details"></div>
+<script>
+for (const [label, x] of [['正面',134],['侧面',683],['背面',1249]]) {
+  const pair = document.createElement('div');
+  pair.style.setProperty('--x', x);
+  for (const [name,src] of [['参考','turnaround.png'],['Godot','../figure/perspective.png']]) {
+    const caption = document.createElement('small');
+    caption.textContent = label + ' · ' + name;
+    const crop = document.createElement('div');
+    crop.className = 'crop';
+    const img = new Image();
+    img.alt = caption.textContent;
+    img.src = src;
+    crop.append(img);
+    pair.append(caption,crop);
+  }
+  document.querySelector('.details').append(pair);
+}
+</script>
+<h2 id="ao">长焦透视 · 同机位遮蔽对比</h2>
+<p>三张静帧的姿势相同。实时版每帧从深度图计算遮蔽。<a href="../figure/perspective.png">透视三视图</a>　<a href="../figure/realtime.webp">写字动画</a>　<a href="#views">返回三视图 ↑</a></p>
+<div class="ao-row">
+  <a href="../figure/off.png">关闭 AO<img src="../figure/off.png" alt="仅基础光照"></a>
+  <a href="../figure/baked.png">烘焙 AO<img src="../figure/baked.png" alt="离线计算遮蔽"></a>
+  <a href="../figure/realtime.png">实时 AO<img src="../figure/realtime.png" alt="逐帧计算屏幕空间遮蔽"></a>
+</div>
+<details><summary>展开实时写字循环和透明背景预览</summary>
+<div class="compare">
+  <img src="../figure/realtime.webp" alt="实时 AO 写字循环">
+  <div style="text-align:center"><p>136 × 180 透明视口</p>
+    <img style="width:136px;margin:auto;background:#252930" src="../figure/desktop.png" alt="深色桌面">
+    <img style="width:136px;margin:auto;background:white" src="../figure/desktop.png" alt="浅色桌面">
+  </div>
+</div></details>
+<details><summary>早期正交机位与烘焙 AO</summary><h2 id="study">Godot 实际渲染 · 绿衣同学写字</h2>
+<p>写字循环长 4.8 秒。可放大检查握笔、落笔和提笔时的肩线。<a href="../figure/front.png">查看正面静帧</a></p>
+<div class="compare">
+  <a href="../figure/write.webp"><img src="../figure/write.webp" alt="写字、提笔和眨眼动画"></a>
+  <a href="../figure/angle.png"><img src="../figure/angle.png" alt="旋转 35° 的斜侧面"></a>
+</div>
+<h2>透明视口 · 120 与 180 像素</h2>
+<div id="sizes" style="display:flex;flex-wrap:wrap"></div>
+<script>
+for (const bg of ['#fff','#252930']) {
+  const row = document.createElement('div');
+  row.style.cssText='flex:1;text-align:center;padding:14px;background:'+bg;
+  row.innerHTML='<img src="../figure/tiny.png" alt="120 px"><img src="../figure/small.png" alt="180 px">';
+  document.getElementById('sizes').append(row);
+}
+</script>
+</details><header><h2>初期概念图 · 写字与托腮</h2><nav aria-label="角色近似高度">
+<button aria-pressed="false">120 px</button>
+<button aria-pressed="true">180 px</button>
+<button aria-pressed="false">320 px</button>
+</nav>
+</header>
+<section aria-label="三种造型"></section>
+<footer>上方为造型概念图。已选 B。　<a href="../figure/realtime.webp">看 Godot 动画</a>　<a href="styles.png">查看原图</a>　<a href="turnaround.png">三视图参考</a></footer>
+<footer>高度按钮只缩放概念图。建议用浏览器 100% 缩放查看。</footer>
+</main>
+<script>
+const styles = [
+  ['A　描边卡通','看笔尖、手指和桌腿的轮廓',310],
+  ['B　哑光手办','看头发体积和手掌贴脸的位置',768],
+  ['C　低多边形木雕','看脸部切面和木纹是否抢眼',1227]
+];
+for (const [name,note,x] of styles) {
+  const card = document.createElement('article');
+  card.innerHTML = '<h2>'+name+'</h2><p>'+note+'</p>';
+  for (const [y,label] of [[0,'写字'],[496,'托腮']]) {
+    const figure = document.createElement('figure');
+    figure.innerHTML = '<svg role="img" aria-label="'+label+'" viewBox="'+(x-176)+' '+y+' 352 496"><image href="styles.png" width="1536" height="1024"/></svg>';
+    card.append(figure);
+  }
+  document.querySelector('section').append(card);
+}
+const buttons = document.querySelectorAll('nav button');
+function resize(active) {
+  const scale = parseInt(active.textContent,10)/445;
+  document.body.style.setProperty('--height',496*scale+'px');
+  document.body.style.setProperty('--width',Math.max(120,352*scale+4)+'px');
+  buttons.forEach(button => button.setAttribute('aria-pressed',String(button===active)));
+}
+buttons.forEach(button => button.onclick = () => resize(button));
+resize(buttons[1]);
+</script>
+</html>

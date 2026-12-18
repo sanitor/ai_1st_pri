@@ -1,0 +1,6 @@
+.godot/
+study.bin
+*.uid
+.venv/
+dense.bin
+__pycache__/

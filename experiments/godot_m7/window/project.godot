@@ -1,0 +1,23 @@
+config_version=5
+
+[application]
+config/name="AI 1st Pri M7 Window Probe"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+run/main_scene="res://window.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0,0,0,0)
+run/max_fps=30
+
+[display]
+window/size/viewport_width=160
+window/size/viewport_height=360
+window/size/resizable=false
+window/size/borderless=true
+window/size/always_on_top=true
+window/size/transparent=true
+window/per_pixel_transparency/allowed=true
+window/dpi/allow_hidpi=true
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+viewport/transparent_background=true

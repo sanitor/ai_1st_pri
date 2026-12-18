@@ -1,0 +1,103 @@
+# M7 · Godot 3D 纸娃娃技术路线
+
+2026-12-18 · [Flutter 2D](../flutter_overlay_spike/) 保持发布入口。**单人实时写字样例已完成透视机位校准。** 早期简化模型同机 10 人连续写字的 CPU 在 Compatibility 下为 24.18%，Metal 两次分别为 4.59% 和 7.61%，[复测数据与限制](bench/README.md#metal)支持继续预研。尚未决定迁移。
+
+[造型比较页](art/index.html) · [概念原图](art/styles.png) · [M7.1 桌面窗口](window/README.md) · [M7.2 双人样例](duo/README.md)
+
+## 换机接续 · M7.5 第九轮
+
+直接用浏览器打开 [art/index.html](art/index.html)，离线即可看原图、叠图、左右分割、剪影差异与三种 AO 对照。原始[造型板](art/styles.png)选中间一列 B，按[原始三视图](art/turnaround.png)校准。[实时三视图](figure/perspective.png)与[写字动画](figure/realtime.webp)是当前基线，`views.png` 和 `write.webp` 是早期正交烘焙对照。
+
+- 当前方案采用长焦透视、Godot Mobile 和自定义实时 SSAO。保留同一套高精度网格和写字定姿，三套相机参数见[第九轮记录](figure/README.md#第九轮透视校准)。机位已对齐头顶和落地点，造型尚未锁定。优先复查正面的手和书、侧面的眼睛和握笔、背面的发束及椅背。造型确认后再减面，PS2 时代 RPG 的面数只作参考。
+- [build.py](figure/build.py) 生成角色、衣领、双手和桌椅，[shirt.py](figure/shirt.py) 生成连续肩袖，[export.py](figure/export.py) 写网格与图集。[study.gd](figure/study.gd) 控制相机和动作，[clay.gdshader](figure/clay.gdshader) 负责材质和袖子变形，[ssao.gdshader](figure/ssao.gdshader) 读取当前帧深度。
+- 高精度角色仅完成单人写字。托腮、完成举卡、完整骨架、真实换装和多人性能待验证。早期双人换装、窗口与十人短测用简化模型。3D 仍独立于 2D 发布，下一步继续在这个目录工作。[完整决策记录](../../docs/technical-design.md#m7-godot-技术预研)按时间排列。
+
+### Windows x64
+
+安装 Python 3.11 x64 和 Godot 4.5.1 Standard。以下 PowerShell 命令从仓库根目录运行，按实际解压位置修改引擎路径。推荐使用带控制台的可执行文件以查看检查日志。若 PATH 中已有 `godot`，可省略环境变量。
+
+```powershell
+$env:GODOT = 'C:\Tools\Godot\Godot_v4.5.1-stable_win64_console.exe'
+Set-Location experiments/godot_m7/figure
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+.\.venv\Scripts\python.exe run.py --check
+.\.venv\Scripts\python.exe run.py
+```
+
+启动脚本首次生成 `dense.bin`，建模代码更新后自动重建。强制重建用 `run.py --rebuild`。拖动旋转，空格暂停，Esc 退出。模型和预览无需 Flutter、Configura 或编排器。Git 不包含 Godot、虚拟环境、生成的模型和缓存。
+
+Windows 路径使用 Mobile / Vulkan，已确认两个 Python 依赖均有 CPython 3.11 Windows x64 预编译包。模型重建、动画和实时渲染在 macOS / Metal 上验证，Windows 图形驱动、窗口交互和性能尚未实测。`preview.sh`、窗口审计和桌面短测按原 macOS 环境保留。[macOS 使用方法](figure/README.md#运行)。
+
+## 开源复用筛选
+
+| 候选 | 可复用范围 | 本轮判断 |
+| --- | --- | --- |
+| [Configura](https://github.com/Team-Figoose/Configura/tree/0a7b08b74a5a7e684d3242cf3f1140cffed023cb/addons/Configura) | 选项资源、外观状态、部件切换、Blend Shape 和编辑器工具 | **优先验证**。[插件 MIT](https://github.com/Team-Figoose/Configura/blob/0a7b08b74a5a7e684d3242cf3f1140cffed023cb/addons/Configura/LICENSE.txt)。运行时子集已实测。换装需要明确旧部件的释放责任。 |
+| [V-Sekai godot-vrm](https://github.com/V-Sekai/godot-vrm) | 导入已有 VRM 人形、骨骼映射和表情 | 有 VRM 资产时作为导入备选。换装槽位仍需约定。[插件和示例的许可分别列出](https://github.com/V-Sekai/godot-vrm/blob/e15199f980064028bfa4fbee5e70dddb82dd55c3/LICENSE)。 |
+| [Humanizer](https://github.com/NitroxNova/humanizer) | MakeHuman 体系、人体形变和服装适配 | 若需要连续改变体型再评估。[仓库采用 AGPL-3.0](https://github.com/NitroxNova/humanizer/blob/21323ee75b520419f305ee042fcdb8d5c0a63f7c/LICENSE)，引入产品前需单独评估发行条件。 |
+| [Kickdot](https://github.com/graphnode/kickdot) | 基于 Synty Sidekick 内容的部件和配色编辑 | 项目标注 Godot 4.7+，需自备 Sidekick 内容。暂不绑定特定资产库。 |
+| [gd-character-creation](https://github.com/Flynsarmy/gd-character-creation) | 角色形变、发型和编辑器示例 | 服装仍列在上游待办，暂不承担整套换装。 |
+
+除 Configura 外均为源码或文档调研。这里的代码许可不代表模型、动画、纹理和字体可以随包发布。正式引入前按资源记录来源、版本、修改与再分发条件、署名要求。当前仓库没有打包上述插件或示例资产。
+
+## Configura 初步探针
+
+macOS 26.5.1 / Apple Silicon，Godot 4.5.1 Standard，Configura 提交 `0a7b08b`。在临时工程加载原始脚本，用带一个骨骼权重的三角形代表衣服、头发和脸，使用一个形变通道、一根手臂骨和一段旋转轨道。以下是无窗口运行时的断言结果。
+
+| 问题 | 观察结果 | 工程含义 |
+| --- | --- | --- |
+| 同一动作能否错开播放 | 同一个 Animation 资源在两名成员身上分别取 0.25 秒和 0.75 秒，骨骼旋转分别为 22.5° 和 67.5° | 共享只读动作，播放状态按成员隔离 |
+| 同款校服是否会串脸 | 上衣引用同一 Mesh，两人发型节点不同，脸部形变权重分别为 0.25 和 0.75 | 可共享几何，形变权重留在实例 |
+| 能否直接换衣 | [CreatorManager](https://github.com/Team-Figoose/Configura/blob/0a7b08b74a5a7e684d3242cf3f1140cffed023cb/addons/Configura/runtime/creator_manager.gd) 的预览切换留下 B 一件。探针借用了内部字段跳过 UI | 证明该切换逻辑可用，未验证完整编辑器。产品避免依赖私有字段 |
+| 重复加载整套配置会怎样 | [CharacterStateApplier](https://github.com/Team-Figoose/Configura/blob/0a7b08b74a5a7e684d3242cf3f1140cffed023cb/addons/Configura/character_state_applier.gd) 再次应用后，骨架子节点从 3 增至 6，旧上衣仍存在 | 将它用于空角色装配。更新时需要管理已挂载的部件 |
+| 能否换装并保留动作 | 保留骨架与播放器，清理测试件后重新装配 10 次，每次都是 3 个部件，播放位置仍为 0.25 秒，另一人的上衣不变 | 给可替换节点单独建索引。真实角色不能遍历删除所有网格 |
+
+Configura 无窗口探针没有验证人体蒙皮质量、衣服穿插、坐姿接触、动画混合、透明窗口、GPU 性能或跨平台导出。测试中的固定时间取样也没有证明实时换装无卡顿。
+
+### 复现
+
+需要 Git、可访问 GitHub 的网络和 Godot 4.5.1 标准编辑器可执行文件。在仓库根目录运行以下命令。
+
+```sh
+GODOT=/Applications/Godot.app/Contents/MacOS/Godot bash experiments/godot_m7/run_probe.sh
+```
+
+如果 `godot` 已在 PATH 中，可省略环境变量。[脚本](run_probe.sh)按提交号获取 Configura 的脚本、图标与许可，在临时工程运行 [probe.gd](probe.gd)，退出后清理。无需登录编排器，不读取用户会话。日志中 `OBSERVE` 记录重复加载行为，`PASS` 表示断言通过。
+
+## 建议的实现边界
+
+1. **项目与成员**。保持现有来源、项目和会话身份规则。学生外观由项目服装、成员选择和临时动作三层组成。项目配置更新时只刷新该项目对应的服装槽位。成员换发型不触碰服装和任务状态。持久化稳定的选项 ID 和数据版本，由本地目录映射到资源，避免直接持久化插件数组下标或接受外部场景路径。2D 设置保持原样，未建立映射的 3D 部件用独立默认值。
+2. **骨架与动作**。先约定一套 rest pose、骨骼名和桌椅锚点。使用 Godot 的 [AnimationTree](https://docs.godotengine.org/en/4.5/classes/class_animationtree.html) 做过渡，AnimationLibrary 保存共享动作，实例持有独立播放器和状态机。衣裤绑定同一骨架，刚性眼镜等挂在 BoneAttachment3D，五官用部件或 Blend Shape。预设眼型和眨眼、表情通道分开。跨骨架资产再验证 [BoneMap 重定向](https://docs.godotengine.org/en/4.5/tutorials/assets_pipeline/retargeting_3d_skeletons.html)。写字笔尖、托腮手掌优先用接触点测试，必要时再加局部 IK。
+3. **编排器**。第一步用固定测试快照。业务接入时先尝试从 [Dart 适配器](../flutter_overlay_spike/lib/sources.dart) 提取无 Flutter 依赖的本地子进程，复用版本检查、单选、重试、跳转复核与三套协议。现有 [linked_adapter.dart](../flutter_overlay_spike/lib/linked_adapter.dart) 依赖 Windows MethodChannel，需将打开链接和唤起应用抽到平台接口。用标准输入输出交换带协议版本的快照、会话 ID 和跳转回执，切换时丢弃旧请求，父进程退出时回收子进程。若双进程的签名、包体和驻留成本不能接受，再比较原生移植。此处是候选方案。
+4. **桌面窗口**。单独测试 Godot 独立透明主窗口，避免先引入 Flutter 嵌入和跨引擎逐帧传图。先用正交相机和几何代理验证真实显示尺寸。[Godot 的窗口穿透接口](https://docs.godotengine.org/en/4.5/classes/class_displayserver.html#class-displayserver-method-window-set-mouse-passthrough) 接受一个多边形。多排学生、桌腿空隙、独立气泡不应被一个大包围框挡住。优先用两个不相连的区域测试，若不足再评估沿用 macOS 和 Windows 的原生命中策略。
+
+## 实测进度
+
+- **M7.1 桌面窗口**。macOS 单屏下两档缩放的 16 次点击均到达预期窗口。静止指针下的目标随手部移动正确切换。详见[复现与限制](window/README.md)。后续补测快速点击、切换主屏和 Windows。
+- **M7.2 双人共用动作**。自制 GLB 双人实例共用五段动作，10 次同步换装通过，120 和 180 px 已检查。详见[运行方式和接触误差](duo/README.md)。后续仍需验证肘部支撑、软蒙皮与过渡。
+- **M7.3 运行成本**。已记录 1 人与 10 人静止、分步及连续写字时的 CPU、RSS、唤醒和应用帧间隔。GPU 计数不可用。详见[数据和构建差异](bench/README.md)。
+
+## M7.4 路线选择
+
+| 路线 | 当前安排 | 判断依据 |
+| --- | --- | --- |
+| Flutter 2D | 继续发布 | 已有完整外观、会话、设置和窗口交互 |
+| Godot 实时 3D | macOS 样例优先用 Mobile + Metal | 可共享动作和独立换装。原生 Metal 降低了 CPU 开销，但要复核内存、耗电与穿透 |
+| 离线生成分层素材 | 作为备选 | 能复用 2D 展示层，需处理多角度遮挡、部件组合和图集大小 |
+
+### 造型探索
+
+[对比页](art/index.html)可直接用浏览器打开，支持约 120、180、320 CSS 像素。以[原版绿衣同学](../m0/preview.png)为参考生成的静态概念图保留在页面下方，B 方案已进入建模验证。上排写字，下排托腮。桌牌留空，正式样例需加入项目名。
+
+- A 描边卡通保留原版轮廓，小尺寸下容易分清笔、手和桌腿。
+- B 哑光手办强调头发与脸的体积，托腮时手掌和脸的分界偏弱。
+- C 低多边形木雕的切面突出，缩小后需要检查脸部明暗是否影响读表情。
+
+已选定中间一列 B 哑光手办作为建模基准。3D 样例采用浅鼻尖，保留项目统一服装、成员独立发型和五官。首个样例为绿衣同学写字。样例先验证一名角色的写字、托腮和举完成卡，在明暗两种桌面下检查轮廓、接触和名牌。再扩到十人，测导出包的 CPU、GPU、内存、唤醒和点击穿透。
+
+## M7.5 首个手办样例
+
+[Godot 实际渲染与旋转预览方法](figure/README.md) · [参考与实机叠加对比](art/index.html) · [建模三视图参考](art/turnaround.png)
+
+[写字循环](figure/realtime.webp)和三视图共用高精度模型。先按参考图确认脸宽、侧面坐姿和后颈，再考虑减面。头、眼睛和执笔前臂按部件运动。完整骨架、Configura 换装和十人性能仍需验证。
