@@ -6,6 +6,19 @@ English · [简体中文](README.zh-CN.md)
 
 AI 1st Pri. turns the right edge of your desktop into a tiny classroom. Each student represents a coding agent, and each row belongs to a project. Keep writing code while they work. When a hand goes up, hover to read the question and click the student to return to the session.
 
+## Choose an edition
+
+| Edition | Platform | Getting started |
+| --- | --- | --- |
+| [3D · Godot](apps/desktop/) | Windows x64 | Animated classmates, a portrait editor and one column of Orca projects. Extract the entire 3D ZIP and run `AI-1st-Pri.exe`. |
+| [Legacy · 2D Flutter](apps/legacy/) | Windows x64 and universal macOS | Keeps the paper dolls, existing preferences and orchestrator options. Run `ai_1st_school_overlay.exe` on Windows or open the Legacy DMG on macOS. |
+
+See [Releases](https://github.com/sanitor/ai_1st_pri/releases) for available builds. 3D requires Vulkan and the Orca CLI on PATH. The ZIP includes Godot and Node. [Preview](apps/desktop/portrait-class.png) · [Run from source](apps/desktop/README.md#从源码运行) · [Release process](docs/releasing-macos.md)
+
+## Legacy 2D
+
+The downloads and instructions below cover the existing 2D releases.
+
 **[Download Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[Download macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)** · [Setup](#get-started)
 
 ![Paper Kite expanded across four desks. One student raises a hand while another holds up a star. Orchard and Pebble stay folded.](docs/screenshots/classroom.png)
@@ -83,7 +96,7 @@ A different major version blocks the connection. A different minor version shows
 On Windows install Visual Studio with Desktop development with C++ and Flutter 3.44.8. From the repository root run
 
 ```powershell
-cd experiments/flutter_overlay_spike
+cd apps/legacy
 flutter pub get --enforce-lockfile
 flutter run -d windows
 ```
@@ -91,11 +104,11 @@ flutter run -d windows
 On macOS, install Xcode and Flutter with macOS desktop support. CI uses Flutter 3.44.3. Start your preferred orchestrator, then run these commands from the repository root.
 
 ```sh
-cd experiments/flutter_overlay_spike
+cd apps/legacy
 flutter pub get --enforce-lockfile
 flutter run -d macos
 ```
 
-For development, run `dart analyze --fatal-infos` and `flutter test` in the same directory. Regenerate these images on macOS with `flutter test tool/readme_test.dart`. The [screenshot tool](experiments/flutter_overlay_spike/tool/readme_test.dart) renders only an isolated Flutter widget tree with sample data.
+For development, run `dart analyze --fatal-infos` and `flutter test` in the same directory. Regenerate these images on macOS with `flutter test tool/readme_test.dart`. The [screenshot tool](apps/legacy/tool/readme_test.dart) renders only an isolated Flutter widget tree with sample data.
 
-[Flutter project](experiments/flutter_overlay_spike/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Godot 3D experiments](experiments/godot_m7/README.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [Release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)
+[Flutter project](apps/legacy/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Godot 3D experiments](experiments/godot_m7/README.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [Release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)

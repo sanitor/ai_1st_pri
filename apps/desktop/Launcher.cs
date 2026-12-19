@@ -1,0 +1,85 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using System.Collections.Generic;
+using System.Linq;
+
+// Windows GUI entry point. The child runtime resolves res:// from its own directory.
+static class Launcher {
+    static readonly string Home = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime");
+    const string Render = "--rendering-method mobile --rendering-driver vulkan --audio-driver Dummy ";
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct Display {
+        public int size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=128)] public string adapter;
+        public int flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=128)] public string id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=128)] public string key;
+    }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern bool EnumDisplayDevices(string device, int index, ref Display info, int flags);
+
+    static ProcessStartInfo Runtime(string args) {
+        return new ProcessStartInfo(Path.Combine(Home, "godot.exe"), args) {
+            UseShellExecute = false, WorkingDirectory = Home, CreateNoWindow = true
+        };
+    }
+
+    // Use Godot's own adapter order, as in display_gpu.py. On ambiguous
+    // multi-monitor systems leave adapter selection to the engine.
+    static string Adapter() {
+        var active = new HashSet<string>();
+        var info = new Display { size = Marshal.SizeOf(typeof(Display)) };
+        for (int i=0; EnumDisplayDevices(null,i,ref info,0); i++)
+            if ((info.flags & 9) == 1) active.Add(info.adapter);
+        if (active.Count != 1) return "";
+        var probe = Runtime(Render + "--minimized --verbose -s gpu_probe.gd");
+        probe.RedirectStandardOutput = true;
+        var matches = new List<string>();
+        using (var p = new Process { StartInfo = probe }) {
+            p.OutputDataReceived += (sender,line) => {
+                if (line.Data == null) return;
+                var m = Regex.Match(line.Data, @"^\s*#(\d+): (.+?) - Supported,");
+                if (m.Success && m.Groups[2].Value.EndsWith(active.Single(), StringComparison.Ordinal)) matches.Add(m.Groups[1].Value);
+            };
+            p.Start();
+            p.BeginOutputReadLine();
+            if (!p.WaitForExit(25000)) { p.Kill(); return ""; }
+            p.WaitForExit();
+            if (p.ExitCode != 0 || matches.Count != 1) return "";
+        }
+        return "--gpu-index " + matches[0] + " ";
+    }
+
+    [STAThread]
+    static int Main(string[] args) {
+        bool check = args.Length == 1 && args[0] == "--check";
+        try {
+            string node = Path.Combine(Home,"node.exe");
+            if (!File.Exists(node)) throw new FileNotFoundException("Extract the entire ZIP before starting AI 1st Pri.");
+            string options = check ? "--headless --quit-after 240 " : Render + Adapter() + "--resolution 136x180 ";
+            options += "-s study.gd -- --perspective --lod auto --blue ";
+            if (check) options += "--check";
+            else {
+                options += "--ssao --overlay --async-hit --projects ";
+                options += args.Length == 1 && args[0] == "--demo" ? "--classroom-demo" : "--orca-node \"" + node + "\"";
+            }
+            var start = Runtime(options);
+            if (!check) { Process.Start(start); return 0; }
+            start.RedirectStandardOutput = true;
+            using (var child = Process.Start(start)) {
+                var log = child.StandardOutput.ReadToEnd();
+                child.WaitForExit();
+                return child.ExitCode == 0 && log.Contains("PASS LOD:") && log.Contains("PASS 144 poses") ? 0 : 1;
+            }
+        } catch (Exception ex) {
+            if (!check) MessageBox.Show(ex.Message, "AI 1st Pri. 3D");
+            return 1;
+        }
+    }
+}

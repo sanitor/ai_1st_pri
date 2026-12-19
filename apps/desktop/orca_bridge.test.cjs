@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const test=require('node:test')
-const {combine,focus}=require('../../orca_live/server.cjs')
+const {combine,focus}=require('./orca_client.cjs')
 const {seat}=require('./orca_bridge.cjs')
 const agent={paneKey:'tab:leaf',state:'working',prompt:'private'}
 const w={worktreeId:'w',agents:[agent]}

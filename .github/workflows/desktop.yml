@@ -21,7 +21,41 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  windows:
+  desktop-3d:
+    name: 3D · Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Test the Orca bridge without connecting to a real session
+        run: node --test apps/desktop/orca_bridge.test.cjs experiments/orca_live/test.cjs
+      - name: Install model build tools
+        working-directory: apps/desktop
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --ignore-scripts
+      - name: Bake models, test animation and launch the extracted package headlessly
+        run: |
+          $options = @('--rebuild')
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $options += @('--tag', $env:GITHUB_REF_NAME) }
+          python scripts/package-3d.py @options
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: 3d-windows-x64
+          path: dist/AI-1st-Pri-3D-*.zip*
+          if-no-files-found: error
+          retention-days: 7
+
+  legacy-windows:
+    name: Legacy · Windows x64
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
@@ -36,7 +70,7 @@ jobs:
       - run: node experiments/m0/doll/test.cjs
       - run: node --test experiments/orca_live/test.cjs
       - name: Check locked dependencies, analyze and test
-        working-directory: experiments/flutter_overlay_spike
+        working-directory: apps/legacy
         run: |
           flutter pub get --enforce-lockfile
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -53,11 +87,12 @@ jobs:
           Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: windows-x64
+          name: legacy-windows-x64
           path: dist/*.zip*
           if-no-files-found: error
           retention-days: 7
-  macos:
+  legacy-macos:
+    name: Legacy · macOS Universal
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -74,34 +109,34 @@ jobs:
           node experiments/m0/doll/test.cjs
           node --test experiments/orca_live/test.cjs
       - name: Resolve locked dependencies and test Flutter
-        working-directory: experiments/flutter_overlay_spike
+        working-directory: apps/legacy
         run: |
           flutter pub get --enforce-lockfile
           dart analyze --fatal-infos
           flutter test --no-pub -r expanded
       - name: Test native hit regions
-        working-directory: experiments/flutter_overlay_spike
+        working-directory: apps/legacy
         run: |
           flutter build macos --debug --no-pub
           xcodebuild -project macos/Runner.xcodeproj -scheme Runner -configuration Debug \
             -destination "platform=macOS,arch=$(uname -m)" test -quiet
       - name: Build and verify universal disk image
         run: |
-          version=$(awk '/^version: / {split($2,a,"+");print "v"a[1]}' experiments/flutter_overlay_spike/pubspec.yaml)
+          version=$(awk '/^version: / {split($2,a,"+");print "v"a[1]}' apps/legacy/pubspec.yaml)
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then [[ "$GITHUB_REF_NAME" == "$version" ]]; fi
           SIGN_IDENTITY=- scripts/package-macos.sh "$version"
           (cd dist && ../scripts/verify-macos.sh "$version" --ad-hoc)
           cat dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: macos-universal
+          name: legacy-macos-universal
           path: dist/*.dmg*
           if-no-files-found: error
           retention-days: 7
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [windows, macos]
+    needs: [desktop-3d, legacy-windows, legacy-macos]
     runs-on: macos-15
     timeout-minutes: 15
     permissions:
@@ -112,13 +147,17 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: windows-x64
+          name: legacy-windows-x64
           path: dist
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: macos-universal
+          name: legacy-macos-universal
           path: dist
-      - name: Verify both packages and publish one Alpha
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: 3d-windows-x64
+          path: dist
+      - name: Verify all three packages and publish one Alpha
         env:
           PUBLISH_AD_HOC_ALPHA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_ad_hoc_alpha }}
           GH_TOKEN: ${{ github.token }}

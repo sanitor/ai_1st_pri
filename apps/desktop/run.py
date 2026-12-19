@@ -1,4 +1,4 @@
-"""Launch the current M7 study from any checkout. No Flutter or user data."""
+"""Launch the 3D desktop app, demo, or model tests from a source checkout."""
 import argparse
 import os
 from pathlib import Path
@@ -21,10 +21,10 @@ def engine_path():
         if path:
             return path
     if sys.platform == "win32":
-        local = HERE.parents[2] / ".tools/Godot_v4.5.1-stable_win64_console.exe"
+        local = HERE.parents[1] / ".tools/Godot_v4.5.1-stable_win64_console.exe"
         if local.is_file():
             return str(local)
-    for base in (Path("/Applications"), HERE.parents[2] / ".tools"):
+    for base in (Path("/Applications"), HERE.parents[1] / ".tools"):
         path = base / "Godot.app/Contents/MacOS/Godot"
         if path.is_file():
             return str(path)
@@ -187,7 +187,7 @@ def main():
         paths = [HERE / f"lod{level}.bin" for level in levels]
         if any(not path.exists() or changed > path.stat().st_mtime_ns for path in paths):
             if not (HERE / "node_modules/meshoptimizer").is_dir():
-                sys.exit("Run npm ci --ignore-scripts in figure to install the mesh simplifier")
+                sys.exit("Run npm ci --ignore-scripts in apps/desktop to install the mesh simplifier")
             subprocess.run(["node", "lod.mjs"], cwd=HERE, check=True)
         study.extend(["--lod", args.lod])
     if args.bench:

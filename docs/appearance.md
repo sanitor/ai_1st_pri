@@ -50,6 +50,6 @@
 
 ![自然发色与眼型](hair-preview.png)
 
-每列为一套造型。各行从上到下依次为正面、低头、托腮、举手、领奖、趴桌。由 Flutter 绘制，在 experiments/flutter_overlay_spike 下运行 `PORTRAIT_SHEET=../../docs/appearance-preview.png flutter test test/portrait_test.dart` 可重新导出。
+每列为一套造型。各行从上到下依次为正面、低头、托腮、举手、领奖、趴桌。由 Flutter 绘制，在 apps/legacy 下运行 `PORTRAIT_SHEET=../../docs/appearance-preview.png flutter test test/portrait_test.dart` 可重新导出。
 
 ![六套造型的动作对照](appearance-preview.png)

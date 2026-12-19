@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
-cd experiments/flutter_overlay_spike
+cd apps/legacy
 version=$(awk '/^version: / {split($2,a,"+");print a[1]}' pubspec.yaml)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 if [[ -n ${1:-} && "$1" != "v$version" ]]; then
@@ -18,23 +18,23 @@ lipo "$app/Contents/MacOS/ai_1st_school_overlay" -verify_arch arm64 x86_64
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-ditto "$app" "$stage/AI 一小.app"
+ditto "$app" "$stage/AI 一小 Legacy.app"
 ln -s /Applications "$stage/Applications"
 cp "$root/LICENSE" "$stage/LICENSE.txt"
 identity=${SIGN_IDENTITY:--}
 # Sign from the inside out. Do not inherit Debug or get-task-allow entitlements.
-for framework in "$stage/AI 一小.app/Contents/Frameworks/"*.framework; do
+for framework in "$stage/AI 一小 Legacy.app/Contents/Frameworks/"*.framework; do
   codesign --force --options runtime --timestamp=none --sign "$identity" "$framework"
 done
-codesign --force --options runtime --timestamp=none --sign "$identity" "$stage/AI 一小.app"
-codesign --verify --deep --strict "$stage/AI 一小.app"
+codesign --force --options runtime --timestamp=none --sign "$identity" "$stage/AI 一小 Legacy.app"
+codesign --verify --deep --strict "$stage/AI 一小 Legacy.app"
 cd "$root"
 mkdir -p dist
 cd dist
-file="AI-1st-Pri-v$version-macOS-universal.dmg"
+file="AI-1st-Pri-Legacy-v$version-macOS-universal.dmg"
 # A transient disk arbitration failure can occur on busy macOS runners.
 for attempt in 1 2 3; do
-  if hdiutil create -ov -volname "AI 一小 $version" -srcfolder "$stage" -format UDZO -fs HFS+ "$file"; then
+  if hdiutil create -ov -volname "AI 一小 Legacy $version" -srcfolder "$stage" -format UDZO -fs HFS+ "$file"; then
     break
   fi
   if [[ $attempt == 3 ]]; then exit 1; fi

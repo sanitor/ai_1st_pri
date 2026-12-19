@@ -22,11 +22,11 @@ ThinkRail 暂未覆盖自定义端口和桌面端专用服务。T3 Code 和 Thin
 
 ## 开发与验证
 
-- [SessionAdapter](../experiments/flutter_overlay_spike/lib/session.dart) 约定读取快照、定位会话和释放资源。新增适配器在 [createSource](../experiments/flutter_overlay_spike/lib/sources.dart) 注册。项目及成员身份使用来源和实例区分，Orca 保留原有存储键。
-- [SessionFeed](../experiments/flutter_overlay_spike/lib/session_feed.dart) 只管理一个实例，成功后间隔 2.5 秒重读，失败后间隔 5 秒重试。切换和休眠会关闭连接、停止本应用拉起的查询命令并作废过期结果。唤醒时重新加载。定位会话前由适配器复核目标。
+- [SessionAdapter](../apps/legacy/lib/session.dart) 约定读取快照、定位会话和释放资源。新增适配器在 [createSource](../apps/legacy/lib/sources.dart) 注册。项目及成员身份使用来源和实例区分，Orca 保留原有存储键。
+- [SessionFeed](../apps/legacy/lib/session_feed.dart) 只管理一个实例，成功后间隔 2.5 秒重读，失败后间隔 5 秒重试。切换和休眠会关闭连接、停止本应用拉起的查询命令并作废过期结果。唤醒时重新加载。定位会话前由适配器复核目标。
 - ThinkRail 按 [WebSocket 协议](https://github.com/JetBrains/thinkrail/blob/4839f5bf675f13db0381992203ce57e39470a806/packages/contracts/src/wsProtocol.ts) 读取 server.welcome、session.stateList 和 workspace.list。状态见 [SessionState](https://github.com/JetBrains/thinkrail/blob/4839f5bf675f13db0381992203ce57e39470a806/packages/contracts/src/piProtocol.ts)。
 - T3 Code 按 [CLI](https://github.com/pingdotgg/t3code/blob/44f7594e0e3f2c84ece9b60102dfe116aa9cffba/apps/server/src/cli/thread.ts) 调用 `t3 thread list --project <目录> --json`。仅接受与线程 ID 一致的 [T3 线程链接](https://github.com/pingdotgg/t3code/blob/44f7594e0e3f2c84ece9b60102dfe116aa9cffba/packages/shared/src/threadLinks.ts)。等待输入优先于运行状态，跳过已归档和子代理线程。
-- [适配器测试](../experiments/flutter_overlay_spike/test/sources_test.dart) 使用本机临时 WebSocket 服务和模拟 CLI。[界面测试](../experiments/flutter_overlay_spike/test/classroom_test.dart) 覆盖快速切换、配置恢复、目录选择、外观隔离、语言切换及休眠恢复。
+- [适配器测试](../apps/legacy/test/sources_test.dart) 使用本机临时 WebSocket 服务和模拟 CLI。[界面测试](../apps/legacy/test/classroom_test.dart) 覆盖快速切换、配置恢复、目录选择、外观隔离、语言切换及休眠恢复。
 
 ## 2026-12-17 macOS 实机记录
 

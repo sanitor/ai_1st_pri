@@ -24,7 +24,7 @@ Future<void> main() async {
     alwaysOnTop: true,
     backgroundColor: Colors.transparent,
     skipTaskbar: true,
-    title: 'AI 一小',
+    title: 'AI 一小 Legacy',
     titleBarStyle: TitleBarStyle.hidden,
     windowButtonVisibility: false,
   );

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-src="$here/../../flutter_overlay_spike"
+src="$here/../../../apps/legacy"
 dest="$1/flutter"
 mkdir "$dest"
 cd "$dest"

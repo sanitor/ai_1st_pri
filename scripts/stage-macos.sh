@@ -13,11 +13,11 @@ export MACOS_SIGNING_CERT_SHA1=$(gh variable get MACOS_SIGNING_CERT_SHA1)
 export SIGN_IDENTITY="$MACOS_SIGNING_CERT_SHA1"
 notes="docs/releases/$tag.md"
 test -s "$notes"
-(cd experiments/flutter_overlay_spike && flutter pub get --enforce-lockfile)
+(cd apps/legacy && flutter pub get --enforce-lockfile)
 scripts/package-macos.sh "$tag"
 (cd dist && ../scripts/verify-macos.sh "$tag")
 git diff --exit-code
-file="dist/AI-1st-Pri-$tag-macOS-universal.dmg"
+file="dist/AI-1st-Pri-Legacy-$tag-macOS-universal.dmg"
 gh release create "$tag" --draft --prerelease --target "$sha" \
-  --title "AI 一小 $tag · Windows + macOS Alpha" --notes-file "$notes" "$file" "$file.sha256"
+  --title "AI 一小 $tag · 3D Windows + Legacy Windows/macOS Alpha" --notes-file "$notes" "$file" "$file.sha256"
 echo "Draft uploaded. Push tag $tag at $sha to trigger the release checks."

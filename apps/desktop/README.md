@@ -1,4 +1,20 @@
-# M7.15 图形化学生造型
+# AI 一小 3D · Windows x64
+
+发布包内置 Godot 4.5.1 运行时、Node.js 和 15,000 / 5,000 两档模型。完整解压后运行 `AI-1st-Pri.exe`。需要支持 Vulkan 的显卡和已启用的 Orca CLI。使用 `AI-1st-Pri.exe --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing-macos.md)。
+
+## 从源码运行
+
+在仓库根目录用 PowerShell 执行。安装 Python 3.11 x64、Node.js 和 Godot 4.5.1 Standard，将 `GODOT` 指向控制台版可执行文件，或将两个 Godot EXE 解压到仓库根目录的 `.tools`。
+
+```powershell
+cd apps/desktop
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+npm ci --ignore-scripts
+.\.venv\Scripts\python.exe run.py --orca --blue --projects
+```
+
+首次启动会生成模型。完整离线回归在有图形桌面的 Windows 上运行 `.\.venv\Scripts\python.exe verify_classroom.py`。以下保留各阶段的预览、实验和性能记录。
 
 ### 先试交互
 
@@ -46,7 +62,7 @@
 
 ## M7.11 其他布局与个人外观
 
-[双列 14 人实机回放](orca-grid.png) · [紧凑单列回放](orca-replay.png) · [Windows 偶发长帧记录](../../../docs/technical-design.md#m7-已知问题--windows-实时窗口偶发长帧)
+[双列 14 人实机回放](orca-grid.png) · [紧凑单列回放](orca-replay.png) · [Windows 偶发长帧记录](../../docs/technical-design.md#m7-已知问题--windows-实时窗口偶发长帧)
 
 默认单列。仅在手动切换或显式传入 `--grid` 后允许双列。保留 `--compact` 参数兼容之前的启动命令。以下操作用于未开启项目视图的常规模式。
 
@@ -69,14 +85,14 @@ Windows 本地实验。准备下文的 Godot、Python 和减面依赖，确保 N
 
 左键点角色定位终端，悬停显示序号、状态、工作区和 Agent 类型，滚轮调整大小，常规模式右键退出。项目模式右键编辑造型，Ctrl + 右键退出。布局与翻页见上表。保留原座位的相对顺序，每个角色独立维护动作进度。工作中写字，等待或阻塞时托腮，未读完成举笔亮灯，已读完成或空闲时休息，中断时出现乱线气泡。无唯一连接时托腮并禁用跳转。普通 `--overlay` 仍只播放本地动作。
 
-[实时控制器](orca_live.gd)在后台线程调用[本地桥接脚本](orca_bridge.cjs)，复用[Orca 快照与定位](../../orca_live/server.cjs)，不启动 HTTP 服务。完成后间隔 2.5 秒刷新，读取失败时保留角色、显示离线、禁止跳转并在 5 秒后重试。不保存会话正文，不向 Godot 传递终端句柄。只有在项目视图手动打开摘录时才传递简短文本。仅左键触发定位，执行前重新解析原座位。新旧回执均检查导航结果和返回的标识，失败后最多重新解析并再试一次。
+[实时控制器](orca_live.gd)在后台线程调用[本地桥接脚本](orca_bridge.cjs)，复用[Orca 快照与定位](orca_client.cjs)，不启动 HTTP 服务。完成后间隔 2.5 秒刷新，读取失败时保留角色、显示离线、禁止跳转并在 5 秒后重试。不保存会话正文，不向 Godot 传递终端句柄。只有在项目视图手动打开摘录时才传递简短文本。仅左键触发定位，执行前重新解析原座位。新旧回执均检查导航结果和返回的标识，失败后最多重新解析并再试一次。
 
 ### 验证
 
 `python verify_classroom.py` 在临时目录执行完整离线检查，包括桥接、单列、双列、项目回放、演示、模拟终端联调和动画及 LOD 检查。不会调用真实 Orca。演示可用 `python run.py --blue --demo-check --review-dir .` 重建造型页与五人对照图。下面列出单项命令，最后一项会只读真实快照。项目回放可加 `--review-dir 目录` 输出悬停、镜头、展开、收起、设置和摘录的对照图。
 
 ```powershell
-node --test orca_bridge.test.cjs ../../orca_live/test.cjs
+node --test orca_bridge.test.cjs ../../experiments/orca_live/test.cjs
 .\.venv\Scripts\python.exe run.py --orca-integration --blue
 .\.venv\Scripts\python.exe run.py --orca-replay orca-replay.png --blue --compact
 .\.venv\Scripts\python.exe run.py --orca-replay orca-grid.png --blue --grid
@@ -106,7 +122,7 @@ node --test orca_bridge.test.cjs ../../orca_live/test.cjs
 
 ### 30 帧目标与逐帧诊断
 
-桌面预览默认用异步指针采样，窗口外停止读回。启动器通过 Windows 查询当前显示适配器，与 Godot 自己列出的 Vulkan 设备名称匹配。仅在单一活动适配器且名称唯一时自动选择，其他情况沿用引擎选择。结果按后端缓存在 `.godot/display_gpu_<driver>.json`，换驱动后若顺序变化可删除缓存重测。可用 `--gpu-index N` 覆盖，这台机器 #0 是 RTX 3050 Ti，#1 是直接连接内屏的 Intel Iris Xe。普通模型预览和发布入口未改。
+桌面预览默认用异步指针采样，窗口外停止读回。启动器通过 Windows 查询当前显示适配器，与 Godot 自己列出的 Vulkan 设备名称匹配。仅在单一活动适配器且名称唯一时自动选择，其他情况沿用引擎选择。结果按后端缓存在 `.godot/display_gpu_<driver>.json`，换驱动后若顺序变化可删除缓存重测。可用 `--gpu-index N` 覆盖，这台机器 #0 是 RTX 3050 Ti，#1 是直接连接内屏的 Intel Iris Xe。发布版启动器也会匹配活动显卡，每次启动时重新检测。
 
 ```powershell
 .\.venv\Scripts\python.exe overlay_bench.py --students 20 --async-hit --cycle --trace .godot/auto.csv --seconds 60
@@ -254,7 +270,7 @@ python lod_bench.py
 
 ## M7.7 骨骼与换装 · 哑光手办
 
-[动作对照](../art/index.html#wardrobe) · [蓝衣三视图](blue.png) · [蓝衣动画](blue-reel.webp) · [绿衣动画](green-reel.webp) · [透明桌面](blue-desktop.webp)
+[动作对照](../../experiments/godot_m7/art/index.html#wardrobe) · [蓝衣三视图](blue.png) · [蓝衣动画](blue-reel.webp) · [绿衣动画](green-reel.webp) · [透明桌面](blue-desktop.webp)
 
 在本目录运行 `python run.py --blue` 预览蓝衣造型。按 C 切换整套造型，数字键 1 换发型、2 换衣服、3 换肤色、4 开关花朵发夹。可与 W、D、I、E 组合使用，暂停时也能换装。使用 `python run.py --export-wardrobe` 重建三视图、4.8 秒转台、三段 19.2 秒动画和五组同帧对照图，依赖 img2webp。
 
@@ -268,7 +284,7 @@ python lod_bench.py
 
 ## 空闲与出错
 
-[对照预览](../art/index.html#rest) · [空闲侧面](idle-side.webp) · [出错侧面](error-side.webp)
+[对照预览](../../experiments/godot_m7/art/index.html#rest) · [空闲侧面](idle-side.webp) · [出错侧面](error-side.webp)
 
 在本目录执行 `python run.py --idle` 或 `python run.py --error`。按 I 空闲，按 E 出错，再按相同的键继续写字。两种动作都把笔横放在书页前沿，右手掌心向下搭在纸上。空闲时抬头左右看，出错时垂头、皱眉、闭眼轻摇头，气泡内的乱线持续扭动。表情变形仅作用于头部材质。动作由本地按键切换，未接入工作区状态。
 
@@ -276,7 +292,7 @@ python lod_bench.py
 
 ## 成功与出错气泡
 
-[对照预览](../art/index.html#signals)里的气泡由 [status_bubble.gd](status_bubble.gd) 在 Godot 的 2D 层绘制，按 136 × 180 桌面尺寸缩放，转动视角时保持朝向屏幕。成功时灯泡光芒伸缩，星光交替闪烁。出错时用一条连续曲线改变绕圈和交点的位置。气泡随姿势弹出和收回，仅在显示时启用 2D 抗锯齿。
+[对照预览](../../experiments/godot_m7/art/index.html#signals)里的气泡由 [status_bubble.gd](status_bubble.gd) 在 Godot 的 2D 层绘制，按 136 × 180 桌面尺寸缩放，转动视角时保持朝向屏幕。成功时灯泡光芒伸缩，星光交替闪烁。出错时用一条连续曲线改变绕圈和交点的位置。气泡随姿势弹出和收回，仅在显示时启用 2D 抗锯齿。
 
 ## 完成待查看
 
@@ -296,9 +312,9 @@ python lod_bench.py
 
 放笔后右手从握笔形态逐渐张开，掌心朝向脸颊，指尖向上。手掌和袖口共享腕部锚点。头部绕颈根轻摆，掌心跟随脸颊，重新执笔时手指合拢。运行 `python run.py --check` 检查两个循环、掌心朝向、支撑点重合、腕部连接、铅笔停放和四个不同书写时刻的往返切换。支撑点检查不覆盖整张网格的碰撞。状态由本地按键触发。
 
-实时三视图和写字动画已用 M7.6 的腕部模型在 Windows / Vulkan 上重建。[原尺寸透明动画](desktop.webp)为 136 × 180，[放大版](realtime.webp)为 408 × 540。见[实测与复现步骤](../README.md)。
+实时三视图和写字动画已用 M7.6 的腕部模型在 Windows / Vulkan 上重建。[原尺寸透明动画](desktop.webp)为 136 × 180，[放大版](realtime.webp)为 408 × 540。见[实测与复现步骤](../../experiments/godot_m7/README.md)。
 
-[三视图叠加比较](../art/index.html) · [透视实时三视图](perspective.png) · [正交烘焙三视图](views.png) · [正面](front.png)和[斜侧面](angle.png)来自 Godot 4.5.1 Mobile / Metal 的独立 3D 视口。另有高 [120](tiny.png) 和 [180](small.png) 像素的透明视口。设计参考为[方案 B](../art/styles.png)和[三视图](../art/turnaround.png)，两张参考图均为生成的概念图。引擎无需读取任何参考图或截图。
+[三视图叠加比较](../../experiments/godot_m7/art/index.html) · [透视实时三视图](perspective.png) · [正交烘焙三视图](views.png) · [正面](front.png)和[斜侧面](angle.png)来自 Godot 4.5.1 Mobile / Metal 的独立 3D 视口。另有高 [120](tiny.png) 和 [180](small.png) 像素的透明视口。设计参考为[方案 B](../../experiments/godot_m7/art/styles.png)和[三视图](../../experiments/godot_m7/art/turnaround.png)，两张参考图均为生成的概念图。引擎无需读取任何参考图或截图。
 
 ## 造型确认
 
@@ -308,17 +324,17 @@ M7.6 角色有 381,652 个三角形，含桌椅和道具共 708,084 个，地面
 
 ## 运行
 
-Windows 见[换机接续](../README.md#windows-x64)。macOS 安装 Godot 4.5.1 Standard 后，在仓库根目录执行。首次生成需要 Python 3、NumPy 和 Embreex，实测环境为 macOS arm64、Python 3.9、NumPy 2.0.2、Embreex 4.4.0.post1。已生成 dense.bin 的工作区可直接运行最后一行。左右拖动旋转，空格暂停或继续，Esc 退出。
+Windows 见[换机接续](../../experiments/godot_m7/README.md#windows-x64)。macOS 安装 Godot 4.5.1 Standard 后，在仓库根目录执行。首次生成需要 Python 3、NumPy 和 Embreex，实测环境为 macOS arm64、Python 3.9、NumPy 2.0.2、Embreex 4.4.0.post1。已生成 dense.bin 的工作区可直接运行最后一行。左右拖动旋转，空格暂停或继续，Esc 退出。
 
 ```sh
-cd experiments/godot_m7/figure
+cd apps/desktop
 python3 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
 .venv/bin/python run.py --check
 .venv/bin/python run.py
 ```
 
-[启动脚本](run.py)优先使用环境变量 `GODOT`，也会查找 PATH、/Applications/Godot.app 和仓库 .tools 下的 Godot.app。默认进入透视实时版。以下命令可从 figure 目录直接传递 Godot 参数。
+[启动脚本](run.py)优先使用环境变量 `GODOT`，也会查找 PATH、/Applications/Godot.app 和仓库 .tools 下的 Godot.app。默认进入透视实时版。以下命令可从 apps/desktop 目录直接传递 Godot 参数。
 
 ```sh
 export GODOT=/Applications/Godot.app/Contents/MacOS/Godot
@@ -349,7 +365,7 @@ export GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 
 ## 长焦透视和实时遮蔽实验
 
-[同机位对比](../art/index.html#ao) · [透视三视图](perspective.png) · [写字循环](realtime.webp)
+[同机位对比](../../experiments/godot_m7/art/index.html#ao) · [透视三视图](perspective.png) · [写字循环](realtime.webp)
 
 运行命令后加 `-- --perspective --ssao` 即可拖动旋转。透视机位按下表校准。去掉 `--perspective` 可单独检查正交投影。使用 `--no-ao` 关闭遮蔽。省略两个 AO 参数时沿用烘焙版。地面软阴影在三种模式下均保留。使用 `GODOT="$GODOT" ./preview.sh --realtime` 重新生成比较图和动画。
 

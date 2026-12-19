@@ -5,13 +5,13 @@ tag=${1:?version tag required}
 cert=${MACOS_SIGNING_CERT_SHA1:-}
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 if [[ ${2:-} != --ad-hoc ]]; then [[ "$cert" =~ ^[a-fA-F0-9]{40}$ ]]; fi
-file="AI-1st-Pri-$tag-macOS-universal.dmg"
+file="AI-1st-Pri-Legacy-$tag-macOS-universal.dmg"
 expected="$(shasum -a 256 "$file")"
 [[ "$expected" == "$(cat "$file.sha256")" ]]
 hdiutil verify "$file"
 tmp=$(mktemp -d)
 cleanup() {
-  if [[ -d "$tmp/mnt/AI 一小.app" ]]; then hdiutil detach "$tmp/mnt" >/dev/null; fi
+  if [[ -d "$tmp/mnt/AI 一小 Legacy.app" ]]; then hdiutil detach "$tmp/mnt" >/dev/null; fi
   rmdir "$tmp/mnt" "$tmp" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -27,7 +27,7 @@ verify_signature() {
 verify_signature "$file"
 mkdir "$tmp/mnt"
 hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$tmp/mnt" "$file" >/dev/null
-app="$tmp/mnt/AI 一小.app"
+app="$tmp/mnt/AI 一小 Legacy.app"
 verify_signature "$app"
 codesign --verify --deep --strict "$app"
 for framework in "$app/Contents/Frameworks/"*.framework; do verify_signature "$framework"; done

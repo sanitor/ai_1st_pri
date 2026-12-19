@@ -15,7 +15,7 @@ def check(*args):
 def main():
     if sys.platform != "win32":
         sys.exit("The desktop classroom requires Windows")
-    check("node", "--test", "orca_bridge.test.cjs", "../../orca_live/test.cjs")
+    check("node", "--test", "orca_bridge.test.cjs", "../../experiments/orca_live/test.cjs")
     run = (sys.executable, "run.py", "--blue")
     with tempfile.TemporaryDirectory(prefix="m7-classroom-") as temp:
         dest = Path(temp)

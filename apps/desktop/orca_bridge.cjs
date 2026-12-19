@@ -1,5 +1,5 @@
 // One request per child process. No HTTP listener or handles. Excerpts require explicit opt-in.
-const {snapshot,focus}=require('../../orca_live/server.cjs')
+const {snapshot,focus}=require('./orca_client.cjs')
 
 function seat({projectId,projectName,view:{id,workspace,agent,state,attention,linked}}){
   const mode=!linked?'wait':state==='failed'?'error':state==='working'?'write':

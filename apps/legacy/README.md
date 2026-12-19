@@ -1,4 +1,4 @@
-# Flutter 2D desktop classroom
+# AI 1st Pri. Legacy · Flutter 2D desktop classroom
 
 Run `flutter pub get` and `flutter run -d macos` with Orca running and its CLI on PATH. The app reads Orca directly. No browser or Node server is required.
 

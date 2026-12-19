@@ -1,0 +1,151 @@
+"""Build and smoke-test the portable 3D Windows x64 ZIP. Run with Python 3.11."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "apps/desktop"
+CACHE = ROOT / ".tools/desktop-build"
+DIST = ROOT / "dist"
+GODOT = "https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_"
+NODE = "node-v24.13.0-win-x64"
+TEMPLATE = "templates/windows_release_x86_64.exe"
+EDITOR = "Godot_v4.5.1-stable_win64.exe"
+CHECK = ["--headless", "--quit-after", "240", "-s", "study.gd", "--",
+         "--perspective", "--lod", "auto", "--blue", "--check"]
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def download(url, target, expected, member=None, offset=None):
+    if target.exists() and digest(target) == expected:
+        return target
+    with tempfile.TemporaryDirectory(dir=CACHE) as temp:
+        archive = Path(temp) / "download"
+        # Only the final Windows x64 template and ZIP directory are needed.
+        # A server ignoring Range can also supply the full archive.
+        args = ["--range", f"{offset}-"] if offset else []
+        subprocess.run(["curl.exe", "-fsSL", "--retry", "3", "--max-time", "600",
+                        *args, url, "-o", archive], check=True)
+        if member:
+            with ZipFile(archive) as z:
+                archive = Path(z.extract(member, temp))
+        if digest(archive) != expected:
+            sys.exit(f"SHA-256 mismatch for {target.name}")
+        archive.replace(target)
+    return target
+
+
+def run(args, cwd, markers=()):
+    result = subprocess.run(args, cwd=cwd, check=True, timeout=120, encoding="utf8",
+                            errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(result.stdout, flush=True)
+    if "ERROR:" in result.stdout or any(m not in result.stdout for m in markers):
+        sys.exit(f"Failed check in {cwd}: {args[0]}")
+
+
+def stage(folder, template, node_zip, version):
+    runtime = folder / "runtime"
+    runtime.mkdir(parents=True)
+    for pattern in ("*.gd", "*.gdshader", "*.gdshaderinc"):
+        for src in APP.glob(pattern):
+            shutil.copy2(src, runtime)
+    for name in ("project.godot", "lod5000.bin", "lod15000.bin",
+                 "orca_bridge.cjs", "orca_client.cjs", "seat_summary.cjs"):
+        shutil.copy2(APP / name, runtime)
+    # No global class_name scripts. The release template expects this cache.
+    (runtime / ".godot").mkdir()
+    (runtime / ".godot/global_script_class_cache.cfg").write_text("list=[]\n", encoding="utf8")
+    shutil.copy2(template, runtime / "godot.exe")
+    with ZipFile(node_zip) as z:
+        (runtime / "node.exe").write_bytes(z.read(f"{NODE}/node.exe"))
+        (folder / "LICENSE-Node.txt").write_bytes(z.read(f"{NODE}/LICENSE"))
+    shutil.copy2(ROOT / "LICENSE", folder / "LICENSE.txt")
+    shutil.copy2(APP / "WINDOWS.txt", folder / "README.txt")
+    notices = runtime / "notices.gd"
+    notices.write_text("""extends SceneTree
+func _initialize():
+    var out := FileAccess.open("res://../LICENSE-Godot.txt", FileAccess.WRITE)
+    out.store_line(Engine.get_license_text())
+    for item in Engine.get_copyright_info():
+        out.store_line(item.name)
+        for part in item.parts:
+            out.store_line(str(part.copyright)+" "+str(part.license))
+    var licenses := Engine.get_license_info()
+    for key in licenses:
+        out.store_line(key+"\\n"+licenses[key])
+    out.close()
+    quit()
+""", encoding="utf8")
+    run([runtime / "godot.exe", "--headless", "-s", notices.name], runtime)
+    notices.unlink()
+    if not (folder / "LICENSE-Godot.txt").is_file():
+        sys.exit("Missing Godot license information")
+    csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    metadata = folder / "version.cs"
+    metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{version}.0")]\n'
+                        '[assembly: System.Reflection.AssemblyProduct("AI 1st Pri. 3D")]\n', encoding="utf8")
+    run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:AI-1st-Pri.exe",
+         APP / "Launcher.cs", metadata], folder)
+    metadata.unlink()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tag")
+    parser.add_argument("--rebuild", action="store_true", help="regenerate both LODs from source")
+    args = parser.parse_args()
+    if sys.platform != "win32":
+        sys.exit("Windows x64 required")
+    spec = (ROOT / "apps/legacy/pubspec.yaml").read_text(encoding="utf8")
+    version = re.search(r"^version: (\d+\.\d+\.\d+)\+\d+$", spec, re.M)[1]
+    if args.tag and args.tag != "v" + version:
+        sys.exit(f"Expected v{version}")
+    CACHE.mkdir(exist_ok=True, parents=True)
+    DIST.mkdir(exist_ok=True)
+    editor = download(GODOT + "win64.exe.zip", CACHE / EDITOR,
+                      "a829242096d640007de9fa93ea923d0f666d13d6a3b472a0231c820be6dc7627", EDITOR)
+    template = download(GODOT + "export_templates.tpz", CACHE / "godot.exe",
+                        "78ccc576e8f8bffd7ef6ad6f36ebd72a41e609a1052225a55b3407c96ea84065",
+                        TEMPLATE, 1321800783)
+    node_zip = download(f"https://nodejs.org/dist/v24.13.0/{NODE}.zip", CACHE / (NODE + ".zip"),
+                        "ca2742695be8de44027d71b3f53a4bdb36009b95575fe1ae6f7f0b5ce091cb88")
+    if args.rebuild or not (APP / "dense.bin").exists():
+        subprocess.run([sys.executable, "build.py", "128"], cwd=APP, check=True)
+    run(["node", "lod.mjs"], APP)
+    markers = ("PASS LOD:", "PASS 144 poses", "PASS wardrobe:", "PASS neck:")
+    run([editor, *CHECK], APP, markers)
+    name = f"AI-1st-Pri-3D-v{version}-Windows-x64.zip"
+    with tempfile.TemporaryDirectory(prefix="AI 3D ", dir=DIST) as work:
+        folder = Path(work) / "stage"
+        stage(folder, template, node_zip, version)
+        archive = Path(work) / name
+        with ZipFile(archive, "w", ZIP_DEFLATED) as z:
+            for path in sorted(folder.rglob("*")):
+                if path.is_file():
+                    z.write(path, path.relative_to(folder))
+        extracted = Path(work) / "解压 test"
+        with ZipFile(archive) as z:
+            z.extractall(extracted)
+        runtime = extracted / "runtime"
+        run([runtime / "node.exe", "-e", "require('./orca_bridge.cjs');require('./seat_summary.cjs')"], runtime)
+        run([runtime / "godot.exe", *CHECK], runtime, markers)
+        run([extracted / "AI-1st-Pri.exe", "--check"], ROOT)
+        archive.replace(DIST / name)
+    line = f"{digest(DIST / name)}  {name}"
+    (DIST / (name + ".sha256")).write_text(line + "\n", encoding="ascii")
+    print("PASS extracted 3D Windows package", line)
+
+
+if __name__ == "__main__":
+    main()

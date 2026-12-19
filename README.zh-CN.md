@@ -6,6 +6,19 @@
 
 AI 一小把桌面右边缘变成一间小教室。每个项目坐一排，每个 AI 编程助手是一位学生。它们忙着写代码时，你可以专心做自己的事。有人举手，鼠标移过去就能看见问题，点一下就回到对应会话。
 
+## 选择版本
+
+| 版本 | 平台 | 使用方式 |
+| --- | --- | --- |
+| [3D · Godot](apps/desktop/) | Windows x64 | 连接 Orca，支持立体角色、造型编辑和单列项目教室。解压 3D ZIP 后运行 `AI-1st-Pri.exe` |
+| [Legacy · 2D Flutter](apps/legacy/) | Windows x64、macOS 通用 | 保留纸娃娃、原有设置和编排器选项。Windows 运行 `ai_1st_school_overlay.exe`，macOS 打开 Legacy DMG |
+
+[发布页](https://github.com/sanitor/ai_1st_pri/releases)会列出已发布版本。3D 需要 Vulkan 和 Orca CLI，运行时已内置。[查看 3D 效果](apps/desktop/portrait-class.png) · [源码运行](apps/desktop/README.md#从源码运行) · [发布流程](docs/releasing-macos.md)
+
+## Legacy 2D
+
+以下下载和使用说明对应已发布的 2D 版本。
+
 **[下载 Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[下载 macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)** · [快速上手](#快速上手)
 
 ![Paper Kite 项目向左展开四位学生，一位举手，一位举着星星。Orchard 和 Pebble 仍保持收起。](docs/screenshots/classroom-zh.png)
@@ -27,7 +40,7 @@ Windows 版尚未签名，需要 Microsoft Visual C++ x64 运行库。macOS 版�
 2. **打开 AI 一小。** 主屏右侧会出现学生。把鼠标移到学生身上，就能看到它在忙什么。
 3. **回到对应会话。** 点击学生即可跳转。一个项目有多位学生时，先点桌牌展开这一排，再点想找的学生。
 
-下文介绍的是 **Windows v0.2.0 和当前源码版**。macOS v0.1.0 安装包仅支持简体中文和 Orca，有摘要时始终显示。Mac 用户如需英文界面、更多会话来源、摘要开关和更多换装选项，可以[从源码运行](#从源码运行)。
+下文介绍的是 **Windows v0.2.0 和 Legacy 源码版**。macOS v0.1.0 安装包仅支持简体中文和 Orca，有摘要时始终显示。Mac 用户如需英文界面、更多会话来源、摘要开关和更多换装选项，可以[从源码运行](#从源码运行)。
 
 ## 看懂小教室
 
@@ -83,7 +96,7 @@ Windows 版尚未签名，需要 Microsoft Visual C++ x64 运行库。macOS 版�
 Windows 需要 Visual Studio 的「使用 C++ 的桌面开发」工作负载和 Flutter 3.44.8。在仓库根目录执行以下命令。
 
 ```powershell
-cd experiments/flutter_overlay_spike
+cd apps/legacy
 flutter pub get --enforce-lockfile
 flutter run -d windows
 ```
@@ -91,11 +104,11 @@ flutter run -d windows
 在 Mac 上安装 Xcode 和支持 macOS 桌面的 Flutter，CI 使用 Flutter 3.44.3。启动所选编排器后，在仓库根目录运行以下命令。
 
 ```sh
-cd experiments/flutter_overlay_spike
+cd apps/legacy
 flutter pub get --enforce-lockfile
 flutter run -d macos
 ```
 
-开发时在同一目录运行 `dart analyze --fatal-infos` 和 `flutter test`。在 macOS 上运行 `flutter test tool/readme_test.dart` 可重新生成中英文截图。[截图工具](experiments/flutter_overlay_spike/tool/readme_test.dart)只渲染使用虚构数据的 Flutter 界面，不采集桌面。
+开发时在同一目录运行 `dart analyze --fatal-infos` 和 `flutter test`。在 macOS 上运行 `flutter test tool/readme_test.dart` 可重新生成中英文截图。[截图工具](apps/legacy/tool/readme_test.dart)只渲染使用虚构数据的 Flutter 界面，不采集桌面。
 
-[Flutter 工程](experiments/flutter_overlay_spike/) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [Godot 3D 实验](experiments/godot_m7/README.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [跨平台发布清单](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)
+[Flutter 工程](apps/legacy/) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [Godot 3D 实验](experiments/godot_m7/README.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [跨平台发布清单](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)

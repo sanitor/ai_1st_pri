@@ -322,7 +322,7 @@ Flutter overlay 是迁移期 spike，不是最终产品架构：
 
 迁移不是“Flutter 和 Godot 长期双前端”：
 
-- 先冻结 `experiments/flutter_overlay_spike` 的角色和窗口功能，只保留 Orca 契约、状态映射、点击行为和平台测试作为迁移基线；
+- 先冻结 `apps/legacy` 的角色和窗口功能，只保留 Orca 契约、状态映射、点击行为和平台测试作为迁移基线；
 - Godot PoC 达到第 12 节验收后，把主产品入口、资源和文档切换到 Godot；
 - 删除或归档 Flutter 产品代码、PNG paper-doll 运行时和 Flutter 专属资产声明；
 - Orca 状态模型和稳定身份规则保持不变，避免迁移时改变产品语义；
@@ -355,7 +355,7 @@ art/style-baseline/                         批准的构图与风格参考
 art/rigging/student-pose-candidates/       AI 姿态候选，禁止直接作为运行时资产
 art/rigging/student-pose-skins/            旧 2D 透明候选，迁移后归档
 art/rigging/student-olive-production/      旧污染候选；NOT_APPROVED
-experiments/flutter_overlay_spike/assets/   Flutter 纸娃娃 spike，迁移后删除或归档
+apps/legacy/assets/   Flutter 纸娃娃 spike，迁移后删除或归档
 ```
 
 Godot 生产资产契约：
