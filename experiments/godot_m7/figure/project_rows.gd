@@ -14,6 +14,10 @@ var width := 1
 var settings := ConfigFile.new()
 var path := ""
 var signs := []
+var pager: Label
+var member_pages := 1
+var hidden_attention := false
+var last_online := false
 var last_size := Vector2i.ZERO
 
 func setup(root: Window, font: Font, file: String) -> void:
@@ -40,6 +44,8 @@ func setup(root: Window, font: Font, file: String) -> void:
 		root.add_child(sign)
 		sign.hide()
 		signs.append(sign)
+	pager = signs[0].duplicate()
+	root.add_child(pager)
 
 func resize(capacity: int) -> void:
 	var anchor := page*row_limit
@@ -108,6 +114,8 @@ func rebuild() -> void:
 	seats = []
 	cells = []
 	width = 1
+	member_pages = 1
+	hidden_attention = false
 	var ids := groups.keys().slice(page*row_limit,(page+1)*row_limit)
 	height = maxi(1,ids.size())
 	for i in ids.size():
@@ -118,18 +126,25 @@ func rebuild() -> void:
 		if ids[i] == expanded:
 			pinned = lead.id
 			var rest := members.filter(func(s): return s.id != pinned)
-			member_page %= ceili(rest.size()/float(MEMBER_SLOTS))
+			member_pages = ceili(rest.size()/float(MEMBER_SLOTS))
+			member_page %= member_pages
 			var start := member_page*MEMBER_SLOTS
+			for j in rest.size():
+				if (j < start or j >= start+MEMBER_SLOTS) and rest[j].attention:
+					hidden_attention = true
+					break
 			for seat in rest.slice(start,start+MEMBER_SLOTS):
 				seats.append(seat)
 				cells.append(Vector2i(width,i))
 				width += 1
 	last_size = Vector2i.ZERO
 
-func layout(size: Vector2i, step: int) -> void:
-	if last_size == size:
+func layout(size: Vector2i, step: int, online: bool) -> void:
+	if last_size == size and last_online == online:
 		return
 	last_size = size
+	last_online = online
+	pager.hide()
 	var cell := Vector2(float(size.x)/width,size.y-(height-1)*step)
 	for sign in signs:
 		sign.hide()
@@ -146,10 +161,19 @@ func layout(size: Vector2i, step: int) -> void:
 		var center := Vector2(width-.5,cell_index.y*step/cell.y+.69+.016*(cell_index.y-(height-1)*.5)/maxf(1.,height/3.))
 		sign.position = (center*cell-sign.size*.5).round()
 		sign.show()
+		if is_open and member_pages > 1:
+			# The first member desk stays beside the pinned representative on every page.
+			var alert := online and hidden_attention
+			pager.text = ("!  " if alert else "")+"%d/%d  ›"%[member_page+1,member_pages]
+			pager.modulate = Color("ffb066") if alert else Color.WHITE
+			pager.add_theme_font_size_override("font_size",sign.get_theme_font_size("font_size"))
+			pager.size = sign.size
+			pager.position = sign.position-Vector2(cell.x,0)
+			pager.show()
 
 func turn(member: bool) -> bool:
 	if member and not expanded.is_empty():
-		if groups[expanded].size() <= MEMBER_SLOTS+1:
+		if member_pages <= 1:
 			return false
 		member_page += 1
 	else:
@@ -168,6 +192,8 @@ func toggle(index: int, pos: Vector2) -> bool:
 		expanded = seat.projectId
 		pinned = seat.id
 		member_page = 0
+	elif cells[index].x == 1 and pager.visible and pager.get_rect().has_point(pos):
+		return turn(true)
 	elif cells[index].x == 0 and signs[cells[index].y].get_rect().has_point(pos):
 		collapse()
 	else:

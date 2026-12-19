@@ -25,6 +25,7 @@ func run(study,live,path: String) -> void:
 		seats.append(extra)
 	live.accept(study,seats)
 	await render(study,live,40)
+	assert(not projects.pager.visible)
 	assert(projects.groups.size() == maxi(6,live.row_limit+1) and live.visible_rows[1].id == "6")
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
@@ -60,10 +61,17 @@ func run(study,live,path: String) -> void:
 	var next := seats.duplicate(true)
 	next[6].attention = false
 	next[1].attention = true
+	next[10].attention = true
 	next.reverse()
 	live.accept(study,next)
 	await render(study,live,15)
 	assert(projects.pinned == "6" and live.visible_rows[1].id == "6")
+	assert(projects.pager.visible and projects.pager.text == "!  1/2  ›")
+	live.online = false
+	await render(study,live,2)
+	assert(projects.pager.text == "1/2  ›")
+	live.online = true
+	await render(study,live,2)
 	if study.root.get_texture().get_image().save_png(path) != OK:
 		study.quit(1)
 		return
@@ -72,14 +80,33 @@ func run(study,live,path: String) -> void:
 		live.click(study,event)
 		assert(live.pending_focus == ["6","1","7","8","9"][i])
 		live.pending_focus = ""
-	event.button_index = MOUSE_BUTTON_MIDDLE
+	event.position = projects.pager.get_rect().get_center()
 	live.click(study,event)
 	await render(study,live,4)
+	assert(live.pending_focus.is_empty() and projects.pager.text == "!  2/2  ›")
+	next.reverse()
+	next[1].attention = false
+	live.accept(study,next)
+	await render(study,live,2)
+	assert(projects.pager.text == "2/2  ›")
+	event.button_index = MOUSE_BUTTON_MIDDLE
+	for expected in [0,1]:
+		live.click(study,event)
+		await render(study,live,4)
+		assert(projects.member_page == expected and projects.pinned == "6")
 	assert(projects.width == 2 and live.visible_rows[2].id == "10")
+	var reduced := next.duplicate()
+	reduced.remove_at(9)
+	live.accept(study,reduced)
+	await render(study,live,4)
+	assert(not projects.pager.visible and projects.member_page == 0)
+	assert(not projects.turn(true) and projects.pinned == "6")
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.position = projects.signs[1].get_rect().get_center()
 	live.click(study,event)
-	assert(projects.expanded == "" and live.visible_rows[1].id == "1")
+	assert(projects.expanded == "" and live.visible_rows[1].id == "10")
+	await render(study,live,2)
+	assert(not projects.pager.visible)
 	event.button_index = MOUSE_BUTTON_MIDDLE
 	live.click(study,event)
 	await render(study,live,3)

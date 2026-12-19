@@ -346,7 +346,7 @@ func tick(study, dt: float) -> void:
 		poll(study,now)
 	var poll_time := Time.get_ticks_msec()-now
 	if projects:
-		projects.layout(study.root.size,study.overlay.row_step)
+		projects.layout(study.root.size,study.overlay.row_step,online)
 	var hovered := seat_at(study,study.overlay.local_pointer())
 	var size: Vector2 = study.root.size
 	var height: float = study.overlay.seat_height
