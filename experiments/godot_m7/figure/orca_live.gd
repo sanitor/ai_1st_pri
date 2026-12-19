@@ -1,13 +1,13 @@
 extends RefCounted
 
-const ROWS := 5
-const CAPACITY := 2*ROWS
-var compact := false
+var row_limit := 1
+var projects: RefCounted
+var compact := true
 var default_blue := false
 var outfits := {}
 var displayed := {}
 var page_size: int:
-	get: return ROWS if compact else CAPACITY
+	get: return row_limit if compact else 2*row_limit
 var node_path: String
 var bridge := ProjectSettings.globalize_path("res://orca_bridge.cjs")
 var worker := Thread.new()
@@ -61,23 +61,36 @@ func setup(study, args: PackedStringArray) -> void:
 		fixture = "initial"
 	RenderingServer.frame_post_draw.connect(remember_frame.bind(study))
 	start = Time.get_ticks_msec()
-	compact = args.has("--compact")
+	compact = not args.has("--grid")
 	default_blue = study.blue
 	origin = study.figure.position
-	study.classmates = study.build_class(CAPACITY,2,ROWS)
-	for i in CAPACITY:
+	study.overlay.reflow = reflow.bind(study)
+	setup_label(study,args)
+	reflow(study)
+
+func grow(study, count: int) -> void:
+	if study.classmates.size() >= count:
+		return
+	study.classmates = study.build_class(count,1,count,study.classmates)
+	for i in range(bubbles.size(),count):
 		var icon = study.bubble if not i else preload("res://status_bubble.gd").new()
 		icon.visible = false
 		icon.row = i
 		if i:
 			study.root.add_child(icon)
 		bubbles.append(icon)
+	label.move_to_front()
+
+func setup_label(study,args) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei UI","Segoe UI"])
+	if args.has("--projects"):
+		projects = preload("res://project_rows.gd").new()
+		projects.setup(study.root,font,"" if replay or audit else "user://orca-appearance.cfg")
 	label.add_theme_font_override("font",font)
 	label.add_theme_color_override("font_color",Color("fff4da"))
 	var style := StyleBoxFlat.new()
@@ -85,6 +98,14 @@ func setup(study, args: PackedStringArray) -> void:
 	style.set_corner_radius_all(6)
 	label.add_theme_stylebox_override("normal",style)
 	study.root.add_child(label)
+
+func reflow(study) -> void:
+	var overlay = study.overlay
+	var anchor := page*page_size
+	row_limit = maxi(1,floori(overlay.last_area.size.y/float(overlay.seat_height)))
+	page = floori(float(anchor)/page_size)
+	if projects:
+		projects.resize(row_limit)
 	arrange(study)
 
 # Only a background thread waits for Node and the local Orca CLI.
@@ -109,27 +130,41 @@ func shutdown() -> void:
 	if worker.is_started():
 		worker.wait_to_finish()
 
+func cell_at(index: int) -> Vector2i:
+	if projects and index < projects.cells.size():
+		return projects.cells[index]
+	return Vector2i(floori(float(index)/row_limit),index%row_limit)
+
 func arrange(study) -> void:
 	if page*page_size >= rows.size():
 		page = 0
-	visible_rows = rows.slice(page*page_size,(page+1)*page_size)
+	visible_rows = projects.seats if projects else rows.slice(page*page_size,(page+1)*page_size)
 	var count := maxi(1,visible_rows.size())
 	var overlay = study.overlay
-	var height := mini(ROWS,count)
+	var height: int = projects.height if projects else mini(row_limit,count)
 	overlay.rows = height
-	overlay.columns = 2 if count > ROWS else 1
-	overlay.layout()
+	overlay.columns = projects.width if projects else (2 if count > row_limit else 1)
+	grow(study,count)
+	overlay.place()
 	var span: float = study.FRONT_VIEW.z
-	study.camera.fov = rad_to_deg(2.*atan(span*height/(2.*study.FRONT_VIEW.w)))
+	# Bound the perspective angle at the ends of a tall desktop column.
+	var distance: float = study.FRONT_VIEW.w*maxf(1.,height/3.)
+	study.camera.position = Vector3(0,study.FRONT_VIEW.y,0)+study.camera.basis.z*distance
+	study.camera.near = distance-8.
+	study.camera.far = distance+8.
+	study.camera.fov = rad_to_deg(2.*atan(span*height/(2.*distance)))
+	study.ao_material.set_shader_parameter("distance_to_target",distance)
+	study.ao_material.set_shader_parameter("clip_planes",Vector2(distance-8.,distance+8.))
 	study.ao_material.set_shader_parameter("view_height",span*height)
-	for i in CAPACITY:
+	for i in study.classmates.size():
 		var student = study.classmates[i][0].head.get_parent()
 		student.visible = i < count
-		var col: int = overlay.columns-1-floori(float(i)/ROWS)
+		var cell := cell_at(i)
+		var col: int = overlay.columns-1-cell.x
 		var x: float = (col-(overlay.columns-1)*.5)*span*136./180.
-		var y := ((height-1)*.5-i%ROWS)*span
+		var y := ((height-1)*.5-cell.y)*span
 		student.position = origin+study.camera.basis.x*x+study.camera.basis.y*y
-		bubbles[i].row = i%ROWS
+		bubbles[i].row = cell.y
 		bubbles[i].row_count = height
 		bubbles[i].column = col
 		bubbles[i].column_count = overlay.columns
@@ -155,6 +190,14 @@ func accept(study, incoming: Array) -> void:
 		study.overlay.invalidate()
 	rows = ordered
 	online = true
+	if projects:
+		var old_cells: Array = projects.cells
+		var old_ids := visible_rows.map(func(s): return s.id)
+		projects.update(rows)
+		visible_rows = projects.seats
+		if old_cells != projects.cells or old_ids != visible_rows.map(func(s): return s.id):
+			arrange(study)
+		return
 	if changed:
 		arrange(study)
 	else:
@@ -165,11 +208,18 @@ func seat_at(study, pos: Vector2) -> int:
 	if not Rect2(Vector2.ZERO,size).has_point(pos):
 		return -1
 	var from_right: int = study.overlay.columns-1-floori(pos.x*study.overlay.columns/size.x)
-	var index: int = from_right*ROWS+floori(pos.y*study.overlay.rows/size.y)
+	var row := floori(pos.y*study.overlay.rows/size.y)
+	if projects:
+		return projects.cells.find(Vector2i(from_right,row))
+	var index: int = from_right*row_limit+row
 	return index if index < visible_rows.size() else -1
 
 func click(study, event: InputEventMouseButton) -> void:
 	if audit:
+		return
+	if projects and event.button_index == MOUSE_BUTTON_MIDDLE:
+		if projects.turn(not event.ctrl_pressed):
+			arrange(study)
 		return
 	if event.button_index == MOUSE_BUTTON_MIDDLE and event.ctrl_pressed:
 		var anchor := page*page_size+maxi(0,seat_at(study,event.position))
@@ -191,10 +241,22 @@ func click(study, event: InputEventMouseButton) -> void:
 	# button-down pixel and refuse a seat reassigned since the last draw.
 	if presented_size != study.root.size or index >= presented_ids.size() or presented_ids[index] != seat.id:
 		return
-	if seat.linked or event.shift_pressed:
+	if projects or seat.linked or event.shift_pressed:
 		var frame: Image = study.root.get_texture().get_image()
 		if not frame or frame.get_size() != presented_size or frame.get_pixelv(Vector2i(event.position)).a8 < 32:
 			return
+		if projects:
+			if event.shift_pressed or event.ctrl_pressed:
+				if not projects.change(seat,event.ctrl_pressed,default_blue):
+					message = "外观保存失败"
+					until = Time.get_ticks_msec()+2400
+				study.overlay.invalidate()
+				return
+			if projects.toggle(index,event.position):
+				arrange(study)
+				return
+			if not seat.linked:
+				return
 		if event.shift_pressed:
 			outfits[seat.id] = not outfits.get(seat.id,default_blue)
 			study.overlay.invalidate()
@@ -244,6 +306,8 @@ func tick(study, dt: float) -> void:
 	if not replay:
 		poll(study,now)
 	var poll_time := Time.get_ticks_msec()-now
+	if projects:
+		projects.layout(study.root.size)
 	var hovered := seat_at(study,study.overlay.local_pointer())
 	var size: Vector2 = study.root.size
 	var height: float = size.y/study.overlay.rows
@@ -260,7 +324,9 @@ func tick(study, dt: float) -> void:
 		var status := "未连接"
 		if seat.linked:
 			status = {"write":"工作中","wait":"等待","error":"中断","done":"完成","idle":"空闲"}[seat.mode]
-		text = "%d/%d  %s  %s  %s" % [page*page_size+hovered+1,rows.size(),status,seat.workspace,seat.agent]
+		var number: int = projects.groups[seat.projectId].find(seat)+1 if projects else page*page_size+hovered+1
+		var total: int = projects.groups[seat.projectId].size() if projects else rows.size()
+		text = "%d/%d  %s  %s  %s" % [number,total,status,seat.workspace,seat.agent]
 	label.visible = not text.is_empty()
 	if label.visible:
 		if label.text != text:
@@ -270,9 +336,10 @@ func tick(study, dt: float) -> void:
 			label.add_theme_font_size_override("font_size",font_size)
 		var index := maxi(0,hovered)
 		var width: float = size.x/study.overlay.columns
-		var col: int = study.overlay.columns-1-floori(float(index)/ROWS)
+		var cell := cell_at(index)
+		var col: int = study.overlay.columns-1-cell.x
 		label.size = Vector2(width,0)
-		label.position = Vector2(col*width,height*(index%ROWS+.67))
+		label.position = Vector2(col*width,height*(cell.y+(.80 if projects else .67)))
 	for i in maxi(1,visible_rows.size()):
 		var seat = visible_rows[i] if i < visible_rows.size() else {"id":"","mode":"idle"}
 		if not poses.has(seat.id):
@@ -280,9 +347,11 @@ func tick(study, dt: float) -> void:
 		var state = poses[seat.id]
 		study.use_student(study.classmates[i])
 		var blue: bool = outfits.get(seat.id,default_blue)
-		if displayed.get(i) != blue:
-			study.dress(blue)
-			displayed[i] = blue
+		var look: Array = projects.appearance(seat,default_blue) if projects and seat.id != "" else [blue,blue]
+		if displayed.get(i) != look:
+			study.dress(look[1])
+			study.set_uniform(look[0])
+			displayed[i] = look
 		study.bubble = bubbles[i]
 		study.phase = state[0]
 		study.blend = state[1]

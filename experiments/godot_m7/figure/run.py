@@ -90,7 +90,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rebuild", action="store_true", help="regenerate dense.bin")
     parser.add_argument("--blue", action="store_true", help="preview the blue outfit (C toggles)")
-    parser.add_argument("--compact",action="store_true",help="one column of five Orca seats per page")
+    parser.add_argument("--projects",action="store_true",help="group Orca seats by project and persist appearance choices")
+    layout = parser.add_mutually_exclusive_group()
+    layout.add_argument("--compact",action="store_true",help="single column sized to the desktop work area (default)")
+    layout.add_argument("--grid",action="store_true",help="opt in to two columns when one overflows")
     parser.add_argument("--orca-replay",type=Path,help="test synthetic seats and save a transparent PNG")
     parser.add_argument("--orca-integration",action="store_true",help="run isolated Godot-to-Node focus checks without Orca")
     parser.add_argument("--orca", action="store_true", help="live Windows preview with Orca sessions")
@@ -122,8 +125,10 @@ def main():
     args = parser.parse_args()
     if args.driver == "d3d12" and args.async_hit:
         parser.error("Godot 4.5.1 D3D12 async readback failed on this machine. Use --point-hit.")
-    if args.compact and not (args.orca or args.orca_replay or args.orca_check or args.orca_integration):
-        parser.error("--compact requires Orca mode")
+    if args.projects and (args.grid or args.orca_integration or not (args.orca or args.orca_replay or args.orca_check)):
+        parser.error("--projects requires --orca, --orca-replay or --orca-check without --grid")
+    if (args.compact or args.grid) and not (args.orca or args.orca_replay or args.orca_check or args.orca_integration):
+        parser.error("--compact and --grid require Orca mode")
     if args.orca_frames is not None and (not args.orca_check or args.orca_frames < 1):
         parser.error("--orca-frames requires --orca-check and a positive count")
     if args.orca_integration:
@@ -202,8 +207,10 @@ def main():
         study.append(f"--{args.pose}")
     if args.overlay:
         study.append("--overlay")
-        if args.compact:
-            study.append("--compact")
+        if args.projects:
+            study.append("--projects")
+        if args.grid:
+            study.append("--grid")
         if args.orca_replay:
             study.extend(["--orca-replay",str(args.orca_replay.resolve())])
         if args.orca_integration:

@@ -37,7 +37,9 @@ function combine(worktrees,terminals){
       const view={id,agent:a.agentType||'agent',workspace:[repo,w.displayName].filter(Boolean).join(' · ')||'未命名工作区',
         state:status,linked:!!handle,attention:status==='waiting_user'||status==='failed'||
         (status==='completed'&&!!w.unread)}
-      rows.set(id,{view,handle,worktreeId:w.worktreeId})
+      const key=w.repoId?['repoId',w.repoId]:w.repo?['repo',w.repo]:['worktree',w.worktreeId]
+      const projectId=createHash('sha256').update(JSON.stringify(key)).digest('hex')
+      rows.set(id,{view,handle,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'})
     }
   }
   return rows

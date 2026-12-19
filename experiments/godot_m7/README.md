@@ -4,9 +4,9 @@
 
 [造型比较页](art/index.html) · [概念原图](art/styles.png) · [M7.1 桌面窗口](window/README.md) · [M7.2 双人样例](duo/README.md)
 
-## 换机接续 · M7.11 双列布局与个人外观
+## 换机接续 · M7.12 贴右单列与可选项目视图
 
-[双列 10 人回放图](figure/orca-grid.png)与[操作说明](figure/README.md#m711-双列布局与个人外观)。Ctrl + 中键切换单列或双列，Shift + 左键只切换当前角色外观。Windows 实时窗口偶发长帧已记入技术设计，暂缓排查。
+[单列 11 人回放图](figure/orca-fit.png)与[操作说明](figure/README.md)。默认单列，桌面可用高度不够时才翻页。可选 `--projects` 按项目分组，支持主动展开和保存外观。Windows 实时窗口偶发长帧已记入技术设计，暂缓排查。
 
 ### M7.10 Orca 实时角色
 

@@ -31,6 +31,8 @@ var cache_hits := 0
 var test_point := Vector2(-1,-1)
 var columns := 1
 var rows := 1
+var reflow: Callable
+var seat_height := 180
 
 func setup(root: Window, args: PackedStringArray) -> bool:
 	if OS.get_name() != "Windows":
@@ -92,12 +94,20 @@ func layout() -> void:
 	last_area = DisplayServer.screen_get_usable_rect(screen)
 	last_dpi = DisplayServer.screen_get_dpi(screen)
 	var scale := last_dpi/96. if last_dpi > 0 else 1.
-	var height := mini(roundi(logical_height*scale),floori(last_area.size.y/float(rows)))
+	seat_height = maxi(1,roundi(logical_height*scale))
+	if reflow.is_valid():
+		reflow.call()
+	else:
+		place()
+
+func place() -> void:
+	invalidate()
+	var height := mini(seat_height,floori(last_area.size.y/float(rows)))
 	window.size = Vector2i(roundi(height*136./180.)*columns,height*rows)
 	window.position = Vector2i(last_area.end.x-window.size.x,
 		last_area.position.y+floori((last_area.size.y-window.size.y)*.5))
 	next_layout = Time.get_ticks_msec()+750
-	print("OVERLAY screen=",screen," dpi=",last_dpi," area=",last_area," size=",window.size)
+	print("OVERLAY screen=",window.current_screen," dpi=",last_dpi," area=",last_area," size=",window.size)
 
 func local_pointer() -> Vector2i:
 	# Tests substitute a local pointer without moving the system cursor.

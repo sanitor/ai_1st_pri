@@ -1,8 +1,24 @@
-# M7.11 双列布局与个人外观
+# M7.12 贴右单列与可选项目视图
+
+运行 `python run.py --orca --blue`。默认单列靠右。按显示器可用高度除以单个座位的实际像素高度向下取整，扣除任务栏，至少显示一人。角色大小由当前缩放决定。单列放得下全部角色时不分页，中键不翻页。只有放不下时才分页，增加会话不会自动加宽窗口。窗口缩放、DPI 或工作区变化后重算容量。
+
+本机工作区高 1528 px，150% 缩放。每人 270 px 时可放 5 人，每人 135 px 时可放 11 人。[11 人单列模拟回放](orca-fit.png)已核对翻页、缩小后自动合并和恢复原尺寸。
+
+### 可选的项目视图
+
+用 `python run.py --orca --blue --projects` 启动。默认每个项目占一行，按 repoId 区分同名项目。旧数据缺少 repoId 时回退到原始 repo，再回退到工作区。收起时优先展示需要关注、工作中、其他已连接和未连接的成员。展开期间保留代表，直到收起或代表离开。
+
+- 单人项目点角色即可定位。点多人项目向左展开，点击成员定位，点最右侧桌牌收起。仅主动展开的项目占用额外宽度。
+- 项目行高度溢出时中键翻页。展开后中键切换同组的其余成员，每次最多 4 人。Ctrl + 中键翻项目页。
+- Ctrl + 左键切换项目服装，Shift + 左键切换个人造型。只在 `user://orca-appearance.cfg` 保存散列标识及造型选项。项目内新成员继承服装，模拟测试不修改真实偏好。
+
+[展开效果](orca-projects.png)使用模拟会话。实机回放检查同名项目隔离、代表优先级、定位目标、服装共享、个人外观和配置重新加载。
+
+## M7.11 其他布局与个人外观
 
 [双列 10 人实机回放](orca-grid.png) · [紧凑单列回放](orca-replay.png) · [Windows 偶发长帧记录](../../../docs/technical-design.md#m7-已知问题--windows-实时窗口偶发长帧)
 
-沿用下文的 `run.py --orca --blue`。1–5 人按单列贴右显示，6–10 人从右列向左扩展，每列最多 5 人，超过 10 人分页。加入 `--compact` 可从单列模式启动。
+默认单列。仅在手动切换或显式传入 `--grid` 后允许双列。保留 `--compact` 参数兼容之前的启动命令。以下操作用于未开启项目视图的常规模式。
 
 | 操作 | 效果 |
 | --- | --- |
@@ -11,7 +27,7 @@
 | Shift + 左键 | 切换该角色的整套外观，不跳转终端 |
 | 左键 | 定位唯一关联的终端 |
 
-外观按当前会话标识保留，跟随排序、布局和翻页。角色离开快照或关闭预览后清除。这里只使用已有的蓝衣和绿衣两套造型，未接入 Flutter 的持久化衣柜。标签和动作气泡各自按座位定位。回放使用 11 个模拟会话，覆盖首屏的 10 个点击目标、两套独立造型、换列、翻页和末页未连接会话。
+常规模式下外观按当前会话标识保留，跟随排序、布局和翻页。角色离开快照或关闭预览后清除。这里只使用已有的蓝衣和绿衣两套造型，未接入 Flutter 的持久化衣柜。标签和动作气泡各自按座位定位。回放使用 11 个模拟会话，覆盖首屏的 10 个点击目标、两套独立造型、换列、翻页和末页未连接会话。
 
 ## M7.10 Orca 实时角色
 
@@ -31,7 +47,8 @@ Windows 本地实验。准备下文的 Godot、Python 和减面依赖，确保 N
 node --test orca_bridge.test.cjs ../../orca_live/test.cjs
 .\.venv\Scripts\python.exe run.py --orca-integration --blue
 .\.venv\Scripts\python.exe run.py --orca-replay orca-replay.png --blue --compact
-.\.venv\Scripts\python.exe run.py --orca-replay orca-grid.png --blue
+.\.venv\Scripts\python.exe run.py --orca-replay orca-grid.png --blue --grid
+.\.venv\Scripts\python.exe run.py --orca-replay orca-projects.png --blue --projects
 .\.venv\Scripts\python.exe run.py --orca-check --blue
 ```
 

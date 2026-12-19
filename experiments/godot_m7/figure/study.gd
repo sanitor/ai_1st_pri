@@ -356,7 +356,8 @@ func start() -> void:
 			live = preload("res://orca_live.gd").new()
 			live.setup(self,args)
 			if live.replay:
-				await preload("res://orca_replay.gd").new().run(self,live,args[args.find("--orca-replay")+1])
+				var replay = preload("res://project_replay.gd") if live.projects else preload("res://orca_replay.gd")
+				await replay.new().run(self,live,args[args.find("--orca-replay")+1])
 				return
 		root.window_input.connect(handle)
 		playing = true
@@ -1128,13 +1129,12 @@ func add_ssao() -> void:
 	pass_node.material_override = ao_material
 	root.add_child(pass_node)
 
-func build_class(count: int, columns: int, rows: int) -> Array:
-	var students := []
+func build_class(count: int, columns: int, rows: int, students: Array = []) -> Array:
 	var height := FRONT_VIEW.z*rows
 	camera.fov = rad_to_deg(2*atan(height/(2*FRONT_VIEW.w)))
 	ao_material.set_shader_parameter("view_height",height)
 	var origin := figure.position
-	for i in count:
+	for i in range(students.size(),count):
 		var student: Node3D = figure if i == 0 else figure.duplicate()
 		if i > 0:
 			root.add_child(student)

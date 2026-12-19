@@ -1,10 +1,10 @@
 // One request per child process. No HTTP listener, terminal handles or prompt text on stdout.
 const {snapshot,focus}=require('../../orca_live/server.cjs')
 
-function seat({view:{id,workspace,agent,state,attention,linked}}){
+function seat({projectId,projectName,view:{id,workspace,agent,state,attention,linked}}){
   const mode=!linked?'wait':state==='failed'?'error':state==='working'?'write':
     state==='waiting_user'?'wait':state==='completed'&&attention?'done':'idle'
-  return {id,workspace,agent,mode,linked}
+  return {id,workspace,agent,mode,linked,projectId,projectName,attention:linked&&attention}
 }
 
 async function request(id,run){
