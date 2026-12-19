@@ -90,7 +90,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rebuild", action="store_true", help="regenerate dense.bin")
     parser.add_argument("--blue", action="store_true", help="preview the blue outfit (C toggles)")
+    parser.add_argument("--compact",action="store_true",help="one column of five Orca seats per page")
+    parser.add_argument("--orca-replay",type=Path,help="test synthetic seats and save a transparent PNG")
+    parser.add_argument("--orca-integration",action="store_true",help="run isolated Godot-to-Node focus checks without Orca")
+    parser.add_argument("--orca", action="store_true", help="live Windows preview with Orca sessions")
+    parser.add_argument("--orca-frames",type=int,help="frame count for --orca-check (default 300)")
+    parser.add_argument("--orca-check", action="store_true", help="check live polling without switching terminals")
     parser.add_argument("--overlay", action="store_true", help="Windows desktop probe, right click to exit")
+    parser.add_argument("--driver",choices=("vulkan","d3d12"),default="vulkan")
+    parser.add_argument("--gpu-index", type=int, help="override automatic Windows display GPU selection")
+    hit = parser.add_mutually_exclusive_group()
+    hit.add_argument("--polygon", action="store_true", help="legacy region clipping when the cursor is near")
+    hit.add_argument("--layered", action="store_true", help="Windows UpdateLayeredWindow experiment (build_layered.py)")
+    hit.add_argument("--async-hit", action="store_true", help="experimental asynchronous pointer alpha for --overlay")
+    hit.add_argument("--point-hit", action="store_true", help="experimental pointer alpha sampling for --overlay")
+    parser.add_argument("--always-precise", action="store_true", help="keep per-frame overlay masks even far from pointer")
     parser.add_argument("--monitor", type=int, help="zero-based monitor for --overlay (defaults to primary)")
     parser.add_argument("--lod", choices=("auto","50000","15000","5000"),
                         help="auto selects 15k or 5k by viewport height, or choose a fixed budget")
@@ -106,6 +120,32 @@ def main():
         actions.add_argument(f"--export-{mode}", dest="export", action="store_const", const=mode,
                              help=f"render {mode} previews with img2webp")
     args = parser.parse_args()
+    if args.driver == "d3d12" and args.async_hit:
+        parser.error("Godot 4.5.1 D3D12 async readback failed on this machine. Use --point-hit.")
+    if args.compact and not (args.orca or args.orca_replay or args.orca_check or args.orca_integration):
+        parser.error("--compact requires Orca mode")
+    if args.orca_frames is not None and (not args.orca_check or args.orca_frames < 1):
+        parser.error("--orca-frames requires --orca-check and a positive count")
+    if args.orca_integration:
+        if args.orca or args.orca_check or args.orca_replay or args.pose or not shutil.which("node"):
+            parser.error("Isolated integration requires Node and no other Orca or pose flags")
+        args.overlay = True
+    if args.orca_replay:
+        if args.orca or args.orca_check or args.pose:
+            parser.error("Replay does not use live sessions or manual poses")
+        args.overlay = True
+    if args.orca or args.orca_check:
+        args.overlay = True
+        if args.pose or not shutil.which("node") or not shutil.which("orca"):
+            parser.error("Live mode requires Node, Orca and no manual pose")
+    if args.gpu_index is not None and args.gpu_index < 0:
+        parser.error("--gpu-index must be nonnegative")
+    if args.polygon and not args.overlay:
+        parser.error("--polygon requires --overlay")
+    if (args.point_hit or args.async_hit or args.layered) and (not args.overlay or args.always_precise):
+        parser.error("alternative hit modes require --overlay without --always-precise")
+    if args.always_precise and not args.overlay:
+        parser.error("--always-precise requires --overlay")
     if args.monitor is not None and not args.overlay:
         parser.error("--monitor requires --overlay")
     if args.overlay:
@@ -119,10 +159,13 @@ def main():
         (HERE / name).stat().st_mtime_ns > MODEL.stat().st_mtime_ns for name in SOURCES
     ):
         subprocess.run([sys.executable, "build.py", "128"], cwd=HERE, check=True)
-    driver = "metal" if sys.platform == "darwin" else "vulkan"
+    driver = "metal" if sys.platform == "darwin" else args.driver
     command = [engine, "--path", str(HERE), "--rendering-method", "mobile",
                "--rendering-driver", driver, "--audio-driver", "Dummy"]
     study = ["-s", "study.gd", "--", "--perspective"]
+    if args.overlay or args.gpu_index is not None:
+        from display_gpu import gpu_args
+        command += gpu_args(engine,args.gpu_index,args.driver)
     if args.lod:
         levels = ("15000","5000") if args.lod == "auto" else (args.lod,)
         inputs = (MODEL, HERE / "lod.mjs", HERE / "package-lock.json")
@@ -159,6 +202,26 @@ def main():
         study.append(f"--{args.pose}")
     if args.overlay:
         study.append("--overlay")
+        if args.compact:
+            study.append("--compact")
+        if args.orca_replay:
+            study.extend(["--orca-replay",str(args.orca_replay.resolve())])
+        if args.orca_integration:
+            study.extend(["--orca-node",shutil.which("node"),"--orca-integration"])
+        if args.orca or args.orca_check:
+            study.extend(["--orca-node",shutil.which("node")])
+            if args.orca_check:
+                study.append("--orca-check")
+                if args.orca_frames:
+                    study.extend(["--audit-frames",str(args.orca_frames)])
+        if args.layered:
+            study.append("--layered")
+        if args.async_hit or not (args.layered or args.point_hit or args.polygon or args.always_precise):
+            study.append("--point-hit" if args.driver == "d3d12" else "--async-hit")
+        if args.point_hit:
+            study.append("--point-hit")
+        if args.always_precise:
+            study.append("--always-precise")
         if args.monitor is not None:
             study.extend(["--monitor", str(args.monitor)])
         return subprocess.call(command + ["--resolution", "136x180"] + study)

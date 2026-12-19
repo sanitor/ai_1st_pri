@@ -4,9 +4,17 @@
 
 [造型比较页](art/index.html) · [概念原图](art/styles.png) · [M7.1 桌面窗口](window/README.md) · [M7.2 双人样例](duo/README.md)
 
-## 换机接续 · M7.9 Windows 桌面窗口
+## 换机接续 · M7.11 双列布局与个人外观
 
-[运行与验证范围](figure/README.md#m79-windows-桌面窗口预研)。在 figure 目录运行 `python run.py --overlay --blue` 预览右侧透明置顶角色，左键托腮、滚轮缩放、右键退出。Windows 原生区域与透明掩码已在单屏 150% 缩放下核对。系统全屏窗口覆盖了测试位置，桌面点击路由和混合 DPI 多屏待复测。
+[双列 10 人回放图](figure/orca-grid.png)与[操作说明](figure/README.md#m711-双列布局与个人外观)。Ctrl + 中键切换单列或双列，Shift + 左键只切换当前角色外观。Windows 实时窗口偶发长帧已记入技术设计，暂缓排查。
+
+### M7.10 Orca 实时角色
+
+在 figure 下运行 `python run.py --orca --blue`。查看[接入与验证说明](figure/README.md#m710-orca-实时角色)和[五种动作回放](figure/orca-replay.png)。真实状态已读通，点击定位已用隔离的模拟终端验证。实时轮询仍偶发 GPU 同步长帧，详见[验证记录](figure/README.md#验证)。
+
+### M7.9 Windows 桌面窗口
+
+[运行与验证范围](figure/README.md#m79-windows-桌面窗口预研)。在 figure 目录运行 `python run.py --overlay --blue` 预览右侧透明置顶角色，左键托腮、滚轮缩放、右键退出。默认匹配屏幕显卡并使用异步指针采样。[逐帧诊断](figure/README.md#30-帧目标与逐帧诊断)定位了混合显卡呈现等待，20 人切换指针 60 秒实测 30.000 FPS。另有[指针采样与多人透明窗口实验](figure/README.md#指针采样与多人透明窗口)和[20 人视口原图](figure/overlay-20.png)。[窗口短测](figure/README.md#桌面窗口开销)记录了两种情况下的 CPU、GPU 和帧率。Windows 原生区域与透明掩码已在单屏 150% 缩放下核对。[Windows 原生分层窗口](figure/README.md#windows-原生分层窗口)已完成独立编译、位图核对和单人、20 人短测。系统全屏窗口覆盖了测试位置，桌面点击路由和混合 DPI 多屏待复测。
 
 ### M7.8 减面与同屏短测
 

@@ -8,7 +8,7 @@ const port=8766
 const host='127.0.0.1:'+port
 const origin='http://'+host
 async function orca(...args){
-  const {stdout}=await exec('orca',[...args,'--json'],{timeout:6000,maxBuffer:16*1024*1024})
+  const {stdout}=await exec('orca',[...args,'--json'],{windowsHide:true,timeout:10000,maxBuffer:16*1024*1024})
   const data=JSON.parse(stdout)
   if(!data.ok||!data.result)throw Error('Orca unavailable')
   return data.result
@@ -29,21 +29,21 @@ function combine(worktrees,terminals){
     for(const a of w.agents){
       if(!w.worktreeId||!a.paneKey)continue
       const id=createHash('sha256').update(JSON.stringify([w.worktreeId,a.paneKey])).digest('hex')
-      const matches=terminals.filter(t=>t.connected&&!t.orphaned&&t.worktreeId===w.worktreeId&&
+      const matches=terminals.filter(t=>t.connected===true&&t.orphaned!==true&&t.tabId&&t.leafId&&t.worktreeId===w.worktreeId&&
         t.tabId+':'+t.leafId===a.paneKey)
-      const handle=matches.length===1?matches[0].handle:null
+      const handle=!rows.has(id)&&matches.length===1&&typeof matches[0].handle==='string'?matches[0].handle:null
       const status=state(a)
       const repo=typeof w.repo==='string'?w.repo.split(/[\\/]/).pop():''
       const view={id,agent:a.agentType||'agent',workspace:[repo,w.displayName].filter(Boolean).join(' · ')||'未命名工作区',
         state:status,linked:!!handle,attention:status==='waiting_user'||status==='failed'||
         (status==='completed'&&!!w.unread)}
-      rows.set(id,{view,handle})
+      rows.set(id,{view,handle,worktreeId:w.worktreeId})
     }
   }
   return rows
 }
-async function snapshot(){
-  const [w,t]=await Promise.all([orca('worktree','ps'),orca('terminal','list')])
+async function snapshot(run=orca){
+  const [w,t]=await Promise.all([run('worktree','ps'),run('terminal','list')])
   return combine(w.worktrees,t.terminals)
 }
 async function focus(id,load=snapshot,run=orca){
@@ -52,7 +52,10 @@ async function focus(id,load=snapshot,run=orca){
     if(!row?.handle)return false
     try{
       const receipt=await run('terminal','switch','--terminal',row.handle)
-      if(receipt.navigated===true)return true
+      const target=Object.hasOwn(receipt,'focus')?receipt.focus:receipt
+      if(target?.navigated===true&&
+        (!Object.hasOwn(target,'handle')||target.handle===row.handle)&&
+        (!Object.hasOwn(target,'worktreeId')||target.worktreeId===row.worktreeId))return true
     }catch{ /* Resolve the pane again after a stale handle. */ }
   }
   return false
@@ -92,4 +95,4 @@ const server=http.createServer(async(req,res)=>{
   }catch{send(503,'{"error":"unavailable"}')}
 })
 if(require.main===module)server.listen(port,'127.0.0.1',()=>console.log(origin))
-module.exports={combine,focus,server}
+module.exports={combine,focus,snapshot,server}

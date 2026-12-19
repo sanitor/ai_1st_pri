@@ -7,8 +7,10 @@ const SHOULDER := Vector3(-.72,3.57,-.18)
 var tip: Vector3
 const NECK := Vector3(0,3.85,.17)
 var figure := Node3D.new()
+var live: RefCounted
 var overlay: RefCounted
 var profile_overlay := false
+var classmates := []
 const Rig := preload("res://student_rig.gd")
 var rig := Rig.new()
 var blue := false
@@ -54,6 +56,10 @@ var phase := 0.0
 var perspective := false
 var ao_material: ShaderMaterial
 var clay := ShaderMaterial.new()
+
+func _finalize() -> void:
+	if live:
+		live.shutdown()
 
 func _initialize() -> void:
 	call_deferred("start")
@@ -146,6 +152,13 @@ func select_lod(model: String) -> void:
 	parts.grip.set_blend_shape_value(0,spread)
 	wrist_points = levels[model][1]
 	open_wrist_points = levels[model][2]
+	if live:
+		for student in classmates:
+			var nodes: Dictionary = student[0]
+			var amount: float = nodes.grip.get_blend_shape_value(0)
+			for id in meshes:
+				nodes[id].mesh = meshes[id]
+			nodes.grip.set_blend_shape_value(0,amount)
 	current_lod = model
 
 func choose_lod(height: int) -> void:
@@ -158,7 +171,7 @@ func choose_lod(height: int) -> void:
 		select_lod(LOD_FINE)
 
 func resize_lod() -> void:
-	choose_lod(root.get_visible_rect().size.y)
+	choose_lod(root.get_visible_rect().size.y/(overlay.rows if overlay else 1))
 	root.title = "AI 一小  ·  %s  ·  L 切档  ·  C 换装  ·  W 托腮  ·  D 成功" % [
 		("自动 " if lod_override.is_empty() else "固定 ")+current_lod.trim_prefix("lod")]
 
@@ -255,6 +268,8 @@ func start() -> void:
 		add_ssao()
 	bubble.visible = false
 	root.add_child(bubble)
+	if overlay:
+		overlay.bubble = bubble
 	for mode in PREVIEWS:
 		if args.has("--"+mode):
 			raised_mode = PREVIEWS[mode]
@@ -272,6 +287,9 @@ func start() -> void:
 	if overlay:
 		if args.has("--profile-overlay"):
 			profile_overlay = true
+			if overlay.columns > 1:
+				var count := int(args[args.find("--students")+1])
+				classmates = build_class(count,overlay.columns,overlay.rows)
 			RenderingServer.frame_post_draw.connect(overlay.measure_region)
 		else:
 			RenderingServer.frame_post_draw.connect(overlay.update_region)
@@ -334,8 +352,17 @@ func start() -> void:
 		root.title = "AI 一小  ·  C 换装  ·  W 托腮  ·  D 成功  ·  I 空闲  ·  E 出错  ·  Space 暂停"
 		if levels.size() > 1:
 			resize_lod()
+		if args.has("--orca-node") or args.has("--orca-replay"):
+			live = preload("res://orca_live.gd").new()
+			live.setup(self,args)
+			if live.replay:
+				await preload("res://orca_replay.gd").new().run(self,live,args[args.find("--orca-replay")+1])
+				return
 		root.window_input.connect(handle)
 		playing = true
+		if live and not live.fixture.is_empty():
+			await preload("res://orca_integration.gd").new().run(self,live)
+			return
 		if overlay and args.has("--profile-overlay"):
 			await overlay.profile(self)
 
@@ -944,21 +971,32 @@ func check_rest() -> void:
 
 func _process(dt: float) -> bool:
 	if playing:
-		if profile_overlay:
+		if live:
+			live.tick(self,dt)
+		elif profile_overlay:
 			var start := Time.get_ticks_usec()
-			advance(dt)
+			if classmates.is_empty():
+				advance(dt)
+			else:
+				phase += dt
+				animate_class(classmates,phase)
 			overlay.motion.append(Time.get_ticks_usec()-start)
 		else:
 			advance(dt)
 	return false
 
 func handle(event: InputEvent) -> void:
+	if profile_overlay:
+		return
 	if overlay and event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_RIGHT:
 				quit()
-			MOUSE_BUTTON_LEFT:
-				toggle_mode(Mode.WAIT)
+			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
+				if live:
+					live.click(self,event)
+				elif event.button_index == MOUSE_BUTTON_LEFT:
+					toggle_mode(Mode.WAIT)
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				overlay.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		return
@@ -1090,15 +1128,8 @@ func add_ssao() -> void:
 	pass_node.material_override = ao_material
 	root.add_child(pass_node)
 
-func measure_class(count: int) -> void:
-	# Shared meshes and atlas, independent materials, joints and writing phase.
+func build_class(count: int, columns: int, rows: int) -> Array:
 	var students := []
-	var columns := mini(5,count)
-	var rows := ceili(float(count)/columns)
-	var size := Vector2i(columns*136,rows*180)
-	root.content_scale_size = size
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	var height := FRONT_VIEW.z*rows
 	camera.fov = rad_to_deg(2*atan(height/(2*FRONT_VIEW.w)))
 	ao_material.set_shader_parameter("view_height",height)
@@ -1123,22 +1154,40 @@ func measure_class(count: int) -> void:
 		var y := (rows-1)*.5-floorf(float(i)/columns)
 		student.position = origin+camera.basis.x*(x*FRONT_VIEW.z*136./180.)+camera.basis.y*(y*FRONT_VIEW.z)
 		students.append([nodes,skeleton])
+	return students
+
+func use_student(student: Array) -> void:
+	parts = student[0]
+	rig = student[1]
+	clay = parts.eyes.material_override
+	hair_material = parts.hair.material_override
+	shirt_material = parts.shirt.material_override
+	collar_material = parts.collar.material_override
+	neck_material = parts.neck.material_override
+	palm_material = parts.grip.material_override
+	paper_material = parts.book.material_override
+	face_material = parts.head.material_override
+
+func animate_class(students: Array, seconds: float) -> void:
+	for i in students.size():
+		use_student(students[i])
+		write_pose(seconds+i*13./30.)
+
+func measure_class(count: int) -> void:
+	# Shared meshes and atlas, independent materials, joints and writing phase.
+	var columns := mini(5,count)
+	var rows := ceili(float(count)/columns)
+	var size := Vector2i(columns*136,rows*180)
+	root.content_scale_size = size
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var students := build_class(count,columns,rows)
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var samples := PackedFloat64Array()
 	var previous := Time.get_ticks_usec()
 	for frame in 192:
-		for i in count:
-			parts = students[i][0]
-			rig = students[i][1]
-			clay = parts.eyes.material_override
-			shirt_material = parts.shirt.material_override
-			collar_material = parts.collar.material_override
-			neck_material = parts.neck.material_override
-			palm_material = parts.grip.material_override
-			paper_material = parts.book.material_override
-			face_material = parts.head.material_override
-			write_pose((frame+i*13)/30.)
+		animate_class(students,frame/30.)
 		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()
 		if frame >= 48:

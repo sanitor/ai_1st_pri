@@ -1,4 +1,49 @@
-# M7.9 Windows 桌面窗口预研
+# M7.11 双列布局与个人外观
+
+[双列 10 人实机回放](orca-grid.png) · [紧凑单列回放](orca-replay.png) · [Windows 偶发长帧记录](../../../docs/technical-design.md#m7-已知问题--windows-实时窗口偶发长帧)
+
+沿用下文的 `run.py --orca --blue`。1–5 人按单列贴右显示，6–10 人从右列向左扩展，每列最多 5 人，超过 10 人分页。加入 `--compact` 可从单列模式启动。
+
+| 操作 | 效果 |
+| --- | --- |
+| Ctrl + 中键 | 在单列和双列间切换，保持鼠标所指的会话在当前页 |
+| 中键 | 循环翻页 |
+| Shift + 左键 | 切换该角色的整套外观，不跳转终端 |
+| 左键 | 定位唯一关联的终端 |
+
+外观按当前会话标识保留，跟随排序、布局和翻页。角色离开快照或关闭预览后清除。这里只使用已有的蓝衣和绿衣两套造型，未接入 Flutter 的持久化衣柜。标签和动作气泡各自按座位定位。回放使用 11 个模拟会话，覆盖首屏的 10 个点击目标、两套独立造型、换列、翻页和末页未连接会话。
+
+## M7.10 Orca 实时角色
+
+Windows 本地实验。准备下文的 Godot、Python 和减面依赖，确保 Node 和 Orca CLI 在 PATH 中且 Orca 已启动。在本目录运行下列命令。
+
+```powershell
+.\.venv\Scripts\python.exe run.py --orca --blue
+```
+
+左键点角色定位终端，悬停显示序号、状态、工作区和 Agent 类型，滚轮调整大小，右键退出。布局与翻页见上表。保留原座位的相对顺序，每个角色独立维护动作进度。工作中写字，等待或阻塞时托腮，未读完成举笔亮灯，已读完成或空闲时休息，中断时出现乱线气泡。无唯一连接时托腮并禁用跳转。普通 `--overlay` 仍只播放本地动作。
+
+[实时控制器](orca_live.gd)在后台线程调用[本地桥接脚本](orca_bridge.cjs)，复用[Orca 快照与定位](../../orca_live/server.cjs)，不启动 HTTP 服务。完成后间隔 2.5 秒刷新，读取失败时保留角色、显示离线、禁止跳转并在 5 秒后重试。不保存会话信息，不向 Godot 传递终端句柄、提示词或回复。仅左键触发定位，执行前重新解析原座位。新旧回执均检查导航结果和返回的标识，失败后最多重新解析并再试一次。
+
+### 验证
+
+```powershell
+node --test orca_bridge.test.cjs ../../orca_live/test.cjs
+.\.venv\Scripts\python.exe run.py --orca-integration --blue
+.\.venv\Scripts\python.exe run.py --orca-replay orca-replay.png --blue --compact
+.\.venv\Scripts\python.exe run.py --orca-replay orca-grid.png --blue
+.\.venv\Scripts\python.exe run.py --orca-check --blue
+```
+
+[五种动作回放图](orca-replay.png)来自模拟数据。回放检查顺序变化、翻页、离线、无连接、空列表和点击目标，不调用 Orca。[隔离联调](orca_integration.gd)通过 Godot 窗口输入信号发起点击，使用后台线程、Node 子进程和实际的座位解析及回执校验函数。[模拟终端](orca_fixture.cjs)替代所有 Orca 命令，不移动系统指针。点击时校验最近绘制的座位身份、尺寸和该像素的透明度。刷新中点击会保留原会话，重复点击不覆盖目标。原会话已失效时取消跳转。测试覆盖透明角落、无连接、排序变化、旧句柄重试、回执不符、同人数换人、离线和重连。真实跨应用点击和前台窗口恢复仍需实测。
+
+`--orca-check` 只读真实快照，不切换终端。可加 `--orca-frames 1800` 延长到约一分钟。从首份快照到达时开始，记录首帧、P99、最慢帧及超过 50 ms 的帧数。LIVE 日志中 poll 属于 tick，draw 表示 frame_pre_draw 至 frame_post_draw，tail 包含窗口处理及后续等待。监测时间单位为毫秒。
+
+单屏 150% 缩放、3 个 Agent、2 个可定位。Intel 核显 Vulkan 的 900 帧实测为 30.00 FPS，最慢 51 ms。重复启动仍观察到 476–492 ms 的偶发长帧，其中一次 488 ms 帧里轮询不足 1 ms，绘制段 487 ms。CDB 采样捕获 Intel Vulkan 驱动等待 GPU 同步。此前 20 人固定场景达标不能代表实时窗口消除了长帧，触发等待的具体原因未定。
+
+仅作对照可加 `--driver d3d12`。本机 Godot 4.5.1 的 D3D12 异步读回触发 0x80070057 并退出，启动器禁用该组合，D3D12 改用同步指针采样。1800 帧真实轮询测得 29.79 FPS，P99 为 34 ms，仍有一次 491 ms 长帧。保留 Vulkan 为默认后端。
+
+## M7.9 Windows 桌面窗口预研
 
 在本目录按下文准备 Python、Godot 和减面依赖，然后运行以下命令。预览仅使用本地动作，不读取 Agent 数据或更改开机启动设置。
 
@@ -10,17 +55,107 @@
 
 窗口默认按主屏可用区靠右、垂直居中。可加 `--monitor 0` 指定从 0 开始的显示器编号。窗口不主动取得键盘焦点。鼠标指向角色时，左键切换写字和托腮，滚轮缩放，右键退出。可用 `--done`、`--idle` 或 `--error` 指定初始动作。逻辑高度默认 180，按所在屏幕 DPI 转为实际像素，自动选择 1.5 万或 5 千面。
 
-[窗口实验](windows_overlay.gd)每帧读取本窗口的透明通道，把 Alpha 至少为 32/255 的连续区间组成窗口区域。Godot 的 [Windows 实现](https://github.com/godotengine/godot/blob/4.5.1-stable/platform/windows/display_server_windows.cpp#L1845-L1868) 用奇偶填充生成原生区域，因此桌腿间隙和气泡可以分离。区域也会裁掉低透明度的阴影。还需评估逐帧回读和更新窗口区域的常驻开销。
+### 30 帧目标与逐帧诊断
+
+桌面预览默认用异步指针采样，窗口外停止读回。启动器通过 Windows 查询当前显示适配器，与 Godot 自己列出的 Vulkan 设备名称匹配。仅在单一活动适配器且名称唯一时自动选择，其他情况沿用引擎选择。结果按后端缓存在 `.godot/display_gpu_<driver>.json`，换驱动后若顺序变化可删除缓存重测。可用 `--gpu-index N` 覆盖，这台机器 #0 是 RTX 3050 Ti，#1 是直接连接内屏的 Intel Iris Xe。普通模型预览和发布入口未改。
+
+```powershell
+.\.venv\Scripts\python.exe overlay_bench.py --students 20 --async-hit --cycle --trace .godot/auto.csv --seconds 60
+.\.venv\Scripts\python.exe overlay_bench.py --students 20 --async-hit --cycle --trace .godot/discrete.csv --seconds 20 --gpu-index 0
+```
+
+`--cycle` 每 2 秒在窗外、头部和透明角落间模拟移动，不操作系统鼠标。去掉 `--seconds` 可按 30、60、不限帧、30 分段排查。命中测试脚本仍保留无参数的旧多边形基线，复测当前预览需给 overlay_bench.py 加 `--async-hit`。每轮预热 1.5 秒，记录到完整帧结束。以下均为同机 Vulkan、关闭垂直同步、每人 1.5 万面。单人 204 × 270，多人 680 × 720。
+
+| 逐帧数据 | 帧数 | 平均 FPS | 帧间隔 P99 | 最长帧 | 超过 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [独显 20 人切换 20 秒](profiles/rtx20.csv) | 492 | 24.462 | 403.89 ms | 429.96 ms | 11 |
+| [核显 20 人切换 60 秒](profiles/cycle60.csv) | 1801 | 30.000 | 34.55 ms | 35.23 ms | 0 |
+| [核显 20 人固定指针 60 秒](profiles/async60.csv) | 1800 | 30.000 | 34.47 ms | 34.92 ms | 0 |
+| [核显单人切换 15 秒](profiles/solo.csv) | 451 | 30.000 | 33.68 ms | 33.88 ms | 0 |
+
+[逐帧计时](frame_trace.gd)按相邻 process_frame 的墙钟间隔计算，CSV 用微秒。其后四段分别从 process_frame 到 frame_pre_draw、到 frame_post_draw、窗口处理、到下一个 process_frame。最后一段含限帧等待和其他引擎工作。末两列是视口 CPU/GPU 计时，可与上述区间重叠，不应相加。这些是引擎帧间隔，未测量屏幕实际扫描输出。
+
+独显组的 11 次长帧均落在绘制段，单帧 379–430 ms，合计超出 33.33 ms 预算 4.08 秒。另一次在独显上用 CDB 对本次实验的 Godot 主线程采样，两次捕获 NVIDIA nvoglv64 → DXGI → D3D11 / Intel igd10um64xe → NtGdiDdDDIWaitForSynchronizationObjectFromCpu。结合内屏连接和换卡对照，长停顿定位在混合显卡呈现路径的同步等待。底层驱动为何等待仍未确认。切 D3D12 也观察到长帧。核显组 20 人切换时 GPU 视口中位 12.22 ms，窗口回调中位 0.074 ms。系统全屏窗口覆盖了桌面，仍需在可见桌面复验。
+
+另一个独立问题是窗口多边形裁剪，在同一核显上强制每帧更新时单人约 13.85 FPS、20 人约 7.55 FPS。用 `run.py --overlay --polygon` 对照[原窗口实验](windows_overlay.gd)。进入窗口外扩 96 逻辑像素的矩形后启用精确区域，离开外扩 144 逻辑像素的矩形后取消裁剪并开启整窗鼠标穿透。远处只检查指针和窗口布局，不再读回画面或生成轮廓。快速跳入并立刻点击可能早于下一帧的恢复。加 `--always-precise` 可固定精确区域做对照。桌面预览关闭垂直同步，保留 30 帧上限。
+
+精确模式每帧读取本窗口的透明通道，把 Alpha 至少为 32/255 的连续区间组成窗口区域。Godot 的 [Windows 实现](https://github.com/godotengine/godot/blob/4.5.1-stable/platform/windows/display_server_windows.cpp#L1845-L1868) 用奇偶填充生成原生区域，因此桌腿间隙和气泡可以分离。区域也会裁掉低透明度的阴影。切换时极淡阴影可能有差异。
 
 ![蓝衣角色在 150% 缩放下的透明视口原图，204 × 270，系统合成前](overlay-blue.png)
 
 ### 本机验证范围
 
-Windows 单屏 2560 × 1600，工作区 2560 × 1528，144 DPI（150%）。小窗口为 102 × 135，常规窗口为 204 × 270，分别命中 5 千和 1.5 万面档。[自动检查](audit_windows.py)核对窗口位置、置顶、免激活、DPI、四个阶段的原生区域和逐像素透明掩码。24 个抽样点覆盖透明角落、头部、桌面、桌腿、腿间空隙和气泡出现与消失。测试不移动指针、不发送点击、不截取其他应用画面。
+Windows 单屏 2560 × 1600，工作区 2560 × 1528，144 DPI（150%）。小窗口为 102 × 135，常规窗口为 204 × 270，分别命中 5 千和 1.5 万面档。[自动检查](audit_windows.py)核对窗口位置、置顶、免激活、DPI、八个阶段的远近切换。六个精确阶段逐像素比对透明掩码，36 个抽样点覆盖透明角落、头部、桌面、桌腿、腿间空隙和气泡出现与消失。测试不移动指针、不发送点击、不截取其他应用画面。
 
-四个阶段均被系统全屏窗口覆盖，`WindowFromPoint` 未能验证桌面路由。真实点击穿透、系统合成后的透明效果及混合 DPI 多屏仍待实测。看到 `INCOMPLETE` 时不能据此判定相应项目已通过。
+两个远离阶段确认原生裁剪已解除、未读回画面（不含审计取样），窗口对 WM_NCHITTEST 返回 HTTRANSPARENT。相同姿势切换前后视口 RGBA 一致。六个精确阶段均被系统全屏窗口覆盖，`WindowFromPoint` 未能验证桌面路由。真实点击穿透、系统合成后的透明效果及混合 DPI 多屏仍待实测。看到 `INCOMPLETE` 时不能据此判定相应项目已通过。
 
 ### 桌面窗口开销
+
+下列早期短测使用 RTX 3050 Ti。复现时本机需加 `--gpu-index 0`。
+
+在自动 LOD 检查后，分别运行 `python overlay_bench.py` 和 `python overlay_bench.py --far`。两组在窗口内和窗口外 256 逻辑像素处模拟指针位置，不移动实际鼠标。蓝衣写字 204 × 270，预热 3 秒，计时 18 秒，CPU 以一个逻辑核为 100%。
+
+| 模拟位置 | 帧/秒 | CPU | 工作集 MiB | GPU 最忙引擎 | 区域回调中位数 | 读回 / 提交次数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 靠近 | 20.36 | 79.69% | 327.9 | 6.17% | 2.458 ms | 367 / 364 |
+| 远离 | 25.62 | 9.11% | 304.2 | 2.80% | 0.056 ms | 0 / 0 |
+
+远离的另一次测试为 24.10 帧/秒、11.63% 单核。开启垂直同步的远离组在此遮挡环境下仅 6.99 帧/秒，未计入上表。这里测量的是整个进程，无法仅据差值区分窗口消息、驱动和脚本开销。实际桌面未遮挡时仍需复测。
+
+#### 指针采样与多人透明窗口
+
+用 `python run.py --overlay --blue --point-hit` 试用指针模式。窗口外不读回，窗口内仍同步取回整张视口图，只判断当前指针处的 Alpha 是否达到 32/255。命中状态改变时才切换整窗穿透，不再裁剪透明阴影。自动检查额外模拟 7 个指针位置，核对像素与窗口返回的 HTCLIENT 或 HTTRANSPARENT，包括同一位置气泡出现和收回。指针快速移动可能有一帧延迟，跨应用点击未验证。
+
+运行 `python overlay_bench.py --students 20 --point-hit --save sample.png` 保存预热结束时的透明视口。人数可选 1、3、10、20，改用 `--far` 测无读回。多人共用窗口、网格和图集，各自更新骨骼、材质与书写进度。多人仅用于性能实验，尚无独立点击动作。测试固定模拟指针在第一人头部，不改变系统鼠标位置。
+
+| 人数和模式 | 物理像素 | 帧/秒 | CPU 单核 | GPU 最忙引擎 | 工作集 MiB | 动画中位 ms | 读回中位 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 指针 | 204 × 270 | 25.65 | 11.95% | 29.29% | 303.9 | 0.180 | 4.822 |
+| 3 指针 | 408 × 180 | 26.11 | 11.66% | 21.09% | 305.0 | 0.322 | 5.689 |
+| 10 指针 | 680 × 360 | 24.94 | 18.42% | 21.31% | 307.1 | 0.678 | 11.752 |
+| 20 指针 | 680 × 720 | 25.53 | 18.87% | 31.58% | 312.8 | 1.049 | 14.955 |
+| 20 远离 | 680 × 720 | 25.88 | 17.13% | 27.38% | 313.1 | 1.278 | 无 |
+
+单人按 180 逻辑像素，多人按每人 120 逻辑像素，在本机均选 1.5 万面。读回耗时含等待 GPU 的时间，不能直接算作 CPU 运算或预期帧率收益。各组是遮挡环境下的短测。
+
+[20 人单窗透明渲染原图](overlay-20.png)
+
+#### 异步指针采样
+
+用 `python run.py --overlay --blue --async-hit` 试用。用 `python overlay_bench.py --async-hit --students 20` 复测，将人数改为 1 可对照单人。使用 Godot [texture_get_data_async](https://docs.godotengine.org/en/4.5/classes/class_renderingdevice.html#class-renderingdevice-method-texture-get-data-async) 读取整张视口，在最新完成的画面上查询当前指针。下表的请求和回调延迟都取中位数，回调延迟包含多帧排队时间。
+
+| 人数 | 请求耗时 | 回调延迟 | 画面滞后中位 / P95 | 帧/秒 | CPU 单核 | GPU 最忙引擎 | 工作集 MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.058 ms | 66.58 ms | 2 / 2 帧 | 25.62 | 10.99% | 3.61% | 305.5 |
+| 20 | 0.061 ms | 66.62 ms | 2 / 2 帧 | 24.83 | 19.75% | 14.07% | 315.4 |
+
+20 人同步读回的调用耗时为 14.955 ms，异步请求只占用约 0.061 ms，但总帧率和进程 CPU 未显示改善。测试时系统窗口遮挡了桌面，不能由此推断未遮挡时的效果。两种方式传输的图像大小相同。上述为独显早期短测，当前核显复测见前文。
+
+指针进入时没有缓存，先同步取图。离开、尺寸变化和气泡展开程度改变时清空缓存，丢弃过期回调。最多同时等待 5 个请求，画面超过 6 帧或格式不兼容时使用同步采样。10 个异步测试阶段检查当前鼠标坐标、气泡显隐、缩小至 5 千面、移出和重入。气泡显隐最初晚两帧，修正后在两个跳变测试的首帧均命中正确。其他连续运动边缘仍可能滞后，跨应用点击仍待实测。
+
+#### Windows 原生分层窗口
+
+在 Windows x64 上安装 Visual Studio 的 C++ x64 工具和 Windows SDK，使用 Godot 4.5.1。先按上文准备模型。关闭正在使用该 DLL 的预览后，在本目录执行以下命令。
+
+```powershell
+.\.venv\Scripts\python.exe build_layered.py
+.\.venv\Scripts\python.exe audit_windows.py --layered
+.\.venv\Scripts\python.exe overlay_bench.py --layered --students 20
+.\.venv\Scripts\python.exe run.py --overlay --blue --layered
+```
+
+[构建脚本](build_layered.py)让本机 Godot 导出接口头文件，调用 MSVC 编译 [GDExtension](layered.cpp)。所有构建产物放在被忽略的 `.godot/native` 下，清理缓存后需要重建。普通预览不加载扩展。
+
+实验复用 Godot 主窗口及输入循环。每帧同步取回 RGBA，转换为[预乘 BGRA](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-blendfunction)，提交给 UpdateLayeredWindow。沿用 32/255 命中阈值，低于阈值的像素完全透明。依赖 [Windows 分层窗口](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features#layered-windows) 的透明像素命中行为，不设置多边形或整窗穿透。
+
+| 人数 | 像素 | 帧/秒 | CPU 单核 | GPU 最忙引擎 | 工作集 MiB | 读回中位 ms | 转换及提交中位 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 204 × 270 | 26.73 | 11.81% | 32.43% | 304.6 | 4.548 | 0.450 |
+| 20 | 680 × 720 | 25.37 | 23.48% | 38.90% | 316.6 | 13.849 | 2.730 |
+
+本机检查了两档 LOD 和气泡显隐共 4 张提交位图。Python 独立计算预乘 BGRA，整张位图校验值与原生缓冲区一致。24 个透明度抽样点、置顶、免激活、分层属性和无裁剪区域检查通过。系统全屏窗口覆盖了测试区域，未验证最终桌面合成和跨应用点击穿透。该方案移除了逐帧构建窗口轮廓的成本，但鼠标远离时也必须提交图像。20 人时 CPU 高于指针采样，保留作对照，默认策略不变。
+
+#### 早期逐帧和隔帧对照（a311ac5）
 
 先运行上面的自动 LOD 检查，再用 `python overlay_bench.py` 测每帧提交，`python overlay_bench.py --alternate` 测隔帧提交。两组都持续写字，每帧读取透明度并计算轮廓。隔帧提交仅用于测试，会让显示裁剪和点击区域短暂落后于动作。
 
