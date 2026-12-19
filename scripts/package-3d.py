@@ -1,5 +1,7 @@
 """Build and smoke-test the portable 3D Windows x64 ZIP. Run with Python 3.11."""
 import argparse
+import ctypes
+import struct
 import hashlib
 import os
 from pathlib import Path
@@ -54,19 +56,54 @@ def run(args, cwd, markers=()):
         sys.exit(f"Failed check in {cwd}: {args[0]}")
 
 
-def stage(folder, template, node_zip, version):
+def brand_runtime(exe, icon):
+    """Replace the pinned Windows template's GODOT_ICON group in the staged copy."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    begin = kernel.BeginUpdateResourceW
+    begin.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(begin(str(exe), False))
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    def update(kind, name, data):
+        if not kernel.UpdateResourceW(handle, kind, name, 1033, data, len(data)):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    try:
+        raw = icon.read_bytes()
+        group = raw[:6]
+        for i in range(struct.unpack_from("<H", raw, 4)[0]):
+            entry = 6 + 16*i
+            length, offset = struct.unpack_from("<II", raw, entry + 8)
+            update(3, i+1, raw[offset:offset+length])
+            group += raw[entry:entry+12] + struct.pack("<H", i+1)
+        update(14, "GODOT_ICON", group)
+    except BaseException:
+        kernel.EndUpdateResourceW(handle, True)
+        raise
+    if not kernel.EndUpdateResourceW(handle, False):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def stage(folder, template, node_zip, version, editor):
     runtime = folder / "runtime"
     runtime.mkdir(parents=True)
     for pattern in ("*.gd", "*.gdshader", "*.gdshaderinc"):
         for src in APP.glob(pattern):
             shutil.copy2(src, runtime)
-    for name in ("project.godot", "lod5000.bin", "lod15000.bin",
+    for name in ("project.godot", "classroom.svg", "lod5000.bin", "lod15000.bin",
                  "orca_bridge.cjs", "orca_client.cjs", "seat_summary.cjs"):
         shutil.copy2(APP / name, runtime)
+    sys.path.insert(0, str(APP))
+    from run import build_reveal
+    build_reveal(runtime / ".godot")
     # No global class_name scripts. The release template expects this cache.
-    (runtime / ".godot").mkdir()
     (runtime / ".godot/global_script_class_cache.cfg").write_text("list=[]\n", encoding="utf8")
+    icon = folder.parent / "classroom.ico"
+    run([editor, "--headless", "--quit-after", "12", "-s", "tests/build_icon.gd", "--", icon],
+        APP, ("PASS Windows icon",))
     shutil.copy2(template, runtime / "godot.exe")
+    brand_runtime(runtime / "godot.exe", icon)
     with ZipFile(node_zip) as z:
         (runtime / "node.exe").write_bytes(z.read(f"{NODE}/node.exe"))
         (folder / "LICENSE-Node.txt").write_bytes(z.read(f"{NODE}/LICENSE"))
@@ -95,7 +132,7 @@ func _initialize():
     metadata = folder / "version.cs"
     metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{version}.0")]\n'
                         '[assembly: System.Reflection.AssemblyProduct("AI 1st Pri. 3D")]\n', encoding="utf8")
-    run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:AI-1st-Pri.exe",
+    run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:AI-1st-Pri.exe", f"/win32icon:{icon}",
          APP / "Launcher.cs", metadata], folder)
     metadata.unlink()
 
@@ -115,6 +152,8 @@ def main():
     DIST.mkdir(exist_ok=True)
     editor = download(GODOT + "win64.exe.zip", CACHE / EDITOR,
                       "a829242096d640007de9fa93ea923d0f666d13d6a3b472a0231c820be6dc7627", EDITOR)
+    run([editor, "--headless", "--quit-after", "12", "-s", "tests/desktop_unit.gd"],
+        APP, ("PASS desktop unit:",))
     template = download(GODOT + "export_templates.tpz", CACHE / "godot.exe",
                         "78ccc576e8f8bffd7ef6ad6f36ebd72a41e609a1052225a55b3407c96ea84065",
                         TEMPLATE, 1321800783)
@@ -128,7 +167,7 @@ def main():
     name = f"AI-1st-Pri-3D-v{version}-Windows-x64.zip"
     with tempfile.TemporaryDirectory(prefix="AI 3D ", dir=DIST) as work:
         folder = Path(work) / "stage"
-        stage(folder, template, node_zip, version)
+        stage(folder, template, node_zip, version, editor)
         archive = Path(work) / name
         with ZipFile(archive, "w", ZIP_DEFLATED) as z:
             for path in sorted(folder.rglob("*")):
@@ -138,6 +177,8 @@ def main():
         with ZipFile(archive) as z:
             z.extractall(extracted)
         runtime = extracted / "runtime"
+        if not (runtime / ".godot/RevealOrca.exe").is_file():
+            sys.exit("Missing Orca window helper")
         run([runtime / "node.exe", "-e", "require('./orca_bridge.cjs');require('./seat_summary.cjs')"], runtime)
         run([runtime / "godot.exe", *CHECK], runtime, markers)
         run([extracted / "AI-1st-Pri.exe", "--check"], ROOT)

@@ -40,7 +40,7 @@ jobs:
           python -m pip install --only-binary=:all: -r requirements.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm ci --ignore-scripts
-      - name: Bake models, test animation and launch the extracted package headlessly
+      - name: Run desktop unit tests, bake models, test animation and check the extracted package
         run: |
           $options = @('--rebuild')
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $options += @('--tag', $env:GITHUB_REF_NAME) }

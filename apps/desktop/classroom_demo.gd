@@ -49,13 +49,13 @@ func check(study,live) -> void:
 	var press := InputEventMouseButton.new()
 	press.pressed = true
 	press.button_index = MOUSE_BUTTON_LEFT
-	press.position = Vector2(study.root.size.x*.5,study.overlay.seat_height*.32)
+	press.position = live.projects.signs[0].get_rect().get_center()
 	study.root.window_input.emit(press)
 	for frame in 15:
 		await RenderingServer.frame_post_draw
 	assert(live.projects.expanded == "demo-0" and live.slide_targets.is_empty())
 	var initial: String = live.visible_rows[0].mode
-	press.position.x = study.root.size.x-float(study.root.size.x)/study.overlay.columns*.5
+	press.position = Vector2(study.root.size.x-float(study.root.size.x)/study.overlay.columns*.33,study.overlay.header+study.overlay.seat_height*.32)
 	for i in MODES.size():
 		var previous: String = live.visible_rows[0].mode
 		study.root.window_input.emit(press)
@@ -143,7 +143,7 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 	editor.select("front")
 	editor.select("save")
 	await settle()
-	assert(not editor.panel.visible and live.visible_rows[0].mode == pose)
+	assert(editor.panel == live.controls.panel and editor.panel.visible and not editor.visible and live.controls.page.visible and live.visible_rows[0].mode == pose)
 	assert(live.projects.settings.get_value("portraits",id).eyes == 4)
 	assert(live.projects.appearance(live.visible_rows[0],live.default_blue)[0] == uniform)
 	assert(study.classmates[0][0].head.get_node("Frames").visible)
@@ -154,6 +154,7 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 	editor.select("reset")
 	editor.select("cancel")
 	assert(live.projects.settings.get_value("portraits",id).glasses == 4)
+	live.control_action("close",study)
 	var settings: ConfigFile = live.projects.settings
 	var path := "user://portrait-check-%d.cfg"%OS.get_process_id()
 	assert(settings.save(path) == OK)
@@ -180,7 +181,7 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 	await settle()
 	if args.has("--portrait-save"):
 		var folder: String = args[args.find("--portrait-save")+1]
-		var row := Rect2i(0,0,study.root.size.x,study.overlay.seat_height)
+		var row := Rect2i(0,0,study.root.size.x,study.overlay.header+study.overlay.seat_height)
 		var shot := study.root.get_texture().get_image() as Image
 		assert(shot.get_region(row).save_png(folder.path_join("portrait-class.png")) == OK)
 	study.overlay.zoom(-3)
@@ -188,7 +189,10 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 	var nodes: Dictionary = study.classmates[0][0]
 	assert(nodes.head.get_node("ShortPin").mesh == nodes.flower.mesh)
 	assert(nodes.head.get_node("Headphones").visible and nodes.head.get_node("Crop").visible)
-	assert(study.classmates[0][0].head.get_node("Frames").visible)
+	var frames: MeshInstance3D = nodes.head.get_node("Frames")
+	assert(frames.visible and frames.material_override.render_priority > study.ao_material.render_priority)
+	assert(frames.material_override.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_DISABLED)
+	assert(not frames.material_override.no_depth_test)
 	study.overlay.zoom(3)
 	await settle()
 	assert(study.classmates[0][0].head.get_node("Frames").visible)

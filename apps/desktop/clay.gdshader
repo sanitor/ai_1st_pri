@@ -8,6 +8,9 @@ uniform float worry = 0.;
 uniform bool under_headband = false;
 uniform bool close_crop = false;
 uniform vec3 petal_ink = vec3(0.);
+uniform vec3 shirt_color = vec3(0.);
+uniform vec3 pants_color = vec3(0.);
+uniform vec3 shoe_color = vec3(0.);
 uniform bool blue_uniform = false;
 uniform bool warm_skin = false;
 uniform bool dark_hair = false;
@@ -140,7 +143,19 @@ void fragment() {
 		if (skin_ink.r > 0.) { base = skin_ink; }
 		else if (warm_skin) { base = vec3(.854,.536,.347); }
 	}
-	if (blue_uniform && (seamless_shirt || distance(base,vec3(162.,141.,40.)/255.) < .01)) {
+	if (shirt_color.r > 0.) {
+		if (seamless_shirt || distance(base,vec3(156.,139.,41.)/255.) < .01) {
+			base = shirt_color;
+		} else if (distance(base,vec3(162.,141.,40.)/255.) < .01 ||
+				distance(base,vec3(153.,134.,40.)/255.) < .01 ||
+				distance(base,vec3(144.,131.,49.)/255.) < .01) {
+			base = shirt_color*.85;
+		} else if (distance(base,vec3(149.,92.,54.)/255.) < .01) {
+			base = pants_color;
+		} else if (distance(base,vec3(113.,68.,41.)/255.) < .01) {
+			base = shoe_color;
+		}
+	} else if (blue_uniform && (seamless_shirt || distance(base,vec3(162.,141.,40.)/255.) < .01)) {
 		base = seamless_shirt ? vec3(.266,.563,.777) : vec3(.205,.464,.698);
 	}
 	if (hair_ink.r > 0.) {

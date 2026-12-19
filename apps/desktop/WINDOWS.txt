@@ -4,14 +4,18 @@ AI 一小 3D · Windows x64
 双击 AI-1st-Pri.exe。需要支持 Vulkan 的显卡和驱动。无需安装 Godot、Python 或 Node。
 在 PowerShell 运行 .\AI-1st-Pri.exe --demo 可以使用虚构数据试用。
 
-左键点击项目或成员，右键编辑造型。齿轮打开设置，Ctrl + 右键退出。
+点小人前置 Orca 并定位成员标签页。点木质桌牌展开或收起多人项目。
+齿轮打开设置，按项目换装或选成员编辑造型。右键小人可直达造型页。
+点齿轮旁的 × 或按 Ctrl + 右键退出。
 任务摘录默认关闭。开启后可能显示私密内容，共享屏幕前请关闭。
 本版仅接入 Orca。其他会话来源请使用 Legacy 版。
 
 Extract the entire archive and keep the runtime folder. Start Orca with its CLI on PATH,
 then run AI-1st-Pri.exe. Requires Windows x64 and a Vulkan-capable display driver.
 Use AI-1st-Pri.exe --demo for an offline classroom. Right-click to customize a student.
-Use the gear for settings or Ctrl + right-click to quit. Excerpts are off by default.
+Click a student to focus their Orca tab. Click the wooden sign to expand or fold a group.
+Use the gear for project uniforms and student appearance. The adjacent X quits the app.
+Ctrl + right-click also quits. Excerpts are off by default.
 This build is unsigned. Verify the archive against the published SHA-256 before use.
 
 https://github.com/sanitor/ai_1st_pri

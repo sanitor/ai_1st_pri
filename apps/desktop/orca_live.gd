@@ -1,6 +1,8 @@
 extends RefCounted
 
 const Portrait := preload("res://portrait.gd")
+# A desk spans 4.22 units in a 6.78-unit cell. Leave only an antialiased edge.
+const RIGHT_SHIFT := .174
 const OPEN_DURATION := .22
 const CLOSE_DURATION := .18
 var close_from := 0.
@@ -121,22 +123,31 @@ func save_warning() -> void:
 func control_action(key: String,study) -> void:
 	if audit or close_from > 0.:
 		return
+	if key.begins_with("uniform/"):
+		var selected: Dictionary = projects.selected()
+		var args := key.split("/")
+		if not selected.is_empty() and not projects.set_outfit(selected.projectId,int(args[1]),int(args[2]),default_blue):
+			save_warning()
+		return
 	match key:
-		"gear":
+		"gear","close":
 			if controls.panel.visible:
-				controls.panel.hide()
-			else:
+				close_settings()
+			elif key == "gear":
+				if not visible_rows.is_empty():
+					projects.selected_id = visible_rows[0].id
 				controls.open(study.overlay)
-		"close":
-			controls.panel.hide()
 		"portrait":
-			edit_portrait(study,0)
+			open_editor(study,projects.selected())
+		"project_prev","project_next","member_prev","member_next":
+			projects.navigate(key.begins_with("project"),1 if key.ends_with("next") else -1)
 		"quit":
 			study.quit()
 		"minus","plus","reset":
 			zoom(study,{"minus":-1,"plus":1,"reset":0}[key])
 		"prev","next":
 			if projects.turn(false,-1 if key == "prev" else 1):
+				projects.selected_id = ""
 				arrange(study)
 		"summaries":
 			# This opt-in lasts only for the current preview. Never save excerpts.
@@ -151,6 +162,7 @@ func control_action(key: String,study) -> void:
 				next_poll = 0
 		"filter":
 			projects.attention_only = not projects.attention_only
+			projects.selected_id = ""
 			projects.page = 0
 			projects.update(rows)
 			arrange(study)
@@ -232,12 +244,11 @@ func animate_slide(study, dt: float) -> void:
 		student.transform = Transform3D(dest.basis.scaled(Vector3.ONE*scale_factor),
 			camera.position.lerp(center,scale_factor)) if progress < 1. else dest
 		student.visible = progress > 0.
-		bubbles[i].column = projects.width-1-cell.x*progress
+		bubbles[i].column = projects.width-1-cell.x*progress+RIGHT_SHIFT
 		bubbles[i].modulate.a = opacity
-		if cell.x == 1 and projects.pager.visible:
-			var stride: float = float(study.root.size.x)/projects.width
-			projects.pager.position = projects.signs[cell.y].position-Vector2(roundf(stride*progress),0)
-	projects.pager.self_modulate.a = opacity
+		if cell.x == 1 and projects.member_pages > 1:
+			projects.pager.follow(student,camera)
+			projects.pager.visible = progress > .65
 	study.overlay.invalidate()
 	if close_from == 0. and slide_time >= OPEN_DURATION:
 		slide_targets.clear()
@@ -250,8 +261,6 @@ func arrange(study, slide := false) -> void:
 		close_from = 0.
 		projects.collapse()
 		projects.rebuild()
-	if projects:
-		projects.pager.self_modulate.a = 1.
 	if page*page_size >= rows.size():
 		page = 0
 	visible_rows = projects.seats if projects else rows.slice(page*page_size,(page+1)*page_size)
@@ -264,7 +273,8 @@ func arrange(study, slide := false) -> void:
 	overlay.place()
 	var span: float = study.FRONT_VIEW.z
 	var pitch: float = span*overlay.row_step/overlay.seat_height
-	var extent := span+(height-1)*pitch
+	var header_span: float = span*overlay.header/overlay.seat_height
+	var extent := span+(height-1)*pitch+header_span
 	var depth := 6.*(height-1)*.5
 	# Bound the perspective angle at the ends of a tall desktop column.
 	var distance: float = study.FRONT_VIEW.w*maxf(1.,height/3.)
@@ -276,8 +286,8 @@ func arrange(study, slide := false) -> void:
 		# Extend only the left edge of the frustum. The original desks stay
 		# on the optical axis, even when the last member page is narrower.
 		var near_scale := near_z/distance
-		var shift: float = -.5*(overlay.columns-1)*cell_width*near_scale
-		study.camera.set_frustum(extent*near_scale,Vector2(shift,0),near_z,far_z)
+		var shift: float = -(.5*(overlay.columns-1)+RIGHT_SHIFT)*cell_width*near_scale
+		study.camera.set_frustum(extent*near_scale,Vector2(shift,header_span*.5*near_scale),near_z,far_z)
 	else:
 		study.camera.set_perspective(rad_to_deg(2.*atan(extent/(2.*distance))),near_z,far_z)
 	study.ao_material.set_shader_parameter("distance_to_target",distance)
@@ -299,16 +309,17 @@ func arrange(study, slide := false) -> void:
 		if slide and i < count and cell.x > 0:
 			slide_targets[i] = student.transform
 		bubbles[i].modulate.a = 1.
+		bubbles[i].header = overlay.header
 		bubbles[i].row_step = overlay.row_step
 		bubbles[i].row = cell.y
 		bubbles[i].row_count = height
-		bubbles[i].column = col
+		bubbles[i].column = col+(RIGHT_SHIFT if projects else 0.)
 		bubbles[i].column_count = overlay.columns
 		bubbles[i].visible = false
 	if projects:
-		projects.layout(study.root.size,overlay.row_step,online)
+		projects.layout(study,online)
 		animate_slide(study,0.)
-		controls.refresh(overlay,projects,online)
+		controls.refresh(overlay,projects,online,default_blue)
 	study.resize_lod()
 
 func accept(study, incoming: Array) -> void:
@@ -332,10 +343,12 @@ func accept(study, incoming: Array) -> void:
 	if not changed and rows.map(func(s): return s.id) != ordered.map(func(s): return s.id):
 		study.overlay.invalidate()
 	rows = ordered
-	if editor and editor.panel.visible and not rows.any(func(s): return s.id == editor.target):
+	if editor and editor.visible and not rows.any(func(s): return s.id == editor.target):
 		editor.cancel()
 	online = true
 	if projects:
+		if not replay and not audit and not projects.initialize_styles(rows):
+			save_warning()
 		var old_cells: Array = projects.cells
 		var old_ids := visible_rows.map(func(s): return s.id)
 		projects.update(rows)
@@ -391,9 +404,12 @@ func seat_at(study, pos: Vector2) -> int:
 		return -1
 	var col: int = study.overlay.columns-1-floori(pos.x*study.overlay.columns/size.x)
 	var step: int = study.overlay.row_step
-	var row := mini(study.overlay.rows-1,floori(pos.y/step))
+	var y: float = pos.y-study.overlay.header
+	if y < 0.:
+		return -1
+	var row := mini(study.overlay.rows-1,floori(y/step))
 	var front := cell_index(col,row)
-	if row > 0 and pos.y < (row-1)*step+study.overlay.seat_height:
+	if row > 0 and y < (row-1)*step+study.overlay.seat_height:
 		var back := cell_index(col,row-1)
 		if back >= 0 and (front < 0 or not front_covers(study,front,pos)):
 			return back
@@ -402,18 +418,32 @@ func seat_at(study, pos: Vector2) -> int:
 func edit_portrait(study, index: int) -> void:
 	if not projects or index < 0 or index >= visible_rows.size() or not slide_targets.is_empty() or audit:
 		return
-	if editor and editor.panel.visible:
-		editor.panel.grab_focus()
+	open_editor(study,visible_rows[index])
+
+func close_settings() -> void:
+	controls.panel.hide()
+	if editor and editor.visible:
+		editor.cancel()
+
+func return_to_settings(study) -> void:
+	controls.state.clear()
+	controls.page.show()
+	if controls.panel.visible:
+		controls.open(study.overlay)
+		controls.refresh(study.overlay,projects,online,default_blue)
+
+func open_editor(study, seat: Dictionary) -> void:
+	if seat.is_empty() or audit:
 		return
 	if not editor:
 		editor = preload("res://portrait_editor.gd").new()
-		editor.setup(study,label.get_theme_font("font"))
+		editor.setup(study,label.get_theme_font("font"),controls.panel)
 		editor.saved.connect(save_portrait)
-	controls.panel.hide()
+		editor.back.connect(return_to_settings.bind(study))
+	projects.selected_id = seat.id
 	label.clear_content()
-	var seat: Dictionary = visible_rows[index]
 	var blue: bool = projects.appearance(seat,default_blue)[1]
-	editor.open(study,seat,Portrait.read(projects.settings,seat.id,blue),blue)
+	editor.open(study,seat,Portrait.read(projects.settings,seat.id,blue),blue,controls)
 
 func save_portrait(id: String, look: Dictionary) -> void:
 	if not rows.any(func(seat): return seat.id == id):
@@ -431,7 +461,8 @@ func click(study, event: InputEventMouseButton) -> void:
 		if not key.is_empty():
 			control_action(key,study)
 			return
-		controls.panel.hide()
+		if controls.panel.visible:
+			close_settings()
 	if projects and event.button_index == MOUSE_BUTTON_MIDDLE:
 		if projects.turn(not event.ctrl_pressed):
 			arrange(study)
@@ -482,6 +513,9 @@ func click(study, event: InputEventMouseButton) -> void:
 				arrange(study,expanding)
 				return
 			if not seat.linked:
+				notice_id = seat.id
+				message = "终端未连接"
+				until = Time.get_ticks_msec()+2400
 				return
 		if event.shift_pressed:
 			outfits[seat.id] = not outfits.get(seat.id,default_blue)
@@ -504,6 +538,8 @@ func poll(study, now: int) -> void:
 			pending_focus = ""
 			focusing = false
 			message = "已定位" if data.get("ok") else "定位失败"
+			if data.get("revealed",true) == false:
+				message = "标签已切换，请打开 Orca"
 			until = now+2400
 			next_poll = now
 		elif data.get("ok") and data.get("seats") is Array:
@@ -536,9 +572,9 @@ func tick(study, dt: float) -> void:
 		poll(study,now)
 	var poll_time := Time.get_ticks_msec()-now
 	if projects:
-		projects.layout(study.root.size,study.overlay.row_step,online)
+		projects.layout(study,online)
 		animate_slide(study,dt)
-		controls.refresh(study.overlay,projects,online)
+		controls.refresh(study.overlay,projects,online,default_blue)
 	var pointer: Vector2 = study.overlay.local_pointer()
 	var hovered := seat_at(study,pointer)
 	var filtered_empty: bool = projects != null and projects.attention_only and visible_rows.is_empty() and online
@@ -574,8 +610,8 @@ func tick(study, dt: float) -> void:
 	while left > 0 and cell_index(left,cell.y) < 0:
 		left -= 1
 	var x := roundi((study.overlay.columns-1-left)*size.x/study.overlay.columns)
-	var y := roundi(study.overlay.row_step*cell.y+height*.38)
-	if (controls and controls.panel.visible) or (editor and editor.panel.visible):
+	var y := roundi(study.overlay.header+study.overlay.row_step*cell.y+height*.38)
+	if controls and controls.panel.visible:
 		text = ""
 	label.present(text,study.root.position+Vector2i(x,y),study.overlay.last_area,height)
 	if visible_rows.is_empty():
@@ -592,10 +628,15 @@ func tick(study, dt: float) -> void:
 		var look: Array = projects.appearance(seat,default_blue) if projects and seat.id != "" else [blue,blue]
 		if projects:
 			look.append(seat.id)
+			look.append(projects.outfit(seat.get("projectId",""),default_blue))
 		if displayed.get(i) != look:
 			study.dress(look[1])
 			study.set_uniform(look[0])
 			if projects:
+				for material in [study.clay,study.shirt_material,study.collar_material]:
+					for part in 3:
+						var key: String = ["shirt_color","pants_color","shoe_color"][part]
+						material.set_shader_parameter(key,Portrait.ink(projects.PALETTES[part][look[3][part]]))
 				Portrait.apply(study.parts,Portrait.read(projects.settings,seat.id,look[1]))
 			displayed[i] = look
 		study.bubble = bubbles[i]

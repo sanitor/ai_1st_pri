@@ -4,6 +4,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from run import engine_path
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -16,6 +18,12 @@ def main():
     if sys.platform != "win32":
         sys.exit("The desktop classroom requires Windows")
     check("node", "--test", "orca_bridge.test.cjs", "../../experiments/orca_live/test.cjs")
+    units = subprocess.run([engine_path(), "--headless", "--quit-after", "12", "-s", "tests/desktop_unit.gd"],
+                           cwd=HERE, encoding="utf8", errors="replace", stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, timeout=30, check=True)
+    print(units.stdout, flush=True)
+    if "ERROR:" in units.stdout or "PASS desktop unit:" not in units.stdout:
+        sys.exit("Desktop unit tests failed")
     run = (sys.executable, "run.py", "--blue")
     with tempfile.TemporaryDirectory(prefix="m7-classroom-") as temp:
         dest = Path(temp)

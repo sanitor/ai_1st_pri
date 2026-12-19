@@ -1,0 +1,33 @@
+extends SceneTree
+
+# Rasterize the same SVG used at runtime. Windows accepts PNG frames in ICO.
+func _initialize() -> void:
+	var sizes := [16,20,24,32,40,48,64,96,128,256]
+	var svg := FileAccess.get_file_as_string("res://classroom.svg")
+	var icon := FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
+	icon.store_16(0)
+	icon.store_16(1)
+	icon.store_16(sizes.size())
+	var offset := 6+16*sizes.size()
+	var frames := []
+	var image := Image.new()
+	assert(image.load_svg_from_string(svg,4.) == OK)
+	for width in sizes:
+		var frame := image.duplicate() as Image
+		frame.resize(width,width,Image.INTERPOLATE_LANCZOS)
+		var data := frame.save_png_to_buffer()
+		assert(not data.is_empty() and frame.get_pixel(0,0).a < .1 and frame.get_pixel(width/2,width/2).a > .99)
+		icon.store_8(width%256)
+		icon.store_8(width%256)
+		icon.store_16(0)
+		icon.store_16(1)
+		icon.store_16(32)
+		icon.store_32(data.size())
+		icon.store_32(offset)
+		offset += data.size()
+		frames.append(data)
+	for data in frames:
+		icon.store_buffer(data)
+	icon.close()
+	print("PASS Windows icon")
+	quit()

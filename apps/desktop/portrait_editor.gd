@@ -38,30 +38,23 @@ var variants := []
 var undo_stack := []
 var redo_stack := []
 
-func setup(study, face: Font) -> void:
+signal back
+
+func setup(study, face: Font, window: Window) -> void:
 	font = face
-	panel = Window.new()
-	panel.title = "AI 一小 · 学生造型"
-	panel.visible = false
-	panel.force_native = true
-	panel.borderless = true
-	panel.always_on_top = true
-	panel.transparent = true
-	panel.transparent_bg = true
-	panel.content_scale_size = CANVAS
-	panel.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-	panel.initial_position = Window.WINDOW_INITIAL_POSITION_ABSOLUTE
-	panel.close_requested.connect(cancel)
-	study.root.add_child(panel)
+	panel = window
 	panel.add_child(self)
-	preload("res://desktop_popup.gd").add_title_bar(panel).size = Vector2(640,76)
+	hide()
 	size = CANVAS
+	var drag := preload("res://desktop_popup.gd").add_title_bar(panel,self)
+	drag.position = Vector2(130,0)
+	drag.size = Vector2(510,76)
 	add_child(main)
 	add_child(grid)
 	main.setup(study,false)
 	grid.setup(study,true)
 
-func open(study, seat: Dictionary, value: Dictionary, skin: bool) -> void:
+func open(study, seat: Dictionary, value: Dictionary, skin: bool, controls) -> void:
 	target = seat.id
 	title = str(seat.projectName)+"  /  "+str(seat.agent)+"  ·  "+str(seat.workspace)
 	undo_stack.clear()
@@ -74,14 +67,16 @@ func open(study, seat: Dictionary, value: Dictionary, skin: bool) -> void:
 	hover = ""
 	var area: Rect2i = study.overlay.last_area
 	var scale_factor := minf(clampf(study.overlay.last_dpi/96.,1.,1.4),minf((area.size.x-20.)/CANVAS.x,(area.size.y-20.)/CANVAS.y))
-	panel.size = Vector2i((Vector2(CANVAS)*scale_factor).round())
-	preload("res://desktop_popup.gd").show_centered(panel,study.root)
+	controls.page.hide()
+	show()
+	controls.show_page(CANVAS,Vector2i((Vector2(CANVAS)*scale_factor).round()),study.root)
 	refresh()
 
 func cancel() -> void:
 	target = ""
 	dragging = false
-	panel.hide()
+	hide()
+	back.emit()
 
 func refresh() -> void:
 	main.display([look],warm,yaw)
@@ -96,7 +91,7 @@ func refresh() -> void:
 	queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if visible and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			cancel()
 		elif event.ctrl_pressed and event.keycode == KEY_Z:
@@ -140,6 +135,10 @@ func select(key: String) -> void:
 			destination.append(previous)
 			look = source.pop_back()
 			refresh()
+			return
+		"dismiss":
+			cancel()
+			panel.hide()
 			return
 		"cancel":
 			cancel()
@@ -289,8 +288,9 @@ func _draw() -> void:
 		return
 	hits.clear()
 	box(Rect2(Vector2.ZERO,CANVAS),PAPER,26,Color("b98d60"),2)
-	text_at("学生造型",Rect2(30,15,157,51),28,INK,HORIZONTAL_ALIGNMENT_LEFT)
-	text_at(title,Rect2(182,20,430,43),17,MUTED,HORIZONTAL_ALIGNMENT_LEFT)
+	button("cancel","‹  设置",Rect2(26,20,95,40),false,18)
+	text_at("学生造型",Rect2(138,15,150,51),24,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	text_at(title,Rect2(260,20,359,43),17,MUTED,HORIZONTAL_ALIGNMENT_LEFT)
 	for i in 2:
 		var key: String = ["undo","redo"][i]
 		var caption: String = ["撤销","重做"][i]
@@ -299,7 +299,7 @@ func _draw() -> void:
 			text_at(caption,rect,16,Color("b39e86"))
 		else:
 			button(key,caption,rect,false,16)
-	button("cancel","×",Rect2(828,20,40,40),false,24)
+	button("dismiss","×",Rect2(828,20,40,40),false,24)
 	box(Rect2(26,82,334,448),MINT,24)
 	for i in 13:
 		var c := Vector2(50+(i*79)%289,107+(i*47)%384)

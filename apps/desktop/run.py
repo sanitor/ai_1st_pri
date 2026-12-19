@@ -12,6 +12,15 @@ MODEL = HERE / "dense.bin"
 SOURCES = ("build.py", "export.py", "shirt.py", "requirements.txt")
 
 
+def build_reveal(folder):
+    helper = folder / "RevealOrca.exe"
+    source = HERE / "RevealOrca.cs"
+    if not helper.exists() or helper.stat().st_mtime_ns < source.stat().st_mtime_ns:
+        folder.mkdir(exist_ok=True, parents=True)
+        csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+        subprocess.run([csc, "/nologo", "/target:winexe", "/optimize+", f"/out:{helper}", source], check=True)
+
+
 def engine_path():
     override = os.environ.get("GODOT")
     if override:
@@ -168,6 +177,8 @@ def main():
         args.lod = args.lod or "auto"
     if args.lod and args.export:
         parser.error("Use lod_preview.py for LOD captures to preserve the dense previews")
+    if args.orca:
+        build_reveal(HERE / ".godot")
     engine = engine_path()
     if args.rebuild or not MODEL.exists() or any(
         (HERE / name).stat().st_mtime_ns > MODEL.stat().st_mtime_ns for name in SOURCES

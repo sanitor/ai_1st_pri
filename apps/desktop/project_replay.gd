@@ -15,10 +15,13 @@ func capture(root: Window, panel: Window) -> Image:
 
 func check_axis(study,live) -> void:
 	var size := Vector2(study.root.size)
-	var center := Vector2(size.x-.5*size.x/study.overlay.columns,size.y*.5)
+	var center := Vector2(size.x-(.5-live.RIGHT_SHIFT)*size.x/study.overlay.columns,(size.y+study.overlay.header)*.5)
 	var axis: Vector3 = -study.camera.basis.z
 	var projected: Vector2 = study.camera.unproject_position(study.camera.position+axis*100.)
 	assert(projected.distance_to(center) < .01)
+	var desk: Node3D = study.classmates[0][0].desk
+	var right: float = study.camera.unproject_position(desk.to_global(Vector3(2.11,2.586,2.39))).x
+	assert(right <= size.x+.5 and size.x-right <= ceilf(study.overlay.desk_width()*.025))
 	assert(live.pick_direction(study,center).distance_to(axis) < .00001)
 
 func run(study,live,path: String) -> void:
@@ -45,26 +48,31 @@ func run(study,live,path: String) -> void:
 	assert(projects.groups.size() == maxi(6,live.row_limit+1) and live.visible_rows[1].id == "6")
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
-	var hit_y: float = study.overlay.row_step+study.overlay.seat_height*.32
+	var hit_y: float = study.overlay.header+study.overlay.row_step+study.overlay.seat_height*.32
 	study.overlay.test_point = Vector2(.5,hit_y/study.root.size.y)
 	await render(study,live,5)
 	var tooltip: Window = live.label.panel
 	assert(tooltip.visible and tooltip.position.x+tooltip.size.x == study.root.position.x)
-	var sign: Label = projects.signs[1]
-	assert(sign.get_theme_font("font") == live.label.get_theme_font("font"))
-	assert(sign.get_theme_font_size("font_size") == live.label.pixels)
+	var sign = projects.signs[1]
+	assert(sign is MeshInstance3D and sign.caption.font == live.label.get_theme_font("font"))
+	assert(sign.mesh.get_aabb().size.x < 3.718 and sign.mesh.get_aabb().size.z > .2)
 	assert(live.label.paper.content_margin_top == live.label.paper.content_margin_left)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--hover-save"):
 		var preview := capture(study.root,tooltip)
-		var region := Rect2i(0,study.overlay.row_step,preview.get_width(),study.overlay.seat_height)
+		var region := Rect2i(0,study.overlay.header+study.overlay.row_step,preview.get_width(),study.overlay.seat_height)
 		assert(preview.get_region(region).save_png(args[args.find("--hover-save")+1]) == OK)
 	study.overlay.test_point = Vector2(-1,-1)
 	var origin: Vector3 = study.camera.position
 	check_axis(study,live)
 	var main_width: int = study.root.size.x
 	var before := study.root.get_texture().get_image().get_region(Rect2i(0,0,main_width,study.overlay.row_step)) as Image
-	event.position = Vector2(study.root.size.x*.5,hit_y)
+	event.position = Vector2(study.root.size.x*.67,hit_y)
+	live.click(study,event)
+	assert(live.pending_focus == "6" and projects.expanded.is_empty())
+	live.pending_focus = ""
+	live.until = 0
+	event.position = sign.get_rect().get_center()
 	live.click(study,event)
 	assert(projects.expanded == "p1" and live.pending_focus.is_empty())
 	await RenderingServer.frame_post_draw
@@ -76,7 +84,7 @@ func run(study,live,path: String) -> void:
 	var difference: float = before.compute_image_metrics(after,false).mean
 	print("Main column mean pixel difference: ",difference)
 	assert(difference < 1.)
-	var seam := Vector2(offset+main_width*.5,study.overlay.row_step+study.overlay.seat_height*.11)
+	var seam := Vector2(offset+main_width*.5,study.overlay.header+study.overlay.row_step+study.overlay.seat_height*.11)
 	assert(live.seat_at(study,seam) == 1)
 	if args.has("--axis-save"):
 		var pair := Image.create(main_width*2+8,before.get_height(),false,before.get_format())
@@ -92,16 +100,17 @@ func run(study,live,path: String) -> void:
 		var x: float = study.camera.unproject_position(member.position).x
 		assert(frame == 0 or x < last_x)
 		last_x = x
-		assert(is_equal_approx(live.bubbles[2].column,4.-live.spread))
-		assert(absf(projects.signs[1].position.x-projects.pager.position.x-main_width*live.spread) <= .5)
+		assert(is_equal_approx(live.bubbles[2].column,4.+live.RIGHT_SHIFT-live.spread))
+		if projects.pager.visible:
+			assert(projects.pager.global_position.is_equal_approx(member.to_global(projects.pager.CENTER)))
 		if frame == 1:
 			event.position = Vector2(main_width*3.5,hit_y)
 			live.click(study,event)
 			assert(live.pending_focus.is_empty() and not live.slide_targets.is_empty())
 		if args.has("--slide-save") and frame in [0,1,6]:
-			var band := Rect2i(0,study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
+			var band := Rect2i(0,study.overlay.header+study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
 			strip.blit_rect(study.root.get_texture().get_image(),band,Vector2i(0,[0,1,6].find(frame)*band.size.y))
-	assert(live.slide_targets.is_empty() and projects.pager.self_modulate.a == 1.)
+	assert(live.slide_targets.is_empty() and projects.pager.visible)
 	if args.has("--slide-save"):
 		assert(strip.save_png(args[args.find("--slide-save")+1]) == OK)
 	await render(study,live,33)
@@ -211,13 +220,13 @@ func run(study,live,path: String) -> void:
 		if frame < 5:
 			assert(live.spread < prior and study.root.size.x == close_width)
 			assert(projects.pinned == "6")
-			assert(is_equal_approx(live.bubbles[3].column,4.-2.*live.spread))
+			assert(is_equal_approx(live.bubbles[3].column,4.+live.RIGHT_SHIFT-2.*live.spread))
 		if frame == 1:
 			event.position = Vector2(main_width*.5,hit_y)
 			live.click(study,event)
 			assert(live.pending_focus.is_empty())
 		if args.has("--close-save") and frame in [0,2,5]:
-			var crop := Rect2i(0,study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
+			var crop := Rect2i(0,study.overlay.header+study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
 			var dest := Vector2i(close_width-study.root.size.x,[0,2,5].find(frame)*crop.size.y)
 			close_strip.blit_rect(study.root.get_texture().get_image(),crop,dest)
 	if args.has("--close-save"):
@@ -228,7 +237,7 @@ func run(study,live,path: String) -> void:
 	assert(not projects.pager.visible)
 	# Interrupt the slide, reopen, and check that no stale motion or faded icons survive.
 	for frames in [2,8]:
-		event.position = Vector2(main_width*.5,hit_y)
+		event.position = projects.signs[1].get_rect().get_center()
 		live.click(study,event)
 		await render(study,live,frames)
 		assert(live.slide_targets.is_empty() == (frames == 8))
@@ -271,6 +280,31 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(controls.panel.visible and not live.label.panel.visible and study.root.size == size)
 	var centered: Vector2i = preload("res://desktop_popup.gd").center(controls.panel,study.root.current_screen)
 	assert(controls.panel.position == centered)
+	assert(controls.hit(controls.exit_button.get_center()) == "quit")
+	assert(not controls.gear.intersects(controls.exit_button))
+	var settings_window: int = controls.panel.get_window_id()
+	var selected: Dictionary = projects.selected()
+	controls.buttons.project_next.pressed.emit()
+	await render(study,live,2)
+	assert(projects.selected().projectId != selected.projectId)
+	controls.buttons.member_next.pressed.emit()
+	var member: Dictionary = projects.selected()
+	controls.buttons.portrait.pressed.emit()
+	await render(study,live,3)
+	assert(live.editor.target == member.id and live.editor.visible and not controls.page.visible)
+	assert(live.editor.panel.get_window_id() == settings_window)
+	var back := InputEventMouseButton.new()
+	back.position = live.editor.hits.cancel.get_center()
+	back.button_index = MOUSE_BUTTON_LEFT
+	back.pressed = true
+	controls.panel.push_input(back,true)
+	back.pressed = false
+	controls.panel.push_input(back,true)
+	await render(study,live,2)
+	assert(controls.panel.visible and controls.page.visible and not live.editor.visible)
+	assert(controls.panel.get_window_id() == settings_window and projects.selected().id == member.id)
+	controls.buttons.project_prev.pressed.emit()
+	await render(study,live,2)
 	var motion := InputEventMouseMotion.new()
 	motion.position = controls.heading.get_rect().get_center()
 	controls.panel.push_input(motion,true)
@@ -291,6 +325,12 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	await render(study,live,4)
 	assert(projects.attention_only and projects.project_ids == ["p1"])
 	assert(projects.groups["p1"].size() == 5 and live.visible_rows[0].id == "10")
+	assert(projects.selected().id == "10")
+	for key in ["uniform/0/2","uniform/1/2","uniform/2/1"]:
+		controls.buttons[key].pressed.emit()
+	await render(study,live,3)
+	assert(projects.outfit("p1",true) == [2,2,1])
+	assert(study.classmates[0][0].shirt.material_override.get_shader_parameter("shirt_color").is_equal_approx(live.Portrait.ink("c15c45")))
 	assert(not controls.pages.has_area() and controls.buttons.next.disabled)
 	assert(study.root.size.x == size.x and study.overlay.rows == 1)
 	if args.has("--settings-save"):
@@ -312,6 +352,7 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	var saved := ConfigFile.new()
 	assert(saved.load(file) == OK and saved.get_value("classroom","height") == 150)
 	assert(saved.get_value("classroom","attention_only") and saved.has_section("projects"))
+	assert(saved.get_value("uniforms","p1") == [2,2,1])
 	projects.path = ""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	controls.buttons.reset.pressed.emit()
@@ -322,10 +363,14 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(controls.panel.position == centered)
 	controls.panel.hide()
 	await check_summary(study,live,seats,args)
-	event.position = Vector2(study.root.size)*Vector2(.5,.33)
+	event.position = projects.signs[0].get_rect().get_center()
 	live.click(study,event)
 	await render(study,live,8)
 	assert(projects.width == 5 and live.visible_rows.size() == 5)
+	for i in 5:
+		var student: Dictionary = study.classmates[i][0]
+		assert(student.shirt.material_override.get_shader_parameter("shirt_color").is_equal_approx(live.Portrait.ink("c15c45")))
+		assert(student.body.material_override.get_shader_parameter("shoe_color").is_equal_approx(live.Portrait.ink("e9cf9c")))
 	var quiet := seats.duplicate(true)
 	for seat in quiet:
 		seat.attention = false

@@ -21,7 +21,9 @@ var width := 1
 var settings := ConfigFile.new()
 var path := ""
 var signs := []
-var pager: Label
+const Board := preload("res://desk_sign.gd")
+var sign_font: Font
+var pager: Board
 var member_pages := 1
 var hidden_attention := false
 var last_online := false
@@ -34,26 +36,16 @@ func setup(root: Window, font: Font, file: String) -> void:
 			settings.clear()
 			push_warning("Could not read project appearance preferences")
 	apply_preferences()
+	sign_font = font
 	for i in row_limit:
-		var sign := Label.new()
-		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		sign.clip_text = true
-		sign.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		sign.add_theme_font_override("font",font)
-		sign.add_theme_color_override("font_color",Color("603718"))
-		var paper := StyleBoxFlat.new()
-		paper.bg_color = Color("fff0c5")
-		paper.border_color = Color("b67433")
-		paper.set_border_width_all(1)
-		paper.set_corner_radius_all(6)
-		sign.add_theme_stylebox_override("normal",paper)
-		root.add_child(sign)
-		sign.hide()
-		signs.append(sign)
-	pager = signs[0].duplicate()
-	root.add_child(pager)
+		signs.append(make_sign(root))
+	pager = make_sign(root)
+
+func make_sign(root: Window) -> Board:
+	var sign := Board.new()
+	sign.setup(sign_font)
+	root.add_child(sign)
+	return sign
 
 func apply_preferences() -> void:
 	var value = settings.get_value("classroom","attention_only",false)
@@ -76,25 +68,88 @@ func resize(capacity: int, work_width: int, desk_width: int) -> void:
 	row_limit = capacity
 	page = floori(float(anchor)/row_limit)
 	while signs.size() < row_limit:
-		var sign: Label = signs[0].duplicate()
-		signs[0].get_parent().add_child(sign)
-		sign.hide()
-		signs.append(sign)
+		signs.append(make_sign(signs[0].get_parent()))
 	if not expanded.is_empty():
 		page = floori(project_ids.find(expanded)/float(row_limit))
 	rebuild()
 
+# Original project booleans still select the two initial outfits.
+const PALETTES := [["9c8b29","4490c6","c15c45","354e83","459680","e4aa40","9974aa"],
+	["955c36","5582aa","344264","687949"],["714429","e9cf9c"]]
+const PARTS := ["上衣","裤子","鞋子"]
+const CHOICES := [["橄榄绿","浅蓝","砖红","海军蓝","松绿","姜黄","丁香紫"],
+	["卡其","牛仔蓝","藏青","苔绿"],["棕皮鞋","帆布鞋"]]
+var selected_id := ""
+
+# Draw once per new scope, including off-page students. Sparse old choices
+# count as configured, and a manual preset always wins over an initial look.
+var rng := RandomNumberGenerator.new()
+
+func initialize_styles(rows: Array) -> bool:
+	var changed := false
+	for seat in rows:
+		var project: String = seat.projectId
+		if not settings.has_section_key("projects",project) and not settings.has_section_key("uniforms",project):
+			var colors := []
+			for palette in PALETTES:
+				colors.append(rng.randi_range(0,palette.size()-1))
+			settings.set_value("uniforms",project,colors)
+			changed = true
+		var id: String = seat.id
+		if not settings.has_section_key("seats",id) and not settings.has_section_key("portraits",id) and not settings.has_section_key("initial_portraits",id):
+			settings.set_value("initial_portraits",id,preload("res://portrait.gd").random_student(rng))
+			changed = true
+	return not changed or path.is_empty() or settings.save(path) == OK
+
+func outfit(project_id: String, default_blue: bool) -> Array:
+	var old = settings.get_value("projects",project_id,default_blue)
+	var result := [int(old if old is bool else default_blue),0,0]
+	var saved = settings.get_value("uniforms",project_id,[])
+	if saved is Array:
+		for i in mini(saved.size(),result.size()):
+			if saved[i] is int and saved[i] >= 0 and saved[i] < PALETTES[i].size():
+				result[i] = saved[i]
+	return result
+
+func set_outfit(project_id: String, part: int, choice: int, default_blue: bool) -> bool:
+	if not groups.has(project_id) or part < 0 or part >= PALETTES.size() or choice < 0 or choice >= PALETTES[part].size():
+		return false
+	var colors := outfit(project_id,default_blue)
+	colors[part] = choice
+	settings.set_value("projects",project_id,colors[0] in [1,3,5,6])
+	settings.set_value("uniforms",project_id,colors)
+	return path.is_empty() or settings.save(path) == OK
+
 func appearance(seat: Dictionary, default_blue: bool) -> Array:
-	var uniform = settings.get_value("projects",seat.projectId,default_blue)
 	var person = settings.get_value("seats",seat.id,default_blue)
-	return [uniform if uniform is bool else default_blue,person if person is bool else default_blue]
+	return [outfit(seat.projectId,default_blue)[0] in [1,3,5,6],person if person is bool else default_blue]
 
 func change(seat: Dictionary, uniform: bool, default_blue: bool) -> bool:
 	var current := appearance(seat,default_blue)
-	var section := "projects" if uniform else "seats"
-	var key: String = seat.projectId if uniform else seat.id
-	settings.set_value(section,key,not current[0 if uniform else 1])
+	if uniform:
+		return set_outfit(seat.projectId,0,int(not current[0]),default_blue)
+	settings.set_value("seats",seat.id,not current[1])
 	return path.is_empty() or settings.save(path) == OK
+
+# Settings can reach members on other pages and in collapsed groups.
+func selected() -> Dictionary:
+	for members in groups.values():
+		for member in members:
+			if member.id == selected_id:
+				return member
+	return seats[0] if not seats.is_empty() else {}
+
+func navigate(by_project: bool, delta: int) -> void:
+	var current := selected()
+	if current.is_empty():
+		return
+	var members: Array = groups[current.projectId]
+	if by_project:
+		var ids := groups.keys()
+		var id = ids[posmod(ids.find(current.projectId)+delta,ids.size())]
+		selected_id = representative(groups[id]).id
+	else:
+		selected_id = members[posmod(members.find(current)+delta,members.size())].id
 
 func priority(seat: Dictionary) -> int:
 	if not seat.linked:
@@ -180,37 +235,27 @@ func rebuild() -> void:
 				width += 1
 	last_size = Vector2i.ZERO
 
-func layout(size: Vector2i, step: int, online: bool) -> void:
-	if last_size == size and last_online == online:
+func layout(study, online: bool) -> void:
+	if last_size == study.root.size and last_online == online:
 		return
-	last_size = size
+	last_size = study.root.size
 	last_online = online
 	pager.hide()
-	var cell := Vector2(float(size.x)/width,size.y-(height-1)*step)
 	for sign in signs:
 		sign.hide()
 	for i in seats.size():
-		var cell_index: Vector2i = cells[i]
-		if cell_index.x != 0:
-			continue
-		var sign: Label = signs[cell_index.y]
+		var cell: Vector2i = cells[i]
 		var seat: Dictionary = seats[i]
-		var is_open: bool = expanded == seat.projectId
-		sign.text = ("收起  " if is_open else "")+str(seat.projectName)
-		sign.add_theme_font_size_override("font_size",preload("res://hover_bubble.gd").font_pixels(cell.y))
-		sign.size = Vector2(cell.x*.62,cell.y*.11).round()
-		var center := Vector2(width-.5,cell_index.y*step/cell.y+.710+.015*(cell_index.y-(height-1)*.5)/maxf(1.,height/3.))
-		sign.position = (center*cell-sign.size*.5).round()
-		sign.show()
-		if is_open and member_pages > 1:
-			# The first member desk stays beside the pinned representative on every page.
+		var student: Node3D = study.classmates[i][0].head.get_parent()
+		if cell.x == 0:
+			var sign: Board = signs[cell.y]
+			var prefix := "收起 " if expanded == seat.projectId else ("▸ " if groups[seat.projectId].size()>1 else "")
+			sign.display(prefix+str(seat.projectName))
+			sign.follow(student,study.camera)
+		elif cell.x == 1 and member_pages > 1:
 			var alert := online and hidden_attention
-			pager.text = ("!  " if alert else "")+"%d/%d  ›"%[member_page+1,member_pages]
-			pager.modulate = Color("ffb066") if alert else Color.WHITE
-			pager.add_theme_font_size_override("font_size",sign.get_theme_font_size("font_size"))
-			pager.size = sign.size
-			pager.position = sign.position-Vector2(cell.x,0)
-			pager.show()
+			pager.display(("!  " if alert else "")+"%d/%d  ›"%[member_page+1,member_pages],alert)
+			pager.follow(student,study.camera)
 
 func turn(member: bool, direction := 1) -> bool:
 	if member and not expanded.is_empty():
@@ -234,6 +279,8 @@ func toggle(index: int, pos: Vector2) -> bool:
 	if groups[seat.projectId].size() == 1:
 		return false
 	if expanded != seat.projectId:
+		if cells[index].x != 0 or not signs[cells[index].y].get_rect().has_point(pos):
+			return false
 		expanded = seat.projectId
 		pinned = seat.id
 		member_page = 0

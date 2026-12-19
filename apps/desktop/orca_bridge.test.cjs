@@ -82,3 +82,29 @@ test('keep the decision or caveat, not fenced code, URLs, tool data or control c
   assert.equal(excerpt({prompt:'👩‍💻'.repeat(100)}),'👩‍💻'.repeat(89)+'…')
   assert.equal(excerpt({interrupted:true,lastAssistantMessage:'停止\n```hidden'}),'停止')
 })
+
+test('reveal Orca once, only after the selected agent tab is confirmed',async()=>{
+  const {request}=require('./orca_bridge.cjs')
+  const id=first(snapshot()).id
+  const log=[]
+  let receipt={focus:{navigated:true,handle:t.handle,worktreeId:w.worktreeId}}
+  let terminals=[t]
+  const run=async (command,verb,...args)=>{
+    if(command==='worktree')return {worktrees:[w]}
+    if(verb==='list')return {terminals}
+    assert.deepEqual([command,verb,...args],['terminal','switch','--terminal',t.handle])
+    log.push('switch')
+    return receipt
+  }
+  const reveal=async()=>{log.push('reveal')}
+  assert.deepEqual(await request(id,run,false,reveal),{ok:true})
+  assert.deepEqual(log.splice(0),['switch','reveal'])
+  assert.deepEqual(await request(id,run,false,async()=>{throw Error('denied')}),{ok:true,revealed:false})
+  assert.deepEqual(log.splice(0),['switch'])
+  receipt={focus:{navigated:true,handle:'unrelated'}}
+  assert.deepEqual(await request(id,run,false,reveal),{ok:false})
+  assert.deepEqual(log.splice(0),['switch','switch'])
+  terminals=[]
+  assert.deepEqual(await request(id,run,false,reveal),{ok:false})
+  assert.deepEqual(log,[])
+})

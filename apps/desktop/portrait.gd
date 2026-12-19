@@ -11,11 +11,23 @@ const MAXIMUM := {"skin":7,"hair":5,"tint":9,"eyes":6,"size":4,"gap":4,"tilt":4,
 
 static func defaults(blue: bool) -> Dictionary:
 	return {"skin":3 if blue else 0,"hair":4 if blue else 0,"tint":1 if blue else 0,"eyes":0,"size":2,"gap":2,
-		"tilt":2,"iris":0,"brow":0,"mouth":0,"cheeks":0,"glasses":0,"frame":0,"flower":int(blue),"phones":0}
+		"tilt":2,"iris":0,"brow":0,"mouth":0,"cheeks":0,"glasses":0,"frame":0,"flower":0,"phones":0}
+
+static func random_student(rng: RandomNumberGenerator) -> Dictionary:
+	var look := defaults(false)
+	for key in MAXIMUM:
+		if key in ["flower","phones"]:
+			continue
+		if key == "glasses" and rng.randi_range(0,1) == 0:
+			continue
+		look[key] = rng.randi_range(0,MAXIMUM[key])
+	return look
 
 static func read(settings: ConfigFile, id: String, blue: bool) -> Dictionary:
 	var result := defaults(blue)
 	var saved = settings.get_value("portraits",id,{})
+	if not settings.has_section_key("portraits",id) and not settings.has_section_key("seats",id):
+		saved = settings.get_value("initial_portraits",id,{})
 	if saved is Dictionary:
 		for key in MAXIMUM:
 			var v = saved.get(key)
@@ -91,6 +103,11 @@ static func apply(parts: Dictionary, look: Dictionary) -> void:
 			material.albedo_color = Color(FRAMES[look.frame])
 			material.vertex_color_use_as_albedo = true
 			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			# The depth-based AO pass sees opaque frames as deep creases across
+			# the cheeks. Draw them after AO, still depth-tested against the face.
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			material.render_priority = 101
 			glasses.material_override = material
 
 static var frames := {}
