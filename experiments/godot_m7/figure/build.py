@@ -213,7 +213,7 @@ def cheeks():
 def sleeve_path():
     # Continuous shoulder/elbow/forearm, with a rounded shoulder cap.
     path = np.array([[.412,3.642,-.29],[.773,3.576,-.19],[1.074,3.302,-.045],
-                     [1.206,3.18,.24],[1.206,3.172,.55],[1.185,3.172,.86]])
+                     [1.206,3.18,.24],[1.205,3.172,.535],[1.187,3.176,.775]])
     tangents = np.gradient(path,axis=0)
     lengths = np.linalg.norm(tangents,axis=1)
     tangents *= np.array([.38,.39,.31,.296,.311,.305])[:,None]/lengths[:,None]
@@ -222,7 +222,7 @@ def sleeve_path():
                              t*(1-t)**2*da + t*t*(t-1)*db
                              for a,b,da,db in zip(path,path[1:],tangents,tangents[1:])])
     radius = np.interp(np.arange(len(center)),[0,1,2,4,7,10,22,31,38,49],
-                       [.001,.142,.222,.292,.334,.354,.363,.35,.334,.286])
+                       [.001,.142,.222,.292,.334,.354,.363,.35,.338,.305])
     return center,radius
 
 
@@ -320,21 +320,8 @@ def folded_collar():
 folded_collar()
 for s in [-1,1]:
     group = "arm" if s < 0 else "body"
-    start = len(parts)
-    sculpt((s*1.175,3.176,.919),(.357,.342,.205),'a28d28',(.91,.545),lod=(6,12))
-    # The forearm rests on the desk. Lean its upper edge inward so the
-    # contour continues the line of the upper arm in the rear view.
-    for pts,ns,_,_ in parts[start:]:
-        y,z = pts[:,1],pts[:,2]
-        t = np.clip((z+.09)/.41,0,1)
-        blend = t*t*(3-2*t)
-        height = y-3.117
-        span = np.sqrt(height**2+.087**2)
-        h = .5*(height+span)
-        pts[:,0] -= s*blend*(.12*h+.23*h*h)
-        ns[:,1] += s*blend*(.12+.46*h)*h/span*ns[:,0]
-        ns[:,2] += s*6*t*(1-t)/.41*(.12*h+.23*h*h)*ns[:,0]
-        ns[:] = unit(ns)
+    # Keep the band centred on its pivot. The right band tilts at runtime.
+    sculpt((s*1.175,3.176,.919),(.303,.299,.151),'a28d28',(.74,.88),lod=(6,12))
 book_start = len(parts)
 group = "book"
 # Open notebook
@@ -353,12 +340,14 @@ group = "body"
 hand_folds = {}
 
 
-def hand(center, radii, digits):
+def hand(center, radii, digits, wrist, on_page=True):
     # Sample a single soft union radially around the palm. The same grid
     # spans the knuckles and fingertips so there are no separate joint caps.
     u,v = np.meshgrid(np.arange(200)*2*pi/200,np.linspace(-pi/2,pi/2,109))
     direction = np.stack((cos(v)*cos(u),sin(v),cos(v)*sin(u)),-1)
     center = np.array(center)
+    # The fleshy heel continues into the cuff in both morph targets.
+    stem = np.subtract(wrist,center)
     def join(a,b,width):
         return np.minimum(a,b)-np.maximum(width-abs(a-b),0)**2/(4*width)
     # Use the nearest point on a quadratic arc, avoiding cylindrical joints.
@@ -367,6 +356,9 @@ def hand(center, radii, digits):
 
     def surface(p, folds=False):
         distance = (np.linalg.norm((p-center)/radii,axis=-1)-1)*min(radii)
+        along = np.clip(((p-center)@stem)/(stem@stem),0,1)
+        heel = np.linalg.norm(p-center-along[...,None]*stem,axis=-1)
+        distance = join(distance,heel-(.184+.042*along),.085)
         fingers = 1.
         crease = 0.
         for a,b,c,r in arcs:
@@ -396,9 +388,10 @@ def hand(center, radii, digits):
     points = center+direction*lo[...,None]
     hand_folds[len(parts)] = surface(points,folds=True).ravel()
     # Shape the underside against the curved page in the contact pose.
-    x,y,_ = points.transpose(2,0,1)
-    page = 3.035+.070*sin(pi*(abs(x)-.003)/1.35)**.78
-    y[:] = page-.004 + np.logaddexp(0,(y-page+.004)*68)/68
+    if on_page:
+        x,y,_ = points.transpose(2,0,1)
+        page = 3.035+.070*sin(pi*(abs(x)-.003)/1.35)**.78
+        y[:] = page-.004 + np.logaddexp(0,(y-page+.004)*68)/68
     normals = unit(np.cross(np.gradient(points,axis=0),np.roll(points,-1,axis=1)-np.roll(points,1,axis=1)))
     normals[[0,-1]] = direction[[0,-1]]
     grid(points,normals,skin,True,(22,40))
@@ -410,7 +403,8 @@ hand([.799,3.275,1.711],[.442,.283,.384],[
     ([.679,3.414,1.941],[.523,3.369,2.146],[.429,3.188,2.149],.112),
     ([.847,3.407,1.973],[.722,3.373,2.173],[.615,3.19,2.19],.112),
     ([1.008,3.36,1.927],[.927,3.352,2.155],[.81,3.184,2.195],.109),
-    ([1.085,3.317,1.86],[1.061,3.272,1.965],[1.019,3.171,1.983],.106)])
+    ([1.085,3.317,1.86],[1.061,3.272,1.965],[1.019,3.171,1.983],.106)],
+    wrist=[1.126,3.263,1.535])
 
 group = "pencil"
 # Pencil shaft and writing hand
@@ -421,13 +415,14 @@ rod(tip,tip+v*.078,.006,'493228',5.2)
 rod(tip+v*.23,tip+v*1.31,.103,'eda52c')
 rod(tip+v*1.184,tip+v*1.276,.108,'f6c46a')
 ball(tip+v*1.31,(.103,.103,.103),'69843d')
-group = 'arm'
+group = 'grip'
 # Thumb opposes the curled fingers behind the shaft.
 hand([-.868,3.314,1.751],[.349,.291,.341],[
     ([-.83,3.455,1.75],[-.598,3.462,1.792],[-.51,3.407,1.824],.136),
     ([-.948,3.497,1.974],[-.758,3.47,2.158],[-.557,3.286,2.084],.113),
     ([-.986,3.365,2.005],[-.834,3.282,2.176],[-.665,3.173,2.107],.102),
-    ([-1.007,3.221,1.986],[-.936,3.141,2.127],[-.83,3.148,2.073],.098)])
+    ([-1.007,3.221,1.986],[-.936,3.141,2.127],[-.83,3.148,2.073],.098)],
+    wrist=[-1.126,3.263,1.535])
 
 # Align book and writing hand with the elbow in profile.
 for pts,ns,_,_ in parts[book_start:]:
@@ -534,6 +529,7 @@ for pts,ns,_,_ in parts[head_start:]:
 
 
 def build(samples):
+    global group
     starts = np.cumsum([0]+[len(p) for p,_,_,_ in parts])
     verts = np.concatenate([p for p,_,_,_ in parts]).astype('f')
     norms = np.concatenate([n for _,n,_,_ in parts]).astype('f')
@@ -544,7 +540,7 @@ def build(samples):
     faces[flip] = faces[flip,::-1]
     # The lifted pen and hand must not leave fixed shadows on the paper,
     # chin or desk. Keep their mutual occlusion and the fold at the cuff.
-    moving = np.repeat([p[0] in ("arm","pencil") for p in patches],np.diff(starts))
+    moving = np.repeat([p[0] in ("arm","grip","pencil") for p in patches],np.diff(starts))
     cuff = np.repeat([p[0]=="shirt" for p in patches],np.diff(starts))
     cuff &= (verts[:,0]<-.72) & (verts[:,2]>.36)
     full = EmbreeScene()
@@ -574,6 +570,18 @@ def build(samples):
         ao = .40*ao+.60*np.bincount(source,weights=ao[target],minlength=len(ao))/degree
     for index,folds in hand_folds.items():
         ao[starts[index]:starts[index+1]] += .38*folds
+    # Same radial grid as the grip. Keep the alternate pose out of the
+    # writing pose's occlusion bake. Match the right grip's thumb on +X,
+    # palm on -Y and fingers along +Z so opening does not invert the wrist.
+    group = 'palm'
+    hand([0,0,0],[.323,.158,.329],[
+        ([.21,0,-.11],[.34,-.034,.016],[.357,-.061,.172],.104),
+        ([.201,0,.12],[.236,-.013,.35],[.213,-.067,.543],.099),
+        ([.055,0,.15],[.068,-.012,.4],[.05,-.07,.595],.103),
+        ([-.095,0,.14],[-.108,-.008,.363],[-.119,-.059,.537],.098),
+        ([-.215,0,.09],[-.249,-.004,.296],[-.263,-.044,.419],.091)
+    ],wrist=[0,0,-.285],on_page=False)
+    ao = np.concatenate([ao,.38*hand_folds[len(parts)-1]])
     from export import export
     export(parts, patches, starts, ao)
 

@@ -121,7 +121,7 @@ def export(parts, patches, starts, ao, *, dense=True):
             np.rint(np.concatenate(c)[used]*255).astype('u1').tofile(out)
             indices.astype('<u4').tofile(out)
         total = sum(counts.values())
-        character = sum(counts[k] for k in ('arm','body','eyes','head','hair','shirt'))
+        character = sum(counts[k] for k in ('arm','grip','body','eyes','head','hair','shirt'))
         if not dense and character > 5000:
             print(f"Above initial study budget by {character-5000} triangles")
         print(name,counts,'character',character,'total',total)

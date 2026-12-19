@@ -65,8 +65,29 @@ summary {cursor:pointer;color:#475a28;padding:14px 0}
 </svg>
 <main>
 <header>
-<div><small>AI 一小　/　M7.5　哑光手办</small><h1>绿衣同学 · 写字</h1></div>
+<div><small>AI 一小　/　M7.6　哑光手办</small><h1>绿衣同学 · 写字与托腮</h1></div>
+<a href="#views">查看写字造型对照 ↓</a>
 </header>
+<h2 id="waiting">等待回复 · 放笔、张开手掌托腮、继续写字</h2>
+<p>完整循环 9.6 秒。正面看拇指朝向，侧面看腕部与袖口的衔接。实时预览中按 W 切换状态。</p>
+<div class="compare">
+  <a href="../figure/waiting-cycle.webp"><img style="max-width:408px;margin:auto" src="../figure/waiting-cycle.webp" alt="写字、放笔、托腮等待与重新执笔"></a>
+  <a href="../figure/waiting-side.webp"><img style="max-width:408px;margin:auto" src="../figure/waiting-side.webp" alt="右手抬起、转腕、托腮和重新执笔的侧面动画"></a>
+</div>
+<div class="compare">
+  <div>
+    <h2>桌面原尺寸 · 136 × 180</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <img style="width:136px;background:#252930" src="../figure/waiting-desktop.webp" alt="深色桌面上的托腮动作">
+      <img style="width:136px;background:white" src="../figure/waiting-desktop.webp" alt="浅色桌面上的托腮动作">
+    </div>
+  </div>
+  <div>
+    <h2>托腮定姿</h2>
+    <a href="../figure/waiting.png"><img src="../figure/waiting.png" alt="掌心贴住脸颊，手指向上，正面、侧面和背面"></a>
+    <footer><a href="../figure/waiting.png">放大三视图</a>　<a href="../figure/waiting-desktop.webp">透明动画</a>　<a href="#writing">对照写字</a></footer>
+  </div>
+</div>
 <h2 id="views">原始参考 × Godot 实时渲染</h2>
 <p>同一模型，三个透视机位。拖动滑块切换参考图与实时 AO，选择单个角度可放大。<a href="#ao">查看遮蔽对比</a></p>
 <div class="views" role="group" aria-label="放大视角">
@@ -90,7 +111,7 @@ summary {cursor:pointer;color:#475a28;padding:14px 0}
   <button data-mode="shape" aria-pressed="false">剪影差异</button>
 </div>
 <p id="legend" hidden>深色为重合部分，<b style="color:#08767e">青色为原图多出的部分</b>，<b style="color:#bb4719">橙色为模型多出的部分</b>。原图剪影按颜色估算，浅色书页、桌牌与暗部可能有误差。</p>
-<footer><a href="turnaround.png">原始参考全图</a>　<a href="../figure/perspective.png">透视实机全图</a>　<a href="#hands">放大衣领与双手</a>　<a href="#writing">第十四轮写字循环</a>　<a href="../figure/views.png">正交烘焙基线</a></footer>
+<footer><a href="turnaround.png">原始参考全图</a>　<a href="../figure/perspective.png">透视实机全图</a>　<a href="#hands">放大衣领与双手</a>　<a href="#writing">M7.6写字循环</a>　<a href="../figure/views.png">正交烘焙基线</a></footer>
 <script>
 const sheet = document.querySelector('.sheet');
 const actual = document.querySelector('#actual');
@@ -131,10 +152,10 @@ mix.forEach(b => b.onclick = () => setBlend(b.dataset.mix));
 blend.oninput = () => setBlend(blend.value);
 setBlend(50);
 </script>
-<h2 id="faces">第十四轮 · 眉骨、耳廓与暖色阴影</h2>
+<h2 id="faces">M7.6 · 眉骨、耳廓与暖色阴影</h2>
 <div class="details"></div>
-<h2 id="hands">第十四轮 · 衣领与双手</h2>
-<p>上排为原始参考，下排为实机。侧面沿下颌检查翻领，正面检查握笔和指尖落点。</p>
+<h2 id="hands">M7.6 · 衣领与双手</h2>
+<p>上排为原始参考，下排为实机。侧面沿下颌检查翻领，正面检查双手、袖口和指尖落点。</p>
 <div class="details"></div>
 <script>
 for (const container of document.querySelectorAll('.details')) {
@@ -159,14 +180,14 @@ for (const [label, x] of angles) {
 }
 }
 </script>
-<h2 id="ao">第十四轮 · 同机位遮蔽对比</h2>
-<p>三张静帧的姿势相同。实时版每帧从深度图计算遮蔽。<a href="../figure/perspective.png">透视三视图</a>　<a href="../figure/realtime.webp">第十四轮写字动画</a>　<a href="#views">返回三视图 ↑</a></p>
+<h2 id="ao">M7.6 · 同机位遮蔽对比</h2>
+<p>三张静帧的姿势相同。实时版每帧从深度图计算遮蔽。<a href="../figure/perspective.png">透视三视图</a>　<a href="../figure/realtime.webp">M7.6写字动画</a>　<a href="#views">返回三视图 ↑</a></p>
 <div class="ao-row">
   <a href="../figure/off.png">关闭 AO<img src="../figure/off.png" alt="仅基础光照"></a>
   <a href="../figure/baked.png">烘焙 AO<img src="../figure/baked.png" alt="离线计算遮蔽"></a>
   <a href="../figure/realtime.png">实时 AO<img src="../figure/realtime.png" alt="逐帧计算屏幕空间遮蔽"></a>
 </div>
-<h2 id="writing">第十四轮 · 写字循环</h2>
+<h2 id="writing">M7.6 · 写字循环</h2>
 <p>从同学自己的左边写到右边。面对同学时，笔尖从画面右侧往左移动，提笔后回到行首。下方是放大版和深浅两种桌面上的原尺寸动画。</p>
 <div class="compare">
   <img src="../figure/realtime.webp" alt="实时 AO 写字循环">

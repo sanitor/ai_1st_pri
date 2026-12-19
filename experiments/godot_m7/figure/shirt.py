@@ -16,10 +16,10 @@ def shirt_mesh(sections, path, radii):
     radial = ((x/rx)**power + abs((z-(front+back)/2)/rz)**power)**(1/power)
     body = np.maximum((radial-1)*rz, np.maximum(levels[0]-y,y-levels[-1]))
 
-    # Same inward lean as the cuff. Sweep a round section along the arm.
+    # Ease out the elbow's inward lean before the circular wrist band.
     t = np.clip((z+.09)/.41,0,1)
     h = .5*(y-3.117+np.hypot(y-3.117,.087))
-    sx = x+t*t*(3-2*t)*(.12*h+.23*h*h)
+    sx = x+t*t*(3-2*t)*np.clip((.78-z)/.34,0,1)*(.12*h+.23*h*h)
     sleeve = np.full_like(body,1.)
     for (a,b,c),radius in zip(path,radii):
         # Evaluate only the narrow band containing this section.

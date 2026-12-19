@@ -7,27 +7,39 @@ uniform bool seamless_shirt = false;
 varying vec4 cloth;
 
 uniform mat4 arm_inverse;
+uniform mat4 band_local;
 varying float anchor;
+varying float band_weight;
 uniform bool use_baked = true;
 uniform bool paper = false;
+uniform float palm_open = 0.;
 uniform vec3 tip;
 uniform float raise = 0.;
 varying vec3 coord;
 void vertex() {
 	coord = VERTEX;
 	anchor = 0.;
+	band_weight = 0.;
 	cloth = vec4(0.);
 	if (seamless_shirt) {
 		cloth = textureLod(surface_data,UV,0.);
 		anchor = 1.-smoothstep(.02,.625,coord.z)*smoothstep(.854,1.125,-coord.x)*smoothstep(2.76,2.94,coord.y)*(1.-smoothstep(3.61,3.78,coord.y));
-		VERTEX = mix(coord, (arm_inverse*vec4(coord,1.)).xyz, anchor);
+		// The wrist section must follow the cuff across its full diameter.
+		anchor *= 1.-smoothstep(.49,.72,coord.z)*smoothstep(.69,.85,-coord.x);
+		band_weight = smoothstep(.54,.93,coord.z)*smoothstep(.72,.84,-coord.x);
+		vec3 sleeve = mix(coord,(band_local*vec4(coord,1.)).xyz,band_weight);
+		VERTEX = mix(sleeve, (arm_inverse*vec4(coord,1.)).xyz, anchor);
 	}
 }
 void fragment() {
 	vec4 baked = seamless_shirt ? cloth : texture(surface_data,UV);
+	if (palm_open > 0.) {
+		baked = mix(baked,texture(surface_data,UV2),palm_open);
+	}
 	vec3 normal = baked.rgb*2.-1.;
 	if (seamless_shirt) {
-		normal = mix(normal,mat3(arm_inverse)*normal,anchor);
+		vec3 sleeve_normal = mix(normal,mat3(band_local)*normal,band_weight);
+		normal = mix(sleeve_normal,mat3(arm_inverse)*normal,anchor);
 	}
 	vec3 n = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX)*normal);
 	float k = dot(n, normalize(vec3(-.38,.80,.53)));
