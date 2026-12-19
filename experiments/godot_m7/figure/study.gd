@@ -8,6 +8,7 @@ var tip: Vector3
 const NECK := Vector3(0,3.85,.17)
 var figure := Node3D.new()
 var overlay: RefCounted
+var profile_overlay := false
 const Rig := preload("res://student_rig.gd")
 var rig := Rig.new()
 var blue := false
@@ -269,7 +270,11 @@ func start() -> void:
 		root.transparent_bg = true
 	center_model()
 	if overlay:
-		RenderingServer.frame_post_draw.connect(overlay.update_region)
+		if args.has("--profile-overlay"):
+			profile_overlay = true
+			RenderingServer.frame_post_draw.connect(overlay.measure_region)
+		else:
+			RenderingServer.frame_post_draw.connect(overlay.update_region)
 		if args.has("--audit-dir"):
 			await overlay.audit(self,args[args.find("--audit-dir")+1])
 			return
@@ -331,6 +336,8 @@ func start() -> void:
 			resize_lod()
 		root.window_input.connect(handle)
 		playing = true
+		if overlay and args.has("--profile-overlay"):
+			await overlay.profile(self)
 
 func dress(enabled: bool) -> void:
 	blue = enabled
@@ -937,7 +944,12 @@ func check_rest() -> void:
 
 func _process(dt: float) -> bool:
 	if playing:
-		advance(dt)
+		if profile_overlay:
+			var start := Time.get_ticks_usec()
+			advance(dt)
+			overlay.motion.append(Time.get_ticks_usec()-start)
+		else:
+			advance(dt)
 	return false
 
 func handle(event: InputEvent) -> void:

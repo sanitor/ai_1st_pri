@@ -55,23 +55,41 @@ func update_region() -> void:
 			layout()
 		next_layout = Time.get_ticks_msec()+750
 	var image := window.get_texture().get_image()
+	if measuring:
+		read_end = Time.get_ticks_usec()
 	if image == null or image.get_size() != window.size:
 		return
-	image.convert(Image.FORMAT_RGBA8)
-	var pixels := image.get_data()
+	# Godot 4.5 stores BitMap rows contiguously, least significant bit first.
+	# Skip eight identical pixels at once, including across unaligned rows.
+	var mask := BitMap.new()
+	mask.create_from_image_alpha(image,31.5/255.)
+	var bits: PackedByteArray = mask.get("data")["data"]
 	var path := PackedVector2Array()
 	var width := image.get_width()
-	# Godot on Windows uses an even-odd polygon region. Each opaque run is
-	# a closed rectangle. Retrace its connector so holes and islands survive.
+	# Closed rectangles with retraced connectors preserve holes and islands.
 	for y in image.get_height():
 		var x := 0
 		var row := y*width
 		while x < width:
-			while x < width and pixels[4*(row+x)+3] < 32:
-				x += 1
+			while x < width:
+				var i := row+x
+				var byte := bits[i>>3]
+				if byte == 0:
+					x += 8-(i&7)
+				elif byte & (1<<(i&7)):
+					break
+				else:
+					x += 1
 			var left := x
-			while x < width and pixels[4*(row+x)+3] >= 32:
-				x += 1
+			while x < width:
+				var i := row+x
+				var byte := bits[i>>3]
+				if byte == 255:
+					x = mini(width,x+8-(i&7))
+				elif byte & (1<<(i&7)):
+					x += 1
+				else:
+					break
 			if x > left:
 				path.append(Vector2(0,y))
 				path.append(Vector2(left,y))
@@ -80,7 +98,12 @@ func update_region() -> void:
 				path.append(Vector2(left,y+1))
 				path.append(Vector2(left,y))
 				path.append(Vector2(0,y))
+	if measuring:
+		scan_end = Time.get_ticks_usec()
 	if path.is_empty() or path == previous:
+		return
+	# Benchmark only. Never delay silhouette updates in the interactive preview.
+	if alternate_submit and timings.size()%2 == 1:
 		return
 	window.mouse_passthrough_polygon = path
 	previous = path
@@ -118,4 +141,53 @@ func audit(study, folder: String) -> void:
 					study.quit(1)
 					return
 				await RenderingServer.frame_post_draw
+	study.quit()
+
+var motion: Array[int] = []
+var timings: Array[int] = []
+var readback: Array[int] = []
+var scan: Array[int] = []
+var submit: Array[int] = []
+var measuring := false
+var alternate_submit := false
+var read_end := 0
+var scan_end := 0
+
+func measure_region() -> void:
+	var start := Time.get_ticks_usec()
+	read_end = 0
+	scan_end = 0
+	update_region()
+	var end := Time.get_ticks_usec()
+	if measuring and scan_end > 0:
+		readback.append(read_end-start)
+		scan.append(scan_end-read_end)
+		submit.append(end-scan_end)
+		timings.append(end-start)
+
+func report(label: String, samples: Array[int]) -> void:
+	samples.sort()
+	var n := samples.size()
+	if n > 0:
+		print("%s samples=%d median_us=%d p95_us=%d" % [
+			label,n,samples[n>>1],samples[floori(n*.95)]])
+
+func profile(study) -> void:
+	var warmup := Time.get_ticks_msec()+3000
+	while Time.get_ticks_msec() < warmup:
+		await RenderingServer.frame_post_draw
+	motion.clear()
+	measuring = true
+	alternate_submit = OS.get_cmdline_user_args().has("--alternate-submit")
+	var start := Time.get_ticks_usec()
+	print("PROFILE_PID ",OS.get_process_id())
+	while Time.get_ticks_usec()-start < 18000000:
+		await RenderingServer.frame_post_draw
+	var seconds := (Time.get_ticks_usec()-start)/1e6
+	report("MOTION",motion)
+	report("READBACK",readback)
+	report("SCAN",scan)
+	report("SUBMIT",submit)
+	report("REGION",timings)
+	print("FPS %.2f" % (timings.size()/seconds))
 	study.quit()
