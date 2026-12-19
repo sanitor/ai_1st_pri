@@ -171,7 +171,7 @@ func choose_lod(height: int) -> void:
 		select_lod(LOD_FINE)
 
 func resize_lod() -> void:
-	choose_lod(root.get_visible_rect().size.y/(overlay.rows if overlay else 1))
+	choose_lod(overlay.seat_height if live else root.get_visible_rect().size.y/(overlay.rows if overlay else 1))
 	root.title = "AI 一小  ·  %s  ·  L 切档  ·  C 换装  ·  W 托腮  ·  D 成功" % [
 		("自动 " if lod_override.is_empty() else "固定 ")+current_lod.trim_prefix("lod")]
 

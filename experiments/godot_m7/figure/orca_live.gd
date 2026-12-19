@@ -66,7 +66,7 @@ func setup(study, args: PackedStringArray) -> void:
 	origin = study.figure.position
 	study.overlay.reflow = reflow.bind(study)
 	setup_label(study,args)
-	reflow(study)
+	study.overlay.layout()
 
 func grow(study, count: int) -> void:
 	if study.classmates.size() >= count:
@@ -102,7 +102,7 @@ func setup_label(study,args) -> void:
 func reflow(study) -> void:
 	var overlay = study.overlay
 	var anchor := page*page_size
-	row_limit = maxi(1,floori(overlay.last_area.size.y/float(overlay.seat_height)))
+	row_limit = overlay.row_capacity()
 	page = floori(float(anchor)/page_size)
 	if projects:
 		projects.resize(row_limit)
@@ -147,23 +147,32 @@ func arrange(study) -> void:
 	grow(study,count)
 	overlay.place()
 	var span: float = study.FRONT_VIEW.z
+	var pitch: float = span*overlay.row_step/overlay.seat_height
+	var extent := span+(height-1)*pitch
+	var depth := 6.*(height-1)*.5
 	# Bound the perspective angle at the ends of a tall desktop column.
 	var distance: float = study.FRONT_VIEW.w*maxf(1.,height/3.)
 	study.camera.position = Vector3(0,study.FRONT_VIEW.y,0)+study.camera.basis.z*distance
-	study.camera.near = distance-8.
-	study.camera.far = distance+8.
-	study.camera.fov = rad_to_deg(2.*atan(span*height/(2.*distance)))
+	study.camera.near = distance-depth-8.
+	study.camera.far = distance+depth+8.
+	study.camera.fov = rad_to_deg(2.*atan(extent/(2.*distance)))
 	study.ao_material.set_shader_parameter("distance_to_target",distance)
-	study.ao_material.set_shader_parameter("clip_planes",Vector2(distance-8.,distance+8.))
-	study.ao_material.set_shader_parameter("view_height",span*height)
+	study.ao_material.set_shader_parameter("clip_planes",Vector2(study.camera.near,study.camera.far))
+	study.ao_material.set_shader_parameter("view_height",extent)
 	for i in study.classmates.size():
 		var student = study.classmates[i][0].head.get_parent()
 		student.visible = i < count
 		var cell := cell_at(i)
 		var col: int = overlay.columns-1-cell.x
 		var x: float = (col-(overlay.columns-1)*.5)*span*136./180.
-		var y := ((height-1)*.5-cell.y)*span
-		student.position = origin+study.camera.basis.x*x+study.camera.basis.y*y
+		var y := ((height-1)*.5-cell.y)*pitch
+		# Move each lower row toward the camera along its projection ray.
+		# Scale by the same factor to preserve the individual character size.
+		var factor := 1.+(depth-6.*cell.y)/distance
+		var target: Vector3 = origin+study.camera.basis.x*x+study.camera.basis.y*y
+		student.scale = Vector3.ONE*factor
+		student.position = study.camera.position.lerp(target,factor)
+		bubbles[i].row_step = overlay.row_step
 		bubbles[i].row = cell.y
 		bubbles[i].row_count = height
 		bubbles[i].column = col
@@ -203,16 +212,46 @@ func accept(study, incoming: Array) -> void:
 	else:
 		visible_rows = rows.slice(page*page_size,(page+1)*page_size)
 
+var pick_meshes := {}
+
+func cell_index(col: int, row: int) -> int:
+	if row < 0:
+		return -1
+	if projects:
+		return projects.cells.find(Vector2i(col,row))
+	var index := col*row_limit+row
+	return index if index < visible_rows.size() else -1
+
+func front_covers(study, index: int, pos: Vector2) -> bool:
+	var icon: Node2D = bubbles[index]
+	if icon.visible and (icon.to_local(pos)/Vector2(18.,16.)).length_squared() <= 1.:
+		return true
+	var ray: Vector3 = study.camera.project_ray_origin(pos)
+	var direction: Vector3 = study.camera.project_ray_normal(pos)
+	for part in ["hair","buns","flower","head","eyes"]:
+		var node: MeshInstance3D = study.classmates[index][0][part]
+		if not node.visible:
+			continue
+		if not pick_meshes.has(node.mesh):
+			pick_meshes[node.mesh] = node.mesh.generate_triangle_mesh()
+		var inv := node.global_transform.affine_inverse()
+		if not pick_meshes[node.mesh].intersect_ray(inv*ray,(inv.basis*direction).normalized()).is_empty():
+			return true
+	return false
+
 func seat_at(study, pos: Vector2) -> int:
 	var size: Vector2 = study.root.size
 	if not Rect2(Vector2.ZERO,size).has_point(pos):
 		return -1
-	var from_right: int = study.overlay.columns-1-floori(pos.x*study.overlay.columns/size.x)
-	var row := floori(pos.y*study.overlay.rows/size.y)
-	if projects:
-		return projects.cells.find(Vector2i(from_right,row))
-	var index: int = from_right*row_limit+row
-	return index if index < visible_rows.size() else -1
+	var col: int = study.overlay.columns-1-floori(pos.x*study.overlay.columns/size.x)
+	var step: int = study.overlay.row_step
+	var row := mini(study.overlay.rows-1,floori(pos.y/step))
+	var front := cell_index(col,row)
+	if row > 0 and pos.y < (row-1)*step+study.overlay.seat_height:
+		var back := cell_index(col,row-1)
+		if back >= 0 and (front < 0 or not front_covers(study,front,pos)):
+			return back
+	return front
 
 func click(study, event: InputEventMouseButton) -> void:
 	if audit:
@@ -307,10 +346,10 @@ func tick(study, dt: float) -> void:
 		poll(study,now)
 	var poll_time := Time.get_ticks_msec()-now
 	if projects:
-		projects.layout(study.root.size)
+		projects.layout(study.root.size,study.overlay.row_step)
 	var hovered := seat_at(study,study.overlay.local_pointer())
 	var size: Vector2 = study.root.size
-	var height: float = size.y/study.overlay.rows
+	var height: float = study.overlay.seat_height
 	var text := ""
 	if not online:
 		text = "连接中…" if next_poll == 0 else "已离线"
@@ -339,7 +378,7 @@ func tick(study, dt: float) -> void:
 		var cell := cell_at(index)
 		var col: int = study.overlay.columns-1-cell.x
 		label.size = Vector2(width,0)
-		label.position = Vector2(col*width,height*(cell.y+(.80 if projects else .67)))
+		label.position = Vector2(col*width,study.overlay.row_step*cell.y+height*(.55 if projects else .64))
 	for i in maxi(1,visible_rows.size()):
 		var seat = visible_rows[i] if i < visible_rows.size() else {"id":"","mode":"idle"}
 		if not poses.has(seat.id):

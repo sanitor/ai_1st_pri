@@ -126,11 +126,11 @@ func rebuild() -> void:
 				width += 1
 	last_size = Vector2i.ZERO
 
-func layout(size: Vector2i) -> void:
+func layout(size: Vector2i, step: int) -> void:
 	if last_size == size:
 		return
 	last_size = size
-	var cell := Vector2(size)/Vector2(width,height)
+	var cell := Vector2(float(size.x)/width,size.y-(height-1)*step)
 	for sign in signs:
 		sign.hide()
 	for i in seats.size():
@@ -143,7 +143,7 @@ func layout(size: Vector2i) -> void:
 		sign.text = ("收起 · " if is_open else "")+str(seat.projectName)
 		sign.add_theme_font_size_override("font_size",maxi(10,roundi(cell.y*.057)))
 		sign.size = Vector2(cell.x*.54,cell.y*.086)
-		var center := Vector2(width-.5,cell_index.y+.69+.016*(cell_index.y-(height-1)*.5)/maxf(1.,height/3.))
+		var center := Vector2(width-.5,cell_index.y*step/cell.y+.69+.016*(cell_index.y-(height-1)*.5)/maxf(1.,height/3.))
 		sign.position = (center*cell-sign.size*.5).round()
 		sign.show()
 

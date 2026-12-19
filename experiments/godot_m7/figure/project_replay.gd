@@ -17,19 +17,26 @@ func run(study,live,path: String) -> void:
 		var mode = ["write","write","idle","error","done","wait","wait","done","error","write","idle"][i]
 		seats.append({"id":str(i),"projectId":"p"+str(p),"projectName":names[p],
 			"workspace":"fixture","agent":"demo","mode":mode,"linked":true,"attention":i==6})
+	for i in range(6,live.row_limit+1):
+		var extra: Dictionary = seats[0].duplicate()
+		extra.id = "extra"+str(i)
+		extra.projectId = "p"+str(i)
+		extra.projectName = "Demo "+str(i)
+		seats.append(extra)
 	live.accept(study,seats)
 	await render(study,live,40)
-	assert(projects.groups.size() == 6 and live.visible_rows[1].id == "6")
+	assert(projects.groups.size() == maxi(6,live.row_limit+1) and live.visible_rows[1].id == "6")
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = Vector2(study.root.size)*Vector2(.5,.26)
+	var hit_y: float = study.overlay.row_step+study.overlay.seat_height*.32
+	event.position = Vector2(study.root.size.x*.5,hit_y)
 	live.click(study,event)
 	assert(projects.expanded == "p1" and live.pending_focus.is_empty())
 	await render(study,live,40)
-	assert(projects.width == 5 and live.visible_rows.size() == 9)
+	assert(projects.width == 5 and live.visible_rows.size() == live.row_limit+4)
 	assert(live.seat_at(study,Vector2(2,2)) == -1)
 	var size := Vector2(study.root.size)
-	event.position = size*Vector2(.7,.26)
+	event.position = Vector2(size.x*.7,hit_y)
 	event.ctrl_pressed = true
 	live.click(study,event)
 	event.ctrl_pressed = false
@@ -61,7 +68,7 @@ func run(study,live,path: String) -> void:
 		study.quit(1)
 		return
 	for i in 5:
-		event.position = size*Vector2((4.5-i)/5.,.26)
+		event.position = Vector2(size.x*(4.5-i)/5.,hit_y)
 		live.click(study,event)
 		assert(live.pending_focus == ["6","1","7","8","9"][i])
 		live.pending_focus = ""
@@ -76,7 +83,7 @@ func run(study,live,path: String) -> void:
 	event.button_index = MOUSE_BUTTON_MIDDLE
 	live.click(study,event)
 	await render(study,live,3)
-	assert(projects.page == 1 and live.visible_rows[0].id == "5")
+	assert(projects.page == 1 and live.visible_rows[0].projectId == projects.groups.keys()[live.row_limit])
 	live.accept(study,[])
 	await render(study,live,2)
 	assert(live.visible_rows.is_empty())

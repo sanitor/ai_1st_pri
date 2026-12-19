@@ -3,6 +3,7 @@ extends Node2D
 # Canvas units are pixels at the 136 x 180 desktop size.
 var row := 0
 var row_count := 1
+var row_step := 0.
 var column := 0
 var column_count := 1
 var is_error := false
@@ -36,10 +37,10 @@ func present(error: bool, cycle: float, amount: float) -> void:
 func layout() -> void:
 	var size := get_viewport_rect().size
 	size.x /= column_count
-	size.y /= row_count
+	size.y = size.y-row_step*(row_count-1) if row_step else size.y/row_count
 	var unit := minf(size.x/136.,size.y/180.)
 	var bob := .85*sin(phase*3.)
-	var center := Vector2(size.x*(column+.5),size.y*(row+.5))+Vector2(-41.,-66.+bob)*unit
+	var center := Vector2(size.x*(column+.5),size.y*.5+row*(row_step if row_step else size.y))+Vector2(-41.,-66.+bob)*unit
 	if sheet:
 		# The side and rear columns crop up to 59 px from the left.
 		center.x = maxf(center.x,60.+19.*unit)

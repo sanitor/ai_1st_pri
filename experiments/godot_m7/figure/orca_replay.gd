@@ -5,10 +5,12 @@ func run(study, live, path: String) -> void:
 	var seats := []
 	var modes := ["write","wait","done","error","idle","error","done","idle","write","wait","wait"]
 	var limit: int = live.row_limit
-	for j in 2*limit+1:
+	var expanded: bool = OS.get_cmdline_user_args().has("--grid")
+	var count := 2*limit+1 if expanded else maxi(11,limit+1)
+	for j in count:
 		var mode = modes[j%modes.size()]
 		seats.append({"id":str(seats.size()),"workspace":"Demo","agent":"Demo",
-			"mode":mode,"linked":seats.size() < 2*limit})
+			"mode":mode,"linked":seats.size() < count-1})
 	live.accept(study,seats)
 	study.overlay.test_distance = 256
 	var event := InputEventMouseButton.new()
@@ -16,16 +18,20 @@ func run(study, live, path: String) -> void:
 	for i in 54:
 		live.tick(study,1./30.)
 		await RenderingServer.frame_post_draw
-	var expanded: bool = OS.get_cmdline_user_args().has("--grid")
 	assert(live.compact == (not expanded))
 	assert(study.overlay.columns == (2 if expanded else 1))
 	assert(live.visible_rows.size() == (2*limit if expanded else limit))
+	if limit > 1:
+		var seam := Vector2(study.root.size.x*(.75 if expanded else .5), study.overlay.row_step+study.overlay.seat_height*.11)
+		assert(live.seat_at(study,seam) == 1)
+		seam.x += study.root.size.x*.25/study.overlay.columns
+		assert(live.seat_at(study,seam) == 0)
 	var first_width: int = study.root.size.x
 	var size := Vector2(study.root.size)
 	var right := .75 if expanded else .5
 	for i in live.page_size:
 		var x := right if i < limit else .25
-		event.position = size*Vector2(x,(i%limit+.32)/limit)
+		event.position = Vector2(size.x*x,(i%limit)*study.overlay.row_step+study.overlay.seat_height*.32)
 		live.click(study,event)
 		assert(live.pending_focus == str(i),"Wrong terminal for seat %d"%i)
 		live.pending_focus = ""
@@ -73,25 +79,27 @@ func run(study, live, path: String) -> void:
 	assert(live.page == 1 and live.visible_rows[0].id == str(live.page_size))
 	if not expanded:
 		assert(study.root.size.x == first_width and study.overlay.columns == 1)
-		live.click(study,event)
+		for extra_page in count:
+			if not live.visible_rows.back().linked: break
+			live.click(study,event)
 		assert(study.root.size.x == first_width and study.overlay.columns == 1)
 	live.tick(study,1./30.)
 	await RenderingServer.frame_post_draw
 	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = Vector2(study.root.size)*Vector2(.5,.32)
+	event.position = Vector2(study.root.size.x*.5,(live.visible_rows.size()-1)*study.overlay.row_step+study.overlay.seat_height*.32)
 	live.click(study,event)
 	assert(live.pending_focus.is_empty())
 	if not expanded:
 		study.overlay.zoom(-3)
 		live.tick(study,1./30.)
 		await RenderingServer.frame_post_draw
-		var fit: int = floori(study.overlay.last_area.size.y/float(study.overlay.seat_height))
+		var fit: int = study.overlay.row_capacity()
 		assert(live.row_limit == fit and study.overlay.columns == 1)
 		assert(study.root.size.y <= study.overlay.last_area.size.y)
 		print("FIT capacity=",fit," seats=",live.visible_rows.size()," page=",live.page)
 		if fit >= seats.size():
 			assert(live.visible_rows.size() == seats.size() and live.page == 0)
-			assert(study.root.size.y == study.overlay.seat_height*seats.size())
+			assert(study.root.size.y == study.overlay.seat_height+study.overlay.row_step*(seats.size()-1))
 			if OS.get_cmdline_user_args().has("--fit-save"):
 				for frame in 35:
 					live.tick(study,1./30.)
