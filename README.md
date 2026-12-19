@@ -1,89 +1,104 @@
-# AI 1st Pri. · AI 一小
+<p align="center">
+  <img src="apps/desktop/classroom.svg" width="104" height="104" alt="AI 1st Pri.">
+</p>
+<h1 align="center">AI 1st Pri. · AI 一小</h1>
+<p align="center">
+  <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
+  <a href="apps/desktop/orca_bridge.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
+  <a href="apps/legacy/"><img alt="Flutter Legacy" src="https://img.shields.io/badge/Flutter-Legacy-1769AA?logo=flutter&amp;logoColor=white"></a>
+  <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-147D72"></a>
+</p>
+<p align="center">
+  English · <a href="README.zh-CN.md">简体中文</a> &nbsp; | &nbsp;
+  <a href="#download">Download</a> · <a href="#meet-your-agents">Customize</a> · <a href="#legacy-2d">Legacy 2D</a> · <a href="#development">Build</a>
+</p>
 
-English · [简体中文](README.zh-CN.md)
+<p align="center"><strong>See which coding agent needs you without leaving your editor.</strong></p>
 
-**When a coding agent needs you, it raises its hand.**
+![Five animated students beside a code editor. Atlas pauses to ask about units. Hovering reveals the question, then the Kite team folds and expands.](docs/screenshots/hero.webp)
 
-AI 1st Pri. turns the right edge of your desktop into a tiny classroom. Each student represents a coding agent, and each row belongs to a project. Keep writing code while they work. When a hand goes up, hover to read the question and click the student to return to the session.
+**Atlas needs a decision. Kite has a result ready.** You can tell at a glance while you work on something else. Each student is a coding agent, each desk label is a project, and clicking a student takes you back to their Orca tab.
 
-## Choose an edition · v0.3.0 Alpha
+*Recorded in the English 3D interface with fictional sessions and an illustrated desktop.*
+
+## Download
+
+**v0.4.0 Alpha**
 
 | Edition | Platform | Download | Launch |
 | --- | --- | --- | --- |
-| [3D · Godot](apps/desktop/) | Windows x64 | [3D ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-3D-v0.3.0-Windows-x64.zip) | `AI-1st-Pri.exe` |
-| [Legacy · 2D](apps/legacy/) | Windows x64 | [Legacy ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-Windows-x64.zip) | `ai_1st_school_overlay.exe` |
-| [Legacy · 2D](apps/legacy/) | macOS · Apple Silicon & Intel | [Legacy DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-macOS-universal.dmg) | AI 一小 Legacy |
+| [3D · Godot](apps/desktop/) | Windows x64 | [3D ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.4.0/AI-1st-Pri-3D-v0.4.0-Windows-x64.zip) | `AI-1st-Pri.exe` |
+| [Legacy · 2D](apps/legacy/) | Windows x64 | [Legacy ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.4.0/AI-1st-Pri-Legacy-v0.4.0-Windows-x64.zip) | `ai_1st_school_overlay.exe` |
+| [Legacy · 2D](apps/legacy/) | macOS · Apple Silicon & Intel | [Legacy DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.4.0/AI-1st-Pri-Legacy-v0.4.0-macOS-universal.dmg) | AI 一小 Legacy |
 
-[Release notes and SHA-256 checksums](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.3.0) · [Earlier releases](https://github.com/sanitor/ai_1st_pri/releases) · [Release process](docs/releasing-macos.md)
-
-**3D** requires a Vulkan-capable GPU and the Orca CLI on PATH. Extract the whole ZIP, including the `runtime` folder. Godot and Node.js are bundled. Right-click a student to edit their appearance, or Ctrl + right-click to quit. Run `AI-1st-Pri.exe --demo` to try it offline. [Run from source](apps/desktop/README.md#从源码运行)
-
-![The 3D classroom and student appearances](apps/desktop/portrait-class.png)
+[Release notes and SHA-256 checksums](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.4.0) · [Earlier releases](https://github.com/sanitor/ai_1st_pri/releases) · [Release process](docs/releasing-macos.md)
 
 <details>
 <summary>Previous downloads</summary>
+
+[3D & Legacy · v0.3.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.3.0)
 
 **[Download Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[Download macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)**
 
 </details>
 
+### Try the classroom in 30 seconds
+
+Extract the **3D Windows ZIP** with its `runtime` folder. Open PowerShell in the extracted folder and run
+
+```powershell
+.\AI-1st-Pri.exe --demo
+```
+
+Click a nameplate to open a row. Click a student to cycle through the five states, or right-click to try the appearance editor. The demo uses fictional projects, leaves your preferences alone and works without Orca.
+
+**Connect real sessions** by starting Orca with its CLI enabled and `orca` on PATH. Start an agent, then launch `AI-1st-Pri.exe` without arguments. The 3D edition requires Vulkan. Godot and Node.js are bundled. Click a student to open their Orca tab, or click the nameplate to see the whole project. Press Ctrl + right-click to quit.
+
+> Both Windows packages are unsigned. The macOS app is ad hoc signed, without a verified Developer ID or Apple notarization. Check the published SHA-256 before opening a download.
+
+## Meet your agents
+
+**Give each agent a face you recognize.** Right-click a student, or pick a project and member in Settings. Try a haircut, change the eyes and expression, then turn the model to check the fit of the glasses and headphones.
+
+![The English appearance editor cycles through hairstyles, eye colors, expressions, glasses, flowers and headphones, then rotates the 3D head.](docs/screenshots/editor.webp)
+
+Choose from **6 hairstyles, 10 hair colors and 5 frame styles**. Adjust eye size, spacing and tilt. Layer a flower and headphones over the glasses. Undo, redo or randomize the draft before saving. Only the selected student's look changes.
+
+### One uniform per project
+
+![Changing Kite's shirt, trousers and shoes updates its three students together. Atlas and Bloom keep their colors.](docs/screenshots/uniform.webp)
+
+Watch the three **Kite** students change together while **Atlas** and **Bloom** keep their colors. Each project gets its own shirt, pants and shoes. New students inherit the uniform and get an individual look. The app remembers those choices locally.
+
+## Read the room
+
+| Working | Waiting for you | Unread result | Idle | Interrupted |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Writing](apps/desktop/desktop.webp) | ![Resting a cheek on a hand](apps/desktop/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](apps/desktop/done-desktop.webp) | ![Looking around](apps/desktop/idle-desktop.webp) | ![A tangled scribble appears](apps/desktop/error-desktop.webp) |
+
+- **Hover for context.** See the state, agent, workspace and pending count. Turn on **Task excerpts on hover** to read a short question or reply when available.
+- **Click to return.** Clicking a student opens their linked Orca tab. The wooden nameplate expands the project to the left. Click it again to fold the row.
+- **Keep your workspace clear.** The classroom stays in one column until you expand a project. Transparent areas pass clicks through. Scroll to resize. Pages appear only when the column runs out of room.
+- **Find the next decision.** Enable **Needs attention only** to show projects with waiting agents, unread results or interruptions. The page indicator highlights activity on other pages.
+- **Switch languages.** The 3D edition starts in Chinese on Chinese systems and English elsewhere. Use **中文** or **English** beside the settings title to switch instantly. The × beside the gear quits the app.
+
+> **Sharing your screen?** Task excerpts are off by default in 3D. Project labels, workspaces and agent states can still be visible. Quit the overlay if those details are sensitive.
+
 ## Legacy 2D
 
-The following guide covers the Legacy edition. [Get started](#get-started)
+![The English Legacy classroom with one expanded project, a raised hand and a star.](docs/screenshots/classroom.png)
 
-![Paper Kite expanded across four desks. One student raises a hand while another holds up a star. Orchard and Pebble stay folded.](docs/screenshots/classroom.png)
+Prefer 2D, use macOS, or want to try another session source? Legacy supports **Orca** on both platforms and experimental **ThinkRail** and **T3 Code** connections. A raised hand means input is needed. A star signals an unread result.
 
-*In Paper Kite, one agent is waiting for a decision and another has a result ready to review. The app UI is shown with fictional sessions on an illustrated desktop.*
+<details>
+<summary>Legacy setup, sources and appearance</summary>
 
-## Get started
+On Windows, keep the DLLs and `data` folder next to the executable. Install the Microsoft Visual C++ x64 runtime if needed. On macOS, open the DMG and drag **AI 一小 Legacy** to Applications.
 
-Legacy supports **Orca** on both platforms, with experimental **ThinkRail** and **T3 Code** adapters.
+Select **Settings → Session source**. Only one source runs at a time. Expand a row to pick a member. Right-click a student to change their appearance or project uniform.
 
-- On Windows x64, extract the entire ZIP and run `ai_1st_school_overlay.exe`. Keep the DLLs and `data` folder beside it. Requires the Microsoft Visual C++ x64 runtime.
-- On macOS, open the universal DMG and drag **AI 一小 Legacy** into Applications.
-
-Both Windows builds are unsigned. The macOS build has an ad hoc signature without verified developer identity or Apple notarization. Your OS may warn or block launch.
-
-1. **Start a session.** Open Orca with its CLI enabled and start a coding agent. For another source, follow the [connection guide](#connect-an-orchestrator).
-2. **Launch AI 1st Pri.** Look for a student on the right edge of your main display. Hover over a student to see what they’re working on.
-3. **Return to the right session.** Click a student to jump back. If a project has several agents, click its nameplate to expand the row first.
-
-## Read the classroom
-
-| Student | Session state |
-| --- | --- |
-| Writing | Working |
-| Hand raised | Waiting for input or approval |
-| Holding up a star | Finished with an unread result |
-| Resting on one hand | Idle, finished and seen, or finished without read information |
-| Head down on the desk | Interrupted or failed |
-| Faded | Disconnected or showing the last snapshot while offline |
-
-- **Expand a project** by clicking its student or desk nameplate. Other students appear to the left. Click **Fold** or the nameplate to close the row.
-- **Open a session** by clicking a student in an expanded row. Single-agent projects open directly. With Orca, the app also tries to bring a minimized window back.
-- **Hover** for the workspace, provider, state and a local excerpt of the task or reply, when available. Orca reports read status per workspace, so completed students in one workspace share it.
-- **Find the next request** with **Needs attention only**. It keeps projects with pending input, unread results or interruptions. Page controls highlight activity outside the current view.
-
-The column stays vertically centered. Clicks in transparent areas pass through to the app underneath.
-
-## Make the classroom yours
-
-<p>
-  <img src="docs/screenshots/settings.png" width="34%" alt="Settings with zoom, attention filter, task summaries, session source and language">
-  <img src="docs/screenshots/appearance.png" width="53%" alt="Student appearance editor with a live preview and hairstyle, color and face options">
-</p>
-
-Open the **gear** to adjust zoom from **0.6× to 1.6×**, change language or select a session source. Settings are saved locally and restored at launch.
-
-**Right-click a student** to edit that seat, or go to **Settings → Student appearance**. Choose a shared shirt, pants and shoes for the project. Give each agent its own hair, eyes, brows, mouth, cheeks and glasses. Preview six poses without changing the task. Personal looks and uniforms have separate reset buttons.
-
-New projects and students get a random look once. The app remembers it across restarts and keeps each orchestrator's choices separate. [Explore the artwork and poses](docs/appearance-preview.png).
-
-> **Before sharing your screen**, turn off **Show task summaries** to hide task and reply excerpts. Desk labels, workspace names and agent states can still be visible. Quit with **×** if those are sensitive too.
-
-## Connect an orchestrator
-
-Select **Settings → Session source**. Only one source is active at a time. Switching stops the previous connection and clears its students. On launch the app retries the last selection, defaulting to Orca on first use.
+<img src="docs/screenshots/settings.png" width="34%" alt="Legacy settings and source selection"> <img src="docs/screenshots/appearance.png" width="53%" alt="Legacy appearance editor with pose preview">
 
 | Source | Tested version | Setup and destination |
 | --- | --- | --- |
@@ -93,28 +108,15 @@ Select **Settings → Session source**. Only one source is active at a time. Swi
 
 A different major version blocks the connection. A different minor version shows a warning and lets you continue. Patch differences are accepted. If no students appear, check that the selected service is running, that it has an active session and that the attention filter is off. [Setup details and verification notes](docs/orchestrators.md).
 
-## Share feedback
+</details>
 
-[Open an issue](https://github.com/sanitor/ai_1st_pri/issues) with a use case, suggestion or bug report. For display issues, include your OS, app version, session source, display scaling and steps to reproduce. Hide project names, paths and conversations before sharing screenshots.
+## Development
 
-## Build from source
+| Project | Get started | Checks |
+| --- | --- | --- |
+| [3D · Windows](apps/desktop/README.md#从源码运行) | Godot 4.5.1, Python 3.11, Node.js and Vulkan | Run `python verify_classroom.py` in `apps/desktop` with the project environment active |
+| [Legacy · Windows and macOS](apps/legacy/) | Flutter with Visual Studio C++ or Xcode. Run `flutter pub get --enforce-lockfile`, then `flutter run -d windows` or `flutter run -d macos` in `apps/legacy` | `dart analyze --fatal-infos` and `flutter test` |
 
-On Windows install Visual Studio with Desktop development with C++ and Flutter 3.44.8. From the repository root run
+[Record the demos](apps/desktop/README.md#readme) · [Character design](docs/appearance.md) · [Architecture](docs/technical-design.md) · [CI](.github/workflows/desktop.yml) · [Release process](docs/releasing-macos.md) · [Apache 2.0](LICENSE)
 
-```powershell
-cd apps/legacy
-flutter pub get --enforce-lockfile
-flutter run -d windows
-```
-
-On macOS, install Xcode and Flutter with macOS desktop support. CI uses Flutter 3.44.3. Start your preferred orchestrator, then run these commands from the repository root.
-
-```sh
-cd apps/legacy
-flutter pub get --enforce-lockfile
-flutter run -d macos
-```
-
-For development, run `dart analyze --fatal-infos` and `flutter test` in the same directory. Regenerate these images on macOS with `flutter test tool/readme_test.dart`. The [screenshot tool](apps/legacy/tool/readme_test.dart) renders only an isolated Flutter widget tree with sample data.
-
-[Flutter project](apps/legacy/) · [Character design](docs/appearance.md) · [Technical design](docs/technical-design.md) · [Godot 3D experiments](experiments/godot_m7/README.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [Release checklist](docs/releasing-macos.md) · [Apache 2.0 license](LICENSE)
+[Report a bug or suggest a feature](https://github.com/sanitor/ai_1st_pri/issues). Include the edition, OS, display scaling and session source. Remove private names, paths and conversations from screenshots.

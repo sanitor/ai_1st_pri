@@ -1,89 +1,104 @@
-# AI 一小 · AI 1st Pri.
+<p align="center">
+  <img src="apps/desktop/classroom.svg" width="104" height="104" alt="AI 1st Pri.">
+</p>
+<h1 align="center">AI 一小 · AI 1st Pri.</h1>
+<p align="center">
+  <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
+  <a href="apps/desktop/orca_bridge.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
+  <a href="apps/legacy/"><img alt="Flutter Legacy" src="https://img.shields.io/badge/Flutter-Legacy-1769AA?logo=flutter&amp;logoColor=white"></a>
+  <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-147D72"></a>
+</p>
+<p align="center">
+  <a href="README.md">English</a> · 简体中文 &nbsp; | &nbsp;
+  <a href="#下载">下载</a> · <a href="#给每位同学捏张脸">捏脸</a> · <a href="#legacy-2d">Legacy 2D</a> · <a href="#开发与测试">开发</a>
+</p>
 
-[English](README.md) · 简体中文
+<p align="center"><strong>不离开编辑器，也能一眼看出哪个编程 Agent 在等你。</strong></p>
 
-**哪个编程助手在等你？看谁举手了。**
+![编辑器旁有五位小学生。Atlas 停笔托腮，悬停就看见它在问距离单位。点击 Kite 桌牌，三位同学收起后再展开。](docs/screenshots/hero.webp)
 
-AI 一小把桌面右边缘变成一间小教室。每个项目坐一排，每个 AI 编程助手是一位学生。它们忙着写代码时，你可以专心做自己的事。有人举手，鼠标移过去就能看见问题，点一下就回到对应会话。
+**Atlas 在等你选英里还是公里，Kite 的测试已经跑完了。** 你可以继续写代码，抬眼看一下桌面右侧的小教室。一个小人代表一个 Agent，一个项目坐一排。想接着聊，点一下小人就能回到对应的 Orca 标签页。
 
-## 选择版本 · v0.3.0 Alpha
+*动图录自英文版 3D 界面，使用虚构会话和绘制的桌面背景。*
+
+## 下载
+
+**v0.4.0 Alpha**
 
 | 版本 | 平台 | 下载 | 启动方式 |
 | --- | --- | --- | --- |
-| [3D · Godot](apps/desktop/) | Windows x64 | [3D ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-3D-v0.3.0-Windows-x64.zip) | `AI-1st-Pri.exe` |
-| [Legacy · 2D](apps/legacy/) | Windows x64 | [Legacy ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-Windows-x64.zip) | `ai_1st_school_overlay.exe` |
-| [Legacy · 2D](apps/legacy/) | macOS · Apple Silicon & Intel | [Legacy DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-macOS-universal.dmg) | AI 一小 Legacy |
+| [3D · Godot](apps/desktop/) | Windows x64 | [3D ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.4.0/AI-1st-Pri-3D-v0.4.0-Windows-x64.zip) | `AI-1st-Pri.exe` |
+| [Legacy · 2D](apps/legacy/) | Windows x64 | [Legacy ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.4.0/AI-1st-Pri-Legacy-v0.4.0-Windows-x64.zip) | `ai_1st_school_overlay.exe` |
+| [Legacy · 2D](apps/legacy/) | macOS · Apple Silicon & Intel | [Legacy DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.4.0/AI-1st-Pri-Legacy-v0.4.0-macOS-universal.dmg) | AI 一小 Legacy |
 
-[发布说明与 SHA-256 校验](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.3.0) · [往期版本](https://github.com/sanitor/ai_1st_pri/releases) · [发布流程](docs/releasing-macos.md)
-
-**3D 版**需要支持 Vulkan 的显卡和可用的 Orca CLI。完整解压后双击启动，保留 `runtime` 文件夹。无需单独安装 Godot 或 Node.js。右键小人可编辑造型，按 Ctrl + 右键退出。离线试用可运行 `AI-1st-Pri.exe --demo`。[源码运行](apps/desktop/README.md#从源码运行)
-
-![3D 教室与学生造型](apps/desktop/portrait-class.png)
+[发布说明与 SHA-256 校验](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.4.0) · [往期版本](https://github.com/sanitor/ai_1st_pri/releases) · [发布流程](docs/releasing-macos.md)
 
 <details>
 <summary>历史下载</summary>
+
+[3D & Legacy · v0.3.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.3.0)
 
 **[下载 Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[下载 macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)**
 
 </details>
 
+### 先用 30 秒逛逛教室
+
+完整解压 **3D Windows ZIP**，保留 `runtime` 文件夹。在解压目录打开 PowerShell，运行
+
+```powershell
+.\AI-1st-Pri.exe --demo
+```
+
+点桌牌展开一排，点小人轮流看五种动作，右键试试捏脸。演示使用虚构项目，无需 Orca，也不会读写你的真实偏好。
+
+**连接真实会话**时，先启动 Orca 并启用 CLI，确保能从命令行运行 `orca`。打开一个 Agent 会话，再双击 `AI-1st-Pri.exe`。3D 版需要支持 Vulkan 的显卡，已内置 Godot 和 Node.js。点小人直达会话，点桌牌查看同项目的其他成员。按 Ctrl + 右键可退出。
+
+> 两个 Windows 包均未签名。macOS 版使用 ad hoc 签名，未经 Apple 开发者身份认证或公证。建议先核对发布页提供的 SHA-256。
+
+## 给每位同学捏张脸
+
+**让你常用的 Agent 一眼就能认出来。** 右键点小人，或者在设置里选好项目和成员，打开「学生造型」。换个发型，调一调眼睛和表情，再左右拖动，看看眼镜和耳机从侧面看是否合适。
+
+![英文捏脸界面实录，依次选择发型、发色、瞳色、表情、眼镜、小花和耳机，再旋转查看效果。](docs/screenshots/editor.webp)
+
+从 **6 种发型、10 种发色、5 款镜框**开始，还能细调眼睛的大小、间距和角度。眼镜、小花和耳机可以叠戴。想换个思路就点「随机造型」，随时可以撤销或重做。保存只影响这位同学。
+
+### 同一个项目，穿同一套校服
+
+![英文教室设置实录，调整上衣、裤子和鞋子时，Kite 的三位学生同步换装。](docs/screenshots/uniform.webp)
+
+看中间一排，**Kite 的三位同学一起换了校服**，上下两排的 Atlas 和 Bloom 仍穿原来的颜色。新项目首次出现时会随机分配校服，新成员自动继承项目服装，单独生成长相。选择保存在本机，重启后也认得出谁是谁。
+
+## 一眼看懂五种状态
+
+| 工作中 | 等你确认 | 完成未读 | 空闲 | 中断或失败 |
+| :---: | :---: | :---: | :---: | :---: |
+| ![低头写字](apps/desktop/desktop.webp) | ![停笔托腮](apps/desktop/waiting-desktop.webp) | ![举笔亮灯](apps/desktop/done-desktop.webp) | ![左右张望](apps/desktop/idle-desktop.webp) | ![冒出乱线气泡](apps/desktop/error-desktop.webp) |
+
+- **悬停看问题。** 气泡显示状态、Agent、工作区和待关注人数。打开「悬停任务摘录」，有内容时还能看到简短的问题或回复。
+- **点击回会话。** 点小人可唤起 Orca 并定位对应标签页。点木质桌牌向左展开同项目成员，再点一次收起。
+- **给桌面留空间。** 默认只占屏幕右侧一列，透明区域的点击会落到下方应用。滚轮调整大小，桌面高度放不下时才翻页。
+- **只看需要你的项目。** 打开「仅显示需关注」，保留等待确认、完成未读或中断的项目。其他页有待办时，页码会高亮。
+- **随时切换中英文。** 3D 版首次启动时跟随系统，中文系统显示中文，其余默认英文。点击设置标题旁的「English」或「中文」即可切换。齿轮旁的 × 用于退出程序。
+
+> **准备共享屏幕？** 3D 版默认关闭任务摘录。即使关了摘录，项目名、工作区和状态仍可能可见。如果这些信息也需要保密，请先退出小教室。
+
 ## Legacy 2D
 
-以下说明适用于 Legacy 版。[快速上手](#快速上手)
+![英文版 2D 教室中，一个项目向左展开，有人举手等待输入，有人举着星星提示结果未读。](docs/screenshots/classroom.png)
 
-![Paper Kite 项目向左展开四位学生，一位举手，一位举着星星。Orchard 和 Pebble 仍保持收起。](docs/screenshots/classroom-zh.png)
+喜欢 2D 画风、使用 macOS，或希望接入其他会话来源，可以选择 Legacy 版。两端均支持 **Orca**，另可试用 **ThinkRail** 和 **T3 Code**。这里举手代表等待输入，举起星星代表完成未读。
 
-*Paper Kite 这一排里，举手的学生等你拿主意，举星星的学生有新成果等你看。截图使用真实应用界面、虚构会话和插画背景。*
+<details>
+<summary>查看 Legacy 安装、会话来源和外观设置</summary>
 
-## 快速上手
+Windows 版请保留可执行文件旁的 DLL 和 `data` 文件夹，需要 Microsoft Visual C++ x64 运行库。macOS 版打开 DMG，将「AI 一小 Legacy」拖入「应用程序」。
 
-Legacy 版在两个平台均支持 **Orca**，另可试用 **ThinkRail** 和 **T3 Code**。
+从「设置 → 会话来源」选择一个编排器。点桌牌展开项目，再点成员回到会话。右键小人可编辑个人外观和项目服装。
 
-- Windows x64 请完整解压并运行 `ai_1st_school_overlay.exe`，保留 DLL 和 `data` 文件夹。需要 Microsoft Visual C++ x64 运行库。
-- macOS 请打开通用 DMG，将「AI 一小 Legacy」拖入「应用程序」。
-
-两个 Windows 包均未签名。macOS 仅使用 ad hoc 签名，未经 Apple 开发者身份认证或公证，系统可能提示风险或阻止启动。
-
-1. **先让助手开始工作。** 启动 Orca，启用 CLI，打开一个编程助手会话。其他工具请查看[接入方法](#连接编排器)。
-2. **打开 AI 一小。** 主屏右侧会出现学生。把鼠标移到学生身上，就能看到它在忙什么。
-3. **回到对应会话。** 点击学生即可跳转。一个项目有多位学生时，先点桌牌展开这一排，再点想找的学生。
-
-## 看懂小教室
-
-| 学生的动作 | 会话状态 |
-| --- | --- |
-| 低头写字 | 正在工作 |
-| 举手 | 等待输入或确认 |
-| 举起星星 | 已完成，结果未读 |
-| 托腮 | 空闲、完成已读，或编排器未提供已读信息 |
-| 趴桌 | 任务中断或失败 |
-| 半透明 | 终端未连接，或编排器离线时保留的上次画面 |
-
-- **展开项目**。点击多人项目的小人或桌牌，同一项目的其他成员会向左展开。点「收起」或再次点桌牌即可折叠。
-- **回到会话**。展开后点击具体成员即可跳转。只有一位成员时，点击直接跳转。Orca 窗口最小化时，应用也会尝试将它唤起。
-- **查看进度**。悬停显示工作区、Agent 类型、状态，以及来源提供的任务或回复摘录。Orca 的未读标记按工作区共享，同一工作区里已完成的成员会一起改变已读状态。
-- **只看需要处理的项目**。打开「仅显示需关注」，保留等待输入、有未读结果或任务中断的项目。其他页有成员需要关注时，翻页按钮会高亮。
-
-学生列贴着主屏右边缘纵向居中，透明区域的点击会落到下方应用。
-
-## 调整设置和外观
-
-<p>
-  <img src="docs/screenshots/settings-zh.png" width="34%" alt="设置面板，包含缩放、关注筛选、任务摘要、会话来源和语言">
-  <img src="docs/screenshots/appearance-zh.png" width="53%" alt="学生外观面板，左侧实时预览，右侧选择发型、发色和面容">
-</p>
-
-点击**齿轮**，可以在 **0.6× 到 1.6×** 之间缩放学生、切换语言或选择编排器。所有设置保存在本机，下次启动自动恢复。
-
-**右键点击学生**可以直接编辑这位成员，也可以从「设置 → 学生外观」进入。上衣、裤子和鞋子由整个项目共享，发型、发色、眼睛、眉毛、嘴型、脸颊和眼镜按成员分别设置。可预览六种姿势，预览不会改变真实任务状态。统一服装和个人外观可以分别重置。
-
-新项目和新成员首次出现时会随机分配形象，之后沿用已保存的选择。不同编排器的外观配置相互独立。[查看造型和动作图集](docs/appearance-preview.png)。
-
-> **共享屏幕前**，关闭「悬停显示任务摘要」可以隐藏任务与回复摘录。桌牌上的项目名、悬停时的工作区名和成员状态仍可能被看到。如果这些信息也需要保密，请点击「×」退出应用。
-
-## 连接编排器
-
-在「设置 → 会话来源」中单选，点击立即生效。切换时应用会停止旧连接，清空上一组学生。首次启动默认使用 Orca，以后只连接上次选择的来源。
+<img src="docs/screenshots/settings.png" width="34%" alt="Legacy 设置与会话来源"> <img src="docs/screenshots/appearance.png" width="53%" alt="Legacy 学生造型和姿势预览">
 
 | 编排器 | 实测版本 | 如何接入和跳转 |
 | --- | --- | --- |
@@ -93,28 +108,15 @@ Legacy 版在两个平台均支持 **Orca**，另可试用 **ThinkRail** 和 **T
 
 主版本不同会报错并阻止连接，次版本不同会警告但可继续使用，仅补丁版本不同不提示。如果没有学生出现，请检查所选服务是否启动、项目中是否有活跃会话，以及是否开启了「仅显示需关注」。[查看接入说明和实机验证记录](docs/orchestrators.md)。
 
-## 参与试用
+</details>
 
-欢迎在 [GitHub Issues](https://github.com/sanitor/ai_1st_pri/issues) 分享使用场景、建议或问题。反馈显示异常时，请写明系统版本、应用版本、会话来源、屏幕缩放比例和复现步骤。附图前请遮住项目名、路径和对话内容。
+## 开发与测试
 
-## 从源码运行
+| 工程 | 从源码运行 | 回归检查 |
+| --- | --- | --- |
+| [3D · Windows](apps/desktop/README.md#从源码运行) | 准备 Godot 4.5.1、Python 3.11、Node.js 和 Vulkan 环境 | 在 `apps/desktop` 激活项目环境后运行 `python verify_classroom.py` |
+| [Legacy · Windows 与 macOS](apps/legacy/) | 配置 Flutter 和 Visual Studio C++ 或 Xcode。在 `apps/legacy` 执行 `flutter pub get --enforce-lockfile`，再执行 `flutter run -d windows` 或 `flutter run -d macos` | `dart analyze --fatal-infos` 和 `flutter test` |
 
-Windows 需要 Visual Studio 的「使用 C++ 的桌面开发」工作负载和 Flutter 3.44.8。在仓库根目录执行以下命令。
+[重新录制演示](apps/desktop/README.md#readme) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [持续集成](.github/workflows/desktop.yml) · [发布流程](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)
 
-```powershell
-cd apps/legacy
-flutter pub get --enforce-lockfile
-flutter run -d windows
-```
-
-在 Mac 上安装 Xcode 和支持 macOS 桌面的 Flutter，CI 使用 Flutter 3.44.3。启动所选编排器后，在仓库根目录运行以下命令。
-
-```sh
-cd apps/legacy
-flutter pub get --enforce-lockfile
-flutter run -d macos
-```
-
-开发时在同一目录运行 `dart analyze --fatal-infos` 和 `flutter test`。在 macOS 上运行 `flutter test tool/readme_test.dart` 可重新生成中英文截图。[截图工具](apps/legacy/tool/readme_test.dart)只渲染使用虚构数据的 Flutter 界面，不采集桌面。
-
-[Flutter 工程](apps/legacy/) · [角色设计](docs/appearance.md) · [技术方案](docs/technical-design.md) · [Godot 3D 实验](experiments/godot_m7/README.md) · [Desktop CI/CD](.github/workflows/desktop.yml) · [跨平台发布清单](docs/releasing-macos.md) · [Apache 2.0 许可证](LICENSE)
+欢迎在 [GitHub Issues](https://github.com/sanitor/ai_1st_pri/issues) 提交建议或问题。请注明版本、系统、显示缩放比例和会话来源。附图前请遮住私人项目名、路径和聊天内容。

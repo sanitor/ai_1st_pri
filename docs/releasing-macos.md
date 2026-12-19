@@ -42,8 +42,8 @@ node --test apps/desktop/orca_bridge.test.cjs experiments/orca_live/test.cjs
 无需自备 Mac。先在目标提交创建统一标签。
 
 ```sh
-git tag -a v0.3.0 -m "AI 一小 v0.3.0 Alpha"
-git push origin refs/tags/v0.3.0
+git tag -a v0.4.0 -m "AI 一小 v0.4.0 Alpha"
+git push origin refs/tags/v0.4.0
 ```
 
 GitHub Actions 在三个构建任务成功后创建一份预发布草稿，包含两个 Windows x64 ZIP、一个 Legacy macOS 通用 DMG 和三个对应的 SHA-256 文件。Windows 未签名。macOS 使用 ad hoc 签名，仅验证包的完整性，不提供 Apple 开发者身份认证，也没有公证，系统可能阻止启动。
@@ -51,7 +51,7 @@ GitHub Actions 在三个构建任务成功后创建一份预发布草稿，包�
 确认接受该签名方式后，在 Actions 选择 Desktop CI and release → Run workflow，选择同一个版本标签，勾选 `publish_ad_hoc_alpha`。也可以执行以下命令。
 
 ```sh
-gh workflow run desktop.yml --ref v0.3.0 -f publish_ad_hoc_alpha=true
+gh workflow run desktop.yml --ref v0.4.0 -f publish_ad_hoc_alpha=true
 ```
 
 该操作重新构建三个包，并使用本次运行的产物更新草稿。校验通过后一次性公开为 Pre-release。分支上的手动运行即使勾选也不会发布。
@@ -63,7 +63,7 @@ gh workflow run desktop.yml --ref v0.3.0 -f publish_ad_hoc_alpha=true
 在干净且已推送的 main 上运行以下命令，示例版本号需替换为尚未创建的标签。
 
 ```sh
-tag=v0.3.0
+tag=v0.4.0
 scripts/stage-macos.sh "$tag"
 git tag -a "$tag" -m "AI 一小 $tag Alpha"
 git push origin "refs/tags/$tag"
