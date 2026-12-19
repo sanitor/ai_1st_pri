@@ -19,6 +19,7 @@ var summaries := false
 var alert := false
 var page_text := ""
 var unit := 1.
+var title_bar: Control
 var heading: Label
 var note: Label
 
@@ -50,6 +51,7 @@ func setup(root: Window, face: Font) -> void:
 	panel.add_child(base)
 	heading = caption("教室设置")
 	note = caption("")
+	title_bar = preload("res://desktop_popup.gd").add_title_bar(panel)
 	for key in ["close","filter","summaries","portrait","quit","minus","reset","plus","prev","next"]:
 		var button := Button.new()
 		button.focus_mode = Control.FOCUS_NONE
@@ -121,6 +123,7 @@ func refresh(overlay, projects, online: bool) -> void:
 		panel.size = extent
 		if panel.visible:
 			panel.position = preload("res://desktop_popup.gd").center(panel,root.current_screen)
+	title_bar.size = (Vector2(204,44)*s).round()
 	place(heading,Rect2(16,10,170,28),17,s)
 	buttons.close.text = "×"
 	place(buttons.close,Rect2(206,9,28,28),19,s)

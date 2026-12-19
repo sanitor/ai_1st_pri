@@ -54,6 +54,7 @@ func setup(study, face: Font) -> void:
 	panel.close_requested.connect(cancel)
 	study.root.add_child(panel)
 	panel.add_child(self)
+	preload("res://desktop_popup.gd").add_title_bar(panel).size = Vector2(640,76)
 	size = CANVAS
 	add_child(main)
 	add_child(grid)

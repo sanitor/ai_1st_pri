@@ -1,5 +1,17 @@
 extends RefCounted
 
+# Keep the native drag region separate from buttons and preview rotation.
+static func add_title_bar(panel: Window) -> Control:
+	var bar := Control.new()
+	bar.name = "TitleDrag"
+	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	bar.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			panel.start_drag()
+	)
+	panel.add_child(bar)
+	return bar
+
 # Position native windows in desktop coordinates, independent of the seat column.
 static func center(panel: Window, screen: int) -> Vector2i:
 	var midpoint := DisplayServer.screen_get_position(screen)+DisplayServer.screen_get_size(screen)/2
