@@ -353,6 +353,16 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(saved.load(file) == OK and saved.get_value("classroom","height") == 150)
 	assert(saved.get_value("classroom","attention_only") and saved.has_section("projects"))
 	assert(saved.get_value("uniforms","p1") == [2,2,1])
+	var current: String = projects.selected().id
+	controls.buttons.language.pressed.emit()
+	await render(study,live,2)
+	assert(controls.heading.text == "Classroom" and controls.buttons.language.text == "中文")
+	assert(controls.buttons.filter.text == "Needs attention only     On")
+	assert(controls.project_caption.text == "Uniform · 小课堂" and projects.selected().id == current)
+	assert(saved.load(file) == OK and saved.get_value("classroom","language") == "en")
+	controls.buttons.language.pressed.emit()
+	await render(study,live,2)
+	assert(controls.heading.text == "教室设置" and controls.buttons.language.text == "English")
 	projects.path = ""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	controls.buttons.reset.pressed.emit()

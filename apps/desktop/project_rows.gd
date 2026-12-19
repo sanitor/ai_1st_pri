@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Ui := preload("res://language.gd")
+
 var row_limit := 1
 const MAX_MEMBERS := 4
 var member_slots := MAX_MEMBERS
@@ -201,7 +203,7 @@ func hover_text(seat: Dictionary, status: String) -> String:
 	var count: int = attention_counts.get(seat.projectId,0)
 	var summary := status
 	if count:
-		summary += "  %d人待关注"%count
+		summary += Ui.text("  %d人待关注")%count
 	return "%s\n%d/%d  %s  %s"%[summary,members.find(seat)+1,members.size(),seat.agent,seat.workspace]
 
 func rebuild() -> void:
@@ -249,7 +251,7 @@ func layout(study, online: bool) -> void:
 		var student: Node3D = study.classmates[i][0].head.get_parent()
 		if cell.x == 0:
 			var sign: Board = signs[cell.y]
-			var prefix := "收起 " if expanded == seat.projectId else ("▸ " if groups[seat.projectId].size()>1 else "")
+			var prefix := Ui.text("收起 ") if expanded == seat.projectId else ("▸ " if groups[seat.projectId].size()>1 else "")
 			sign.display(prefix+str(seat.projectName))
 			sign.follow(student,study.camera)
 		elif cell.x == 1 and member_pages > 1:

@@ -6,7 +6,7 @@ AI 一小 3D · Windows x64
 
 点小人前置 Orca 并定位成员标签页。点木质桌牌展开或收起多人项目。
 齿轮打开设置，按项目换装或选成员编辑造型。右键小人可直达造型页。
-点齿轮旁的 × 或按 Ctrl + 右键退出。
+在设置标题旁点 English 或中文切换语言。点齿轮旁的 × 或按 Ctrl + 右键退出。
 任务摘录默认关闭。开启后可能显示私密内容，共享屏幕前请关闭。
 本版仅接入 Orca。其他会话来源请使用 Legacy 版。
 
@@ -15,7 +15,7 @@ then run AI-1st-Pri.exe. Requires Windows x64 and a Vulkan-capable display drive
 Use AI-1st-Pri.exe --demo for an offline classroom. Right-click to customize a student.
 Click a student to focus their Orca tab. Click the wooden sign to expand or fold a group.
 Use the gear for project uniforms and student appearance. The adjacent X quits the app.
-Ctrl + right-click also quits. Excerpts are off by default.
+Select English or 中文 in Settings to switch languages. Ctrl + right-click also quits. Excerpts are off by default.
 This build is unsigned. Verify the archive against the published SHA-256 before use.
 
 https://github.com/sanitor/ai_1st_pri

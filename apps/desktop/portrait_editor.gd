@@ -1,5 +1,7 @@
 extends Control
 
+const Ui := preload("res://language.gd")
+
 signal saved(id: String, look: Dictionary)
 const Portrait := preload("res://portrait.gd")
 const Preview := preload("res://portrait_preview.gd")
@@ -184,7 +186,11 @@ func box(rect: Rect2, color: Color, radius: int, border := Color.TRANSPARENT, st
 		shape.border_color = border
 	draw_style_box(shape,rect)
 
-func text_at(value: String, rect: Rect2, px: int, color := INK, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+func text_at(value: String, rect: Rect2, px: int, color := INK, align := HORIZONTAL_ALIGNMENT_CENTER, localize := true) -> void:
+	if localize:
+		value = Ui.text(value)
+	while px > 12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > rect.size.x-4:
+		px -= 1
 	var baseline := rect.get_center().y+(font.get_ascent(px)-font.get_descent(px))*.5
 	draw_string(font,Vector2(rect.position.x,roundf(baseline)),value,align,rect.size.x,px,color)
 
@@ -290,7 +296,7 @@ func _draw() -> void:
 	box(Rect2(Vector2.ZERO,CANVAS),PAPER,26,Color("b98d60"),2)
 	button("cancel","‹  设置",Rect2(26,20,95,40),false,18)
 	text_at("学生造型",Rect2(138,15,150,51),24,INK,HORIZONTAL_ALIGNMENT_LEFT)
-	text_at(title,Rect2(260,20,359,43),17,MUTED,HORIZONTAL_ALIGNMENT_LEFT)
+	text_at(title,Rect2(293,20,335,43),17,MUTED,HORIZONTAL_ALIGNMENT_LEFT,false)
 	for i in 2:
 		var key: String = ["undo","redo"][i]
 		var caption: String = ["撤销","重做"][i]

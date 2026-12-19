@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Ui := preload("res://language.gd")
+
 const PERIOD := 4.8
 const PAGE_BASE := 2.948
 const ELBOW := Vector3(-1.206,3.18,.24)
@@ -175,6 +177,9 @@ func choose_lod(height: int) -> void:
 
 func resize_lod() -> void:
 	choose_lod(overlay.seat_height if live else root.get_visible_rect().size.y/(overlay.rows if overlay else 1))
+	if live:
+		root.title = Ui.text("AI 一小")
+		return
 	root.title = "AI 一小  ·  %s  ·  L 切档  ·  C 换装  ·  W 托腮  ·  D 成功" % [
 		("自动 " if lod_override.is_empty() else "固定 ")+current_lod.trim_prefix("lod")]
 

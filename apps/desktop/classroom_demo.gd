@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Ui := preload("res://language.gd")
+
 # Exercise the production project view without Node, local sessions or saved settings.
 const MODES := ["write","wait","done","idle","error"]
 const EXCERPTS := [
@@ -13,24 +15,28 @@ const PROJECTS := ["小课堂","书架","纸飞机","绘本","手工课","植物
 var seats := []
 
 func setup(study,live) -> void:
-	live.controls.heading.text = "教室设置 · 演示"
+	live.controls.is_demo = true
 	for i in PROJECTS.size()+5:
 		var p := i if i < PROJECTS.size() else 0
 		var id := "member-%d"%i
 		var project := "demo-%d"%p
 		var mode: String = MODES[i%MODES.size()]
 		seats.append({"id":id,"projectId":project,"projectName":PROJECTS[p],
-			"workspace":"练习 %02d"%(i+1),"agent":"演示","linked":true,"mode":mode})
+			"linked":true,"mode":mode})
 		live.projects.settings.set_value("projects",project,live.default_blue if p%2 == 0 else not live.default_blue)
 		live.projects.settings.set_value("seats",id,live.default_blue if i%3 == 0 else not live.default_blue)
 	refresh(study,live)
 
 func refresh(study,live) -> void:
 	var snapshot := seats.duplicate(true)
-	for seat in snapshot:
+	for i in snapshot.size():
+		var seat: Dictionary = snapshot[i]
+		seat.projectName = Ui.text(seat.projectName)
+		seat.workspace = Ui.text("练习 %02d")%(i+1)
+		seat.agent = Ui.text("演示")
 		seat.attention = seat.mode in ["wait","done","error"]
 		if live.controls.summaries:
-			seat.summary = EXCERPTS[MODES.find(seat.mode)]
+			seat.summary = Ui.text(EXCERPTS[MODES.find(seat.mode)])
 	live.accept(study,snapshot)
 
 func cycle(study,live,id: String) -> void:

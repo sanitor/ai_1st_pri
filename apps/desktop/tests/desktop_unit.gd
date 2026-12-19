@@ -19,6 +19,16 @@ func seat(id: String, project: String) -> Dictionary:
 		"linked":true,"attention":false,"agent":"demo","workspace":id}
 
 func run() -> void:
+	const Ui := preload("res://language.gd")
+	assert(Ui.resolve("en","zh_CN") == "en" and Ui.resolve("zh","en_US") == "zh")
+	assert(Ui.resolve(null,"zh_TW") == "zh" and Ui.resolve(42,"fr") == "en")
+	Ui.locale = "en"
+	assert(Ui.text("等待") == "Waiting" and Ui.text("自定义名称") == "自定义名称")
+	for labels in [Projects.PARTS,preload("res://portrait_editor.gd").TABS,preload("res://portrait_editor.gd").ACCESSORIES]:
+		for label in labels:
+			assert(Ui.text(label) != label)
+	Ui.locale = "zh"
+	assert(Ui.text("等待") == "等待")
 	test_initial_styles()
 	var projects := Projects.new()
 	projects.setup(root,ThemeDB.fallback_font,"")

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Ui := preload("res://language.gd")
+
 const Portrait := preload("res://portrait.gd")
 # A desk spans 4.22 units in a 6.78-unit cell. Leave only an antialiased edge.
 const RIGHT_SHIFT := .174
@@ -97,16 +99,20 @@ func grow(study, count: int) -> void:
 		bubbles.append(icon)
 
 func setup_label(study,args) -> void:
+	Ui.locale = "zh" if replay or not fixture.is_empty() else Ui.resolve(null,OS.get_locale_language())
 	if args.has("--projects"):
 		study.overlay.project_view = true
 		projects = preload("res://project_rows.gd").new()
 		projects.setup(study.root,label.get_theme_font("font"),"" if replay or audit or demo else "user://orca-appearance.cfg")
+		if not replay:
+			Ui.locale = Ui.resolve(projects.settings.get_value("classroom","language",""),OS.get_locale_language())
 		var saved = projects.settings.get_value("classroom","height",180)
 		if saved is int:
 			study.overlay.logical_height = clampi(saved,90,320)
 		controls = preload("res://classroom_controls.gd").new()
 		controls.setup(study.root,label.get_theme_font("font"))
 		controls.action.connect(control_action.bind(study))
+	study.root.title = Ui.text("AI 一小")
 	label.attach(study.root)
 
 func zoom(study, direction: int) -> void:
@@ -130,6 +136,14 @@ func control_action(key: String,study) -> void:
 			save_warning()
 		return
 	match key:
+		"language":
+			Ui.locale = "en" if Ui.locale == "zh" else "zh"
+			study.root.title = Ui.text("AI 一小")
+			projects.last_size = Vector2i.ZERO
+			if demo:
+				demo.refresh(study,self)
+			if not projects.save_preference("language",Ui.locale):
+				save_warning()
 		"gear","close":
 			if controls.panel.visible:
 				close_settings()
@@ -588,17 +602,18 @@ func tick(study, dt: float) -> void:
 	if filtered_empty:
 		text = ""
 	elif not online:
-		text = "连接中…" if next_poll == 0 else "已离线"
+		text = Ui.text("连接中…" if next_poll == 0 else "已离线")
 	elif rows.is_empty():
-		text = "暂无会话"
+		text = Ui.text("暂无会话")
 	elif now < until or not pending_focus.is_empty():
-		text = message
+		text = Ui.text(message)
 		hovered = visible_rows.find_custom(func(s): return s.id == notice_id)
 	elif hovered >= 0:
 		var seat = visible_rows[hovered]
 		var status := "未连接"
 		if seat.linked:
 			status = {"write":"工作中","wait":"等待","error":"中断","done":"完成","idle":"空闲"}[seat.mode]
+		status = Ui.text(status)
 		if projects:
 			text = projects.hover_text(seat,status)
 			if controls.summaries and seat.linked and not seat.get("summary","").is_empty():

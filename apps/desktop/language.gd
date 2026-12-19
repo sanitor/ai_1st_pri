@@ -1,0 +1,47 @@
+extends RefCounted
+
+# Localize only application-owned strings. Session text is passed through as-is.
+static var locale := "zh"
+
+static func resolve(saved: Variant, system: String) -> String:
+	if saved in ["zh","en"]:
+		return saved
+	return "zh" if system.to_lower().begins_with("zh") else "en"
+
+static func text(source: String) -> String:
+	return EN.get(source,source) if locale == "en" else source
+
+const EN := {
+	"AI 一小":"AI 1st Pri.", "AI 一小 · 教室设置":"AI 1st Pri. · Settings", "教室设置":"Classroom", "教室设置 · 演示":"Classroom · Demo",
+	"项目服装 · ":"Uniform · ", "暂无项目":"No project", "暂无成员":"No student",
+	"编辑这位同学的造型  ›":"Edit student appearance  ›", "仅显示需关注":"Needs attention only",
+	"悬停任务摘录":"Task excerpts on hover", "开":"On", "关":"Off", "大小  %d%%":"Zoom  %d%%",
+	"上一页":"Previous", "下一页":"Next", "%d / %d 个项目     第 %d / %d 页":"Projects  %d / %d     Page  %d / %d",
+	"暂无待办 · 查看全部":"Show all", "收起 ":"Fold ", "  %d人待关注":"  ·  %d pending",
+	"上衣":"Shirt", "裤子":"Pants", "鞋子":"Shoes", "橄榄绿":"Olive", "浅蓝":"Blue", "砖红":"Brick",
+	"海军蓝":"Navy", "松绿":"Pine", "姜黄":"Gold", "丁香紫":"Lilac", "卡其":"Khaki", "牛仔蓝":"Denim",
+	"藏青":"Midnight", "苔绿":"Moss", "棕皮鞋":"Brown leather", "帆布鞋":"Canvas",
+	"设置保存失败":"Could not save settings", "外观保存失败":"Could not save appearance",
+	"终端未连接":"Terminal disconnected", "正在定位…":"Opening tab…", "已定位":"Tab opened",
+	"定位失败":"Could not open tab", "标签已切换，请打开 Orca":"Tab selected. Open Orca.", "会话已变更":"Session changed",
+	"连接中…":"Connecting…", "已离线":"Offline", "暂无会话":"No sessions", "未连接":"Disconnected",
+	"工作中":"Working", "等待":"Waiting", "中断":"Interrupted", "完成":"Done", "空闲":"Idle",
+	"发型":"Hair", "眼睛":"Eyes", "表情":"Face", "配饰":"Extras", "侧分":"Side part", "短发":"Crop",
+	"斜刘海":"Side fringe", "蓬松":"Fluffy", "双丸子":"Twin buns", "高丸子":"High bun",
+	"原版":"Classic", "圆眼":"Round", "豆豆眼":"Dots", "杏眼":"Almond", "星眸":"Stars", "笑眼":"Happy", "眯眯眼":"Squint",
+	"不戴":"None", "圆框":"Round", "方框":"Square", "椭圆":"Oval", "猫眼":"Cat eye", "细框":"Thin",
+	"眼镜":"Glasses", "小花发饰":"Flowers", "头戴耳机":"Headphones", "奶油白":"Cream", "柠檬黄":"Lemon",
+	"樱花粉":"Blossom", "天空蓝":"Sky", "炭黑":"Charcoal", "米白":"Ivory", "珊瑚橙":"Coral",
+	"湖蓝":"Lake", "薄荷绿":"Mint", "肤色":"Skin", "眉形":"Brows", "嘴型":"Mouth", "脸颊":"Cheeks", "素颜":"None",
+	"‹  设置":"‹ Settings", "学生造型":"Appearance", "撤销":"Undo", "重做":"Redo", "左右拖动旋转":"Drag to rotate",
+	"正面":"Front", "发色":"Color", "瞳色":"Iris", "原版眼睛":"Classic eyes", "大小":"Size", "间距":"Spacing",
+	"角度":"Tilt", "镜框色":"Frame", "可与其他配饰同时佩戴":"Mix and match with other accessories",
+	"随机造型":"Randomize", "恢复默认":"Reset", "只修改这位同学":"This student only", "保存造型":"Save look",
+	"小课堂":"Class", "书架":"Books", "纸飞机":"Kite", "绘本":"Album", "手工课":"Craft", "植物园":"Bloom",
+	"天文台":"Orbit", "音乐室":"Music", "实验室":"Lab", "演示":"Demo", "练习 %02d":"Task %02d",
+	"正在给绘本的最后一页添加插画。":"Illustrating the last page.",
+	"封面已经画好了。接下来选蓝色还是绿色？":"Cover ready. Blue or green?",
+	"完成了新书架和阅读角。测试通过，尚未检查小屏幕。":"Tests passed. Small screens still need a check.",
+	"整理好了今天的阅读清单。":"Today's reading list is ready.",
+	"插画没有导出成功。请先检查画布尺寸。":"Export failed. Check the canvas size.",
+}
