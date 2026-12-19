@@ -6,20 +6,30 @@
 
 AI 一小把桌面右边缘变成一间小教室。每个项目坐一排，每个 AI 编程助手是一位学生。它们忙着写代码时，你可以专心做自己的事。有人举手，鼠标移过去就能看见问题，点一下就回到对应会话。
 
-## 选择版本
+## 选择版本 · v0.3.0 Alpha
 
-| 版本 | 平台 | 使用方式 |
-| --- | --- | --- |
-| [3D · Godot](apps/desktop/) | Windows x64 | 连接 Orca，支持立体角色、造型编辑和单列项目教室。解压 3D ZIP 后运行 `AI-1st-Pri.exe` |
-| [Legacy · 2D Flutter](apps/legacy/) | Windows x64、macOS 通用 | 保留纸娃娃、原有设置和编排器选项。Windows 运行 `ai_1st_school_overlay.exe`，macOS 打开 Legacy DMG |
+| 版本 | 平台 | 下载 | 启动方式 |
+| --- | --- | --- | --- |
+| [3D · Godot](apps/desktop/) | Windows x64 | [3D ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-3D-v0.3.0-Windows-x64.zip) | `AI-1st-Pri.exe` |
+| [Legacy · 2D](apps/legacy/) | Windows x64 | [Legacy ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-Windows-x64.zip) | `ai_1st_school_overlay.exe` |
+| [Legacy · 2D](apps/legacy/) | macOS · Apple Silicon & Intel | [Legacy DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-macOS-universal.dmg) | AI 一小 Legacy |
 
-[发布页](https://github.com/sanitor/ai_1st_pri/releases)会列出已发布版本。3D 需要 Vulkan 和 Orca CLI，运行时已内置。[查看 3D 效果](apps/desktop/portrait-class.png) · [源码运行](apps/desktop/README.md#从源码运行) · [发布流程](docs/releasing-macos.md)
+[发布说明与 SHA-256 校验](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.3.0) · [往期版本](https://github.com/sanitor/ai_1st_pri/releases) · [发布流程](docs/releasing-macos.md)
+
+**3D 版**需要支持 Vulkan 的显卡和可用的 Orca CLI。完整解压后双击启动，保留 `runtime` 文件夹。无需单独安装 Godot 或 Node.js。右键小人可编辑造型，按 Ctrl + 右键退出。离线试用可运行 `AI-1st-Pri.exe --demo`。[源码运行](apps/desktop/README.md#从源码运行)
+
+![3D 教室与学生造型](apps/desktop/portrait-class.png)
+
+<details>
+<summary>历史下载</summary>
+
+**[下载 Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[下载 macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)**
+
+</details>
 
 ## Legacy 2D
 
-以下下载和使用说明对应已发布的 2D 版本。
-
-**[下载 Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[下载 macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)** · [快速上手](#快速上手)
+以下说明适用于 Legacy 版。[快速上手](#快速上手)
 
 ![Paper Kite 项目向左展开四位学生，一位举手，一位举着星星。Orchard 和 Pebble 仍保持收起。](docs/screenshots/classroom-zh.png)
 
@@ -27,20 +37,16 @@ AI 一小把桌面右边缘变成一间小教室。每个项目坐一排，每�
 
 ## 快速上手
 
-两个平台目前都提供 Alpha 版。使用前需要在支持的工具里运行编程助手。两个版本都支持 **Orca**，Windows v0.2.0 还可以试用 **ThinkRail** 和 **T3 Code**。
+Legacy 版在两个平台均支持 **Orca**，另可试用 **ThinkRail** 和 **T3 Code**。
 
-| 平台 | 安装方法 | 发布说明与 SHA-256 校验 |
-| --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)，完整解压后运行 `ai_1st_school_overlay.exe`。请保留同目录的 DLL 和 `data` 文件夹。 | [v0.2.0](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) |
-| macOS · Apple Silicon 和 Intel | [下载通用 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)，打开后将「AI 一小」拖入「应用程序」。 | [v0.1.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) |
+- Windows x64 请完整解压并运行 `ai_1st_school_overlay.exe`，保留 DLL 和 `data` 文件夹。需要 Microsoft Visual C++ x64 运行库。
+- macOS 请打开通用 DMG，将「AI 一小 Legacy」拖入「应用程序」。
 
-Windows 版尚未签名，需要 Microsoft Visual C++ x64 运行库。macOS 版使用 Apple Development 证书签名，尚未公证。系统可能会提示风险或阻止启动。
+两个 Windows 包均未签名。macOS 仅使用 ad hoc 签名，未经 Apple 开发者身份认证或公证，系统可能提示风险或阻止启动。
 
 1. **先让助手开始工作。** 启动 Orca，启用 CLI，打开一个编程助手会话。其他工具请查看[接入方法](#连接编排器)。
 2. **打开 AI 一小。** 主屏右侧会出现学生。把鼠标移到学生身上，就能看到它在忙什么。
 3. **回到对应会话。** 点击学生即可跳转。一个项目有多位学生时，先点桌牌展开这一排，再点想找的学生。
-
-下文介绍的是 **Windows v0.2.0 和 Legacy 源码版**。macOS v0.1.0 安装包仅支持简体中文和 Orca，有摘要时始终显示。Mac 用户如需英文界面、更多会话来源、摘要开关和更多换装选项，可以[从源码运行](#从源码运行)。
 
 ## 看懂小教室
 
@@ -73,7 +79,7 @@ Windows 版尚未签名，需要 Microsoft Visual C++ x64 运行库。macOS 版�
 
 新项目和新成员首次出现时会随机分配形象，之后沿用已保存的选择。不同编排器的外观配置相互独立。[查看造型和动作图集](docs/appearance-preview.png)。
 
-> **共享屏幕前**，关闭「悬停显示任务摘要」可以隐藏任务与回复摘录。桌牌上的项目名、悬停时的工作区名和成员状态仍可能被看到。如果这些信息也需要保密，请点击「×」退出应用。v0.1.0 Alpha 尚无摘要开关。
+> **共享屏幕前**，关闭「悬停显示任务摘要」可以隐藏任务与回复摘录。桌牌上的项目名、悬停时的工作区名和成员状态仍可能被看到。如果这些信息也需要保密，请点击「×」退出应用。
 
 ## 连接编排器
 

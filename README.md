@@ -6,20 +6,30 @@ English · [简体中文](README.zh-CN.md)
 
 AI 1st Pri. turns the right edge of your desktop into a tiny classroom. Each student represents a coding agent, and each row belongs to a project. Keep writing code while they work. When a hand goes up, hover to read the question and click the student to return to the session.
 
-## Choose an edition
+## Choose an edition · v0.3.0 Alpha
 
-| Edition | Platform | Getting started |
-| --- | --- | --- |
-| [3D · Godot](apps/desktop/) | Windows x64 | Animated classmates, a portrait editor and one column of Orca projects. Extract the entire 3D ZIP and run `AI-1st-Pri.exe`. |
-| [Legacy · 2D Flutter](apps/legacy/) | Windows x64 and universal macOS | Keeps the paper dolls, existing preferences and orchestrator options. Run `ai_1st_school_overlay.exe` on Windows or open the Legacy DMG on macOS. |
+| Edition | Platform | Download | Launch |
+| --- | --- | --- | --- |
+| [3D · Godot](apps/desktop/) | Windows x64 | [3D ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-3D-v0.3.0-Windows-x64.zip) | `AI-1st-Pri.exe` |
+| [Legacy · 2D](apps/legacy/) | Windows x64 | [Legacy ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-Windows-x64.zip) | `ai_1st_school_overlay.exe` |
+| [Legacy · 2D](apps/legacy/) | macOS · Apple Silicon & Intel | [Legacy DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.3.0/AI-1st-Pri-Legacy-v0.3.0-macOS-universal.dmg) | AI 一小 Legacy |
 
-See [Releases](https://github.com/sanitor/ai_1st_pri/releases) for available builds. 3D requires Vulkan and the Orca CLI on PATH. The ZIP includes Godot and Node. [Preview](apps/desktop/portrait-class.png) · [Run from source](apps/desktop/README.md#从源码运行) · [Release process](docs/releasing-macos.md)
+[Release notes and SHA-256 checksums](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.3.0) · [Earlier releases](https://github.com/sanitor/ai_1st_pri/releases) · [Release process](docs/releasing-macos.md)
+
+**3D** requires a Vulkan-capable GPU and the Orca CLI on PATH. Extract the whole ZIP, including the `runtime` folder. Godot and Node.js are bundled. Right-click a student to edit their appearance, or Ctrl + right-click to quit. Run `AI-1st-Pri.exe --demo` to try it offline. [Run from source](apps/desktop/README.md#从源码运行)
+
+![The 3D classroom and student appearances](apps/desktop/portrait-class.png)
+
+<details>
+<summary>Previous downloads</summary>
+
+**[Download Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[Download macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)**
+
+</details>
 
 ## Legacy 2D
 
-The downloads and instructions below cover the existing 2D releases.
-
-**[Download Windows x64 · v0.2.0 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip)** · **[Download macOS · v0.1.0 DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg)** · [Setup](#get-started)
+The following guide covers the Legacy edition. [Get started](#get-started)
 
 ![Paper Kite expanded across four desks. One student raises a hand while another holds up a star. Orchard and Pebble stay folded.](docs/screenshots/classroom.png)
 
@@ -27,20 +37,16 @@ The downloads and instructions below cover the existing 2D releases.
 
 ## Get started
 
-Both downloads are Alpha builds. You’ll need a running session in a supported app. **Orca** works with both releases. Windows v0.2.0 also supports **ThinkRail** and **T3 Code** experimentally.
+Legacy supports **Orca** on both platforms, with experimental **ThinkRail** and **T3 Code** adapters.
 
-| Platform | Install | Release notes and SHA-256 |
-| --- | --- | --- |
-| Windows x64 | [Download the ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/windows-v0.2.0/AI-1st-Pri-v0.2.0-Windows-x64.zip), extract the entire folder and run `ai_1st_school_overlay.exe`. Keep the DLLs and `data` folder beside it. | [v0.2.0](https://github.com/sanitor/ai_1st_pri/releases/tag/windows-v0.2.0) |
-| macOS · Apple Silicon and Intel | [Open the universal DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.1.0/AI-1st-Pri-v0.1.0-macOS-universal.dmg) and drag **AI 一小** into Applications. | [v0.1.0](https://github.com/sanitor/ai_1st_pri/releases/tag/v0.1.0) |
+- On Windows x64, extract the entire ZIP and run `ai_1st_school_overlay.exe`. Keep the DLLs and `data` folder beside it. Requires the Microsoft Visual C++ x64 runtime.
+- On macOS, open the universal DMG and drag **AI 一小 Legacy** into Applications.
 
-The Windows build is unsigned and requires the Microsoft Visual C++ x64 runtime. The macOS build uses an Apple Development certificate and hasn’t been notarized. Your OS may show a warning or block launch.
+Both Windows builds are unsigned. The macOS build has an ad hoc signature without verified developer identity or Apple notarization. Your OS may warn or block launch.
 
 1. **Start a session.** Open Orca with its CLI enabled and start a coding agent. For another source, follow the [connection guide](#connect-an-orchestrator).
 2. **Launch AI 1st Pri.** Look for a student on the right edge of your main display. Hover over a student to see what they’re working on.
 3. **Return to the right session.** Click a student to jump back. If a project has several agents, click its nameplate to expand the row first.
-
-The guide below covers **Windows v0.2.0 and the current source build**. The macOS v0.1.0 download is in Simplified Chinese, connects to Orca only and always shows available summaries. Build [from source](#build-from-source) on Mac for English, additional session sources, the summary toggle and expanded appearance options.
 
 ## Read the classroom
 
@@ -73,7 +79,7 @@ Open the **gear** to adjust zoom from **0.6× to 1.6×**, change language or sel
 
 New projects and students get a random look once. The app remembers it across restarts and keeps each orchestrator's choices separate. [Explore the artwork and poses](docs/appearance-preview.png).
 
-> **Before sharing your screen**, turn off **Show task summaries** to hide task and reply excerpts. Desk labels, workspace names and agent states can still be visible. Quit with **×** if those are sensitive too. The v0.1.0 Alpha has no summary toggle.
+> **Before sharing your screen**, turn off **Show task summaries** to hide task and reply excerpts. Desk labels, workspace names and agent states can still be visible. Quit with **×** if those are sensitive too.
 
 ## Connect an orchestrator
 
