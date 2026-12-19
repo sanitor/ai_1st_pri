@@ -54,3 +54,31 @@ test('group workspaces by repository identity with a scoped fallback',()=>{
   assert.notEqual(project({}),project({worktreeId:'two'}))
   assert.equal(first(snapshot({...w,repo:'/a/demo'})).projectName,'demo')
 })
+
+test('summary is opt-in, local to the bridge and limited to uniquely linked seats',async()=>{
+  const {request}=require('./orca_bridge.cjs')
+  const work={...w,agents:[{...agent,taskTitle:'Finish layout',toolArguments:'secret arguments'}]}
+  const run=async command=>command==='worktree'?{worktrees:[work]}:{terminals:[t]}
+  const normal=await request(undefined,run)
+  assert.equal('summary' in normal.seats[0],false)
+  const enabled=await request(undefined,run,true)
+  assert.equal(enabled.seats[0].summary,'Finish layout')
+  assert.doesNotMatch(JSON.stringify(enabled),/secret|private|tab:leaf/)
+  const detached=await request(undefined,async command=>command==='worktree'?{worktrees:[work]}:{terminals:[]},true)
+  assert.equal('summary' in detached.seats[0],false)
+  const row=[...combine([work],[t],()=> 'excerpt').values()][0]
+  assert.equal(row.summary,'excerpt')
+  assert.equal('summary' in row.view,false)
+})
+
+test('keep the decision or caveat, not fenced code, URLs, tool data or control codes',()=>{
+  const {excerpt}=require('./seat_summary.cjs')
+  const reply='# **请确认** [布局](https://invalid.example)\n```js\nsecret\n```\n- 下一步'
+  for(const state of ['waiting','blocked'])
+    assert.equal(excerpt({state,prompt:'prompt',lastAssistantMessage:reply}),'请确认 布局 下一步')
+  assert.equal(excerpt({state:'done',lastAssistantMessage:'已完成。验证通过。尚未测试多屏。'}),'已完成。 尚未测试多屏。')
+  assert.equal(excerpt({state:'working',prompt:'\x1b[31m任务\x1b[0m'}),'任务')
+  assert.equal(excerpt({toolArguments:'secret',terminal:'secret'}),'')
+  assert.equal(excerpt({prompt:'👩‍💻'.repeat(100)}),'👩‍💻'.repeat(89)+'…')
+  assert.equal(excerpt({interrupted:true,lastAssistantMessage:'停止\n```hidden'}),'停止')
+})

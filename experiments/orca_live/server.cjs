@@ -22,7 +22,7 @@ function state(a){
     default:return 'idle'
   }
 }
-function combine(worktrees,terminals){
+function combine(worktrees,terminals,describe){
   const rows=new Map()
   for(const w of worktrees){
     if(w.isArchived)continue
@@ -39,14 +39,17 @@ function combine(worktrees,terminals){
         (status==='completed'&&!!w.unread)}
       const key=w.repoId?['repoId',w.repoId]:w.repo?['repo',w.repo]:['worktree',w.worktreeId]
       const projectId=createHash('sha256').update(JSON.stringify(key)).digest('hex')
-      rows.set(id,{view,handle,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'})
+      const row={view,handle,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'}
+      // Excerpts stay outside the HTTP view and are opt-in for the desktop bridge.
+      if(describe&&handle)row.summary=describe(a)
+      rows.set(id,row)
     }
   }
   return rows
 }
-async function snapshot(run=orca){
+async function snapshot(run=orca,describe){
   const [w,t]=await Promise.all([run('worktree','ps'),run('terminal','list')])
-  return combine(w.worktrees,t.terminals)
+  return combine(w.worktrees,t.terminals,describe)
 }
 async function focus(id,load=snapshot,run=orca){
   for(let attempt=0;attempt<2;attempt++){
