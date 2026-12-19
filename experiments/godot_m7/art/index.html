@@ -24,6 +24,7 @@ a {color:#475a28}
 @media(max-width:720px){main{padding:18px 8px}section{gap:4px}h2{font-size:14px}article p{display:none}figure{margin-top:10px}section{overflow:auto;grid-template-columns:repeat(3,minmax(var(--width,155px),1fr))}}
 .compare {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:16px}
 .compare img {width:100%;display:block;border-radius:14px}
+.compare article p {display:block}
 .views {display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
 .views button {padding:5px 12px}
 .sheet {position:relative;overflow:hidden;border-radius:16px}
@@ -65,9 +66,121 @@ summary {cursor:pointer;color:#475a28;padding:14px 0}
 </svg>
 <main>
 <header>
-<div><small>AI 一小　/　M7.6　哑光手办</small><h1>绿衣同学 · 写字与托腮</h1></div>
+<div><small>AI 一小　/　M7.7　哑光手办</small><h1>同一套动作，两套造型</h1></div>
+<a href="../figure/lod/index.html">M7.8 减面对照与同屏测试 →</a>
 <a href="#views">查看写字造型对照 ↓</a>
 </header>
+<h2 id="wardrobe">骨骼与换装 · 绿衣和蓝衣对照</h2>
+<p>点动作名称可比较同一帧的手腕、衣领和发饰。完整动画为 19.2 秒。<a href="#signals">查看状态气泡 ↓</a></p>
+<div id="costume-tabs" class="views" role="group" aria-label="换装动作对照">
+  <button data-frame="reel.webp" aria-pressed="true">完整动画</button>
+  <button data-frame="016.png" aria-pressed="false">写字</button>
+  <button data-frame="089.png" aria-pressed="false">托腮</button>
+  <button data-frame="230.png" aria-pressed="false">成功</button>
+  <button data-frame="361.png" aria-pressed="false">空闲</button>
+  <button data-frame="528.png" aria-pressed="false">出错</button>
+</div>
+<div class="compare" id="costumes">
+  <article>
+    <h2>绿衣 · 短发与翻领</h2>
+    <a href="../figure/green-reel.webp"><img style="max-width:408px;margin:auto" data-outfit="green" src="../figure/green-reel.webp" alt="绿衣同学动作"></a>
+  </article>
+  <article>
+    <h2>蓝衣 · 双丸子头与娃娃领</h2>
+    <a href="../figure/blue-reel.webp"><img style="max-width:408px;margin:auto" data-outfit="blue" src="../figure/blue-reel.webp" alt="蓝衣同学动作"></a>
+  </article>
+</div>
+<div class="compare">
+  <div>
+    <h2>桌面原尺寸 · 136 × 180</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <img style="width:136px;background:#252930" src="../figure/blue-desktop.webp" alt="深色背景蓝衣动作">
+      <img style="width:136px;background:white" src="../figure/blue-desktop.webp" alt="浅色背景蓝衣动作">
+    </div>
+  </div>
+  <div>
+    <h2><a href="../figure/blue.png">蓝衣三视图</a>　<a href="../figure/blue-turntable.webp">360° 查看娃娃领</a></h2>
+    <a href="../figure/blue.png"><img src="../figure/blue.png" alt="双丸子头、发夹和白色娃娃领的正侧背三视图"></a>
+  </div>
+</div>
+<script>
+{
+  const tabs = document.querySelectorAll('#costume-tabs button')
+  for (const tab of tabs) tab.onclick = () => {
+    for (const item of tabs) item.setAttribute('aria-pressed', String(item === tab))
+    for (const img of document.querySelectorAll('#costumes img')) {
+      img.src = '../figure/' + img.dataset.outfit + '-' + tab.dataset.frame
+      img.parentElement.href = img.src
+    }
+  }
+}
+</script>
+<h2 id="signals">成功与出错 · 气泡动画对照</h2>
+<p>按 D 或 E 切换动作，再按一次继续写字。<a href="#done">成功侧面与三视图</a>　<a href="#rest">出错与空闲对照</a></p>
+<div class="compare">
+  <article>
+    <h2>成功 · 举笔，灯泡闪光</h2>
+    <a href="../figure/done-cycle.webp"><img style="max-width:408px;margin:auto" src="../figure/done-cycle.webp" alt="举笔时气泡里的灯泡闪光"></a>
+  </article>
+  <article>
+    <h2>出错 · 垂头，乱线扭动</h2>
+    <a href="../figure/error-cycle.webp"><img style="max-width:408px;margin:auto" src="../figure/error-cycle.webp" alt="低头时气泡里的线团不停扭动"></a>
+  </article>
+</div>
+<h2>桌面原尺寸 · 136 × 180</h2>
+<div class="compare" id="signal-size"></div>
+<h2 id="rest">空闲与出错 · 同一机位对照</h2>
+<p>按 I 或 E 切换动作，再按一次继续写字。<a href="#done">成功</a>　<a href="#waiting">托腮</a>　<a href="#writing">写字</a></p>
+<div class="compare">
+  <article>
+    <h2>空闲 · 放笔，抬头左右看</h2>
+    <a href="../figure/idle-cycle.webp"><img style="max-width:408px;margin:auto" src="../figure/idle-cycle.webp" alt="放笔后双手搭在书上，抬头左右看，再继续写字"></a>
+    <p><a href="../figure/idle-side.webp">侧面动画</a>　<a href="../figure/idle.png">三视图</a>　<a href="../figure/idle-desktop.webp">透明动画</a></p>
+  </article>
+  <article>
+    <h2>出错 · 垂头，闭眼轻摇头</h2>
+    <a href="../figure/error-cycle.webp"><img style="max-width:408px;margin:auto" src="../figure/error-cycle.webp" alt="放笔垂头，眉尾下垂，闭眼轻轻摇头，再继续写字"></a>
+    <p><a href="../figure/error-side.webp">侧面动画</a>　<a href="../figure/error.png">三视图</a>　<a href="../figure/error-desktop.webp">透明动画</a></p>
+  </article>
+</div>
+<h2>桌面原尺寸 · 136 × 180</h2>
+<div class="compare" id="rest-size"></div>
+<script>
+for (const [id,first] of [['signal-size',['done','成功']],['rest-size',['idle','空闲']]]) {
+ for (const background of ['#252930','#fff']) {
+  const row = document.createElement('div')
+  row.style.cssText = 'display:flex;justify-content:center;border-radius:14px;background:'+background
+  for (const [mode,name] of [first,['error','出错']]) {
+    const img = new Image()
+    img.src = '../figure/'+mode+'-desktop.webp'
+    img.alt = name+'桌面原尺寸'
+    img.style.width = '136px'
+    row.append(img)
+  }
+  document.getElementById(id).append(row)
+ }
+}
+</script>
+<h2 id="done">完成待查看 · 抬头举笔，灯泡闪光</h2>
+<p>按 D 举笔，再按一次回到原来的书写位置。正侧面循环各 9.6 秒。<a href="#waiting">查看托腮 ↓</a></p>
+<div class="compare">
+  <a href="../figure/done-cycle.webp"><img style="max-width:408px;margin:auto" src="../figure/done-cycle.webp" alt="正面举笔，灯泡闪光，再继续写字"></a>
+  <a href="../figure/done-side.webp"><img style="max-width:408px;margin:auto" src="../figure/done-side.webp" alt="侧面检查抬手和手腕位置"></a>
+</div>
+<div class="compare">
+  <div>
+    <h2>桌面原尺寸 · 136 × 180</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <img style="width:136px;background:#252930" src="../figure/done-desktop.webp" alt="深色桌面上的完成状态">
+      <img style="width:136px;background:white" src="../figure/done-desktop.webp" alt="浅色桌面上的完成状态">
+    </div>
+  </div>
+  <div>
+    <h2>成功定姿 · <a href="../figure/done-oblique.png">斜侧面查看肩肘与握笔</a></h2>
+    <a href="../figure/done.png"><img src="../figure/done.png" alt="成功动作正面、侧面和背面"></a>
+    <footer><a href="../figure/done.png">放大三视图</a>　<a href="../figure/done-desktop.webp">透明动画</a></footer>
+  </div>
+</div>
 <h2 id="waiting">等待回复 · 放笔、张开手掌托腮、继续写字</h2>
 <p>完整循环 9.6 秒。正面看拇指朝向，侧面看腕部与袖口的衔接。实时预览中按 W 切换状态。</p>
 <div class="compare">

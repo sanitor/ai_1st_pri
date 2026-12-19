@@ -281,15 +281,36 @@ sections = np.array([
 pos,normals,triangles = shirt_mesh(sections,*sleeve_path())
 parts.append((pos,normals,np.array(list(bytes.fromhex(shirt)))/255.,triangles))
 patches.append(("shirt",(len(pos)+383)//384,384,False,None))
+group = "neck"
 sculpt((0,4.078,.074),(.473,.56,.47),skin,(.91,.62),lod=(6,12))
+group = "collar"
 sweep([(0,3.68,.568),(0,3.34,.608),(0,3.06,.591)],.014,'908331',end=.55)
 ball((0,3.394,.608),(.088,.086,.044),'bf9f39')
 
 
+def collar_strip(half, color, roll, smoothing=5):
+    # One continuous sweep from the front opening around the nape and back.
+    # Each station pairs the neckline with the outer hem of the collar.
+    half = np.asarray(half)
+    stations = np.vstack((half[:0:-1]*[-1,1,1,-1,1,1],half))
+    t = np.linspace(0,len(stations)-1,145)
+    curve = np.stack([np.interp(t,np.arange(len(stations)),v) for v in stations.T],1)
+    for _ in range(smoothing):
+        curve[1:-1] = (curve[:-2]+2*curve[1:-1]+curve[2:])*.25
+    inner,outer = curve[:,:3],curve[:,3:]
+    normal = unit(np.cross(np.gradient((inner+outer)/2,axis=0),outer-inner))
+    normal[[0,-1]] = normal[[1,-2]]
+    u = np.arange(32)[None,:,None]*2*pi/32
+    thickness = np.minimum(roll,np.linalg.norm(outer-inner,axis=1)*.51)
+    points = (inner+outer)[:,None]/2 + (outer-inner)[:,None]*rounded(cos(u),.73)/2
+    points += normal[:,None]*thickness[:,None,None]*rounded(sin(u),.68)
+    normals = unit(np.cross(np.roll(points,-1,axis=1)-np.roll(points,1,axis=1),np.gradient(points,axis=0)))
+    normals[[0,-1]] = normals[[1,-2]]
+    grid(points,normals,color,True,(32,12))
+
+
 def folded_collar():
-    # One strip, from one side of the placket around the nape to the other.
-    # Each station specifies the fold at the neck and the rolled outer edge.
-    half = np.array([
+    collar_strip([
         [0,4.307,-.486, 0,3.963,-.623],
         [.313,4.298,-.431, .421,3.967,-.602],
         [.464,4.242,-.23, .635,3.963,-.381],
@@ -299,22 +320,25 @@ def folded_collar():
         [.248,3.951,.451, .468,3.539,.594],
         [.17,3.866,.504, .215,3.706,.614],
         [.026,3.698,.563, .039,3.628,.613],
-        [-.019,3.617,.608, -.019,3.617,.608]])
-    stations = np.vstack((half[:0:-1]*[-1,1,1,-1,1,1],half))
-    t = np.linspace(0,len(stations)-1,145)
-    curve = np.stack([np.interp(t,np.arange(len(stations)),v) for v in stations.T],1)
-    for _ in range(5):
-        curve[1:-1] = (curve[:-2]+2*curve[1:-1]+curve[2:])*.25
-    inner,outer = curve[:,:3],curve[:,3:]
-    normal = unit(np.cross(np.gradient((inner+outer)/2,axis=0),outer-inner))
-    normal[[0,-1]] = normal[[1,-2]]
-    u = np.arange(32)[None,:,None]*2*pi/32
-    thickness = np.minimum(.055,np.linalg.norm(outer-inner,axis=1)*.51)
-    points = (inner+outer)[:,None]/2 + (outer-inner)[:,None]*rounded(cos(u),.73)/2
-    points += normal[:,None]*thickness[:,None,None]*rounded(sin(u),.68)
-    normals = unit(np.cross(np.roll(points,-1,axis=1)-np.roll(points,1,axis=1),np.gradient(points,axis=0)))
-    normals[[0,-1]] = normals[[1,-2]]
-    grid(points,normals,'998628',True,(32,12))
+        [-.019,3.617,.608, -.019,3.617,.608]],'998628',.055)
+
+
+def peter_pan_collar():
+    # A broad back band flows into two rounded leaves above the bow.
+    collar_strip([
+        [0,4.242,-.438, 0,3.865,-.693],
+        [.235,4.238,-.398, .335,3.874,-.659],
+        [.415,4.207,-.268, .588,3.899,-.508],
+        [.486,4.167,-.097, .717,3.913,-.252],
+        [.492,4.122,.089, .745,3.894,.027],
+        [.446,4.064,.273, .725,3.803,.333],
+        [.357,3.988,.413, .672,3.674,.506],
+        [.257,3.907,.491, .568,3.561,.579],
+        [.163,3.837,.536, .412,3.512,.614],
+        [.084,3.777,.563, .239,3.526,.637],
+        [.036,3.722,.591, .097,3.581,.647],
+        [.012,3.666,.617, .025,3.621,.642],
+        [.006,3.641,.633, .006,3.641,.633]],'fff2d4',.069,22)
 
 
 folded_collar()
@@ -528,6 +552,31 @@ for pts,ns,_,_ in parts[head_start:]:
     ns[:] = unit(ns)
 
 
+def wardrobe():
+    # Optional meshes share the character's coordinates. Add them after baking
+    # so an inactive accessory never casts a shadow onto the original outfit.
+    global group
+    group = "buns"
+    for s in [-1,1]:
+        ball((s*1.364,6.386,-.44),(.574,.592,.604),'503333',s*17,res=48)
+        for j in range(3):
+            ball((s*(1.384+.14*j),6.586-.16*j,-.168),
+                 (.452,.32,.362),'593935',s*(34+j*8))
+    group = "flower"
+    for j in range(5):
+        a = j*2*pi/5
+        ball((.99+.171*sin(a),6.11+.176*cos(a),1.62-.096*sin(a)-.02*cos(a)),
+             (.109,.166,.108),'fff2d4',-j*72)
+    ball((1.025,6.125,1.712),(.128,.128,.107),'ffb635')
+    group = "blouse"
+    peter_pan_collar()
+    for s in [-1,1]:
+        ball((s*.157,3.555,.677),(.162,.118,.084),'c95148',s*18)
+    ball((0,3.555,.723),(.092,.092,.078),'f07a55')
+    for y in [3.29,3.075]:
+        ball((0,y,.61),(.06,.06,.043),'ffd8a5')
+
+
 def build(samples):
     global group
     starts = np.cumsum([0]+[len(p) for p,_,_,_ in parts])
@@ -582,6 +631,9 @@ def build(samples):
         ([-.215,0,.09],[-.249,-.004,.296],[-.263,-.044,.419],.091)
     ],wrist=[0,0,-.285],on_page=False)
     ao = np.concatenate([ao,.38*hand_folds[len(parts)-1]])
+    wardrobe()
+    starts = np.cumsum([0]+[len(p) for p,_,_,_ in parts])
+    ao = np.pad(ao,(0,starts[-1]-len(ao)))
     from export import export
     export(parts, patches, starts, ao)
 

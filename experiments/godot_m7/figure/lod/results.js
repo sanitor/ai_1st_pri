@@ -1,0 +1,1 @@
+document.getElementById('results').innerHTML = "<tr><td>1</td><td>0.810 / 0.987</td><td>0.487 / 0.598</td><td>0.450 / 0.535</td><td>0.444 / 0.584</td></tr><tr><td>10</td><td>3.899 / 4.183</td><td>1.274 / 1.328</td><td>1.295 / 1.370</td><td>1.208 / 1.296</td></tr><tr><td>20</td><td>7.472 / 7.909</td><td>2.575 / 2.941</td><td>1.914 / 2.144</td><td>1.768 / 1.904</td></tr>";

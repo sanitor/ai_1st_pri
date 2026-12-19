@@ -4,3 +4,5 @@ study.bin
 .venv/
 dense.bin
 __pycache__/
+node_modules/
+lod*.bin

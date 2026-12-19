@@ -1,0 +1,331 @@
+{
+  "system": "Windows-10-10.0.26300-SP0",
+  "warmup": 48,
+  "frames": 144,
+  "samples": [
+    {
+      "trial": 1,
+      "model": "5000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.496,
+      "p95_ms": 0.578,
+      "primitives": 4996
+    },
+    {
+      "trial": 1,
+      "model": "15000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.453,
+      "p95_ms": 0.508,
+      "primitives": 14799
+    },
+    {
+      "trial": 1,
+      "model": "50000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.452,
+      "p95_ms": 0.598,
+      "primitives": 49924
+    },
+    {
+      "trial": 1,
+      "model": "dense",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.81,
+      "p95_ms": 0.987,
+      "primitives": 726712
+    },
+    {
+      "trial": 1,
+      "model": "5000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.21,
+      "p95_ms": 1.408,
+      "primitives": 49942
+    },
+    {
+      "trial": 1,
+      "model": "15000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.295,
+      "p95_ms": 1.365,
+      "primitives": 147972
+    },
+    {
+      "trial": 1,
+      "model": "50000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.532,
+      "p95_ms": 1.571,
+      "primitives": 499222
+    },
+    {
+      "trial": 1,
+      "model": "dense",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 3.899,
+      "p95_ms": 4.183,
+      "primitives": 7267102
+    },
+    {
+      "trial": 1,
+      "model": "5000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 1.731,
+      "p95_ms": 1.84,
+      "primitives": 99882
+    },
+    {
+      "trial": 1,
+      "model": "15000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 1.914,
+      "p95_ms": 2.274,
+      "primitives": 295942
+    },
+    {
+      "trial": 1,
+      "model": "50000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 2.575,
+      "p95_ms": 2.971,
+      "primitives": 998442
+    },
+    {
+      "trial": 1,
+      "model": "dense",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 7.466,
+      "p95_ms": 7.909,
+      "primitives": 14534202
+    },
+    {
+      "trial": 2,
+      "model": "dense",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.62,
+      "p95_ms": 0.664,
+      "primitives": 726712
+    },
+    {
+      "trial": 2,
+      "model": "50000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.487,
+      "p95_ms": 0.541,
+      "primitives": 49924
+    },
+    {
+      "trial": 2,
+      "model": "15000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.411,
+      "p95_ms": 0.535,
+      "primitives": 14799
+    },
+    {
+      "trial": 2,
+      "model": "5000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.444,
+      "p95_ms": 0.753,
+      "primitives": 4996
+    },
+    {
+      "trial": 2,
+      "model": "dense",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 3.863,
+      "p95_ms": 4.044,
+      "primitives": 7267102
+    },
+    {
+      "trial": 2,
+      "model": "50000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.274,
+      "p95_ms": 1.322,
+      "primitives": 499222
+    },
+    {
+      "trial": 2,
+      "model": "15000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.104,
+      "p95_ms": 1.37,
+      "primitives": 147972
+    },
+    {
+      "trial": 2,
+      "model": "5000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.208,
+      "p95_ms": 1.296,
+      "primitives": 49942
+    },
+    {
+      "trial": 2,
+      "model": "dense",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 7.481,
+      "p95_ms": 7.932,
+      "primitives": 14534202
+    },
+    {
+      "trial": 2,
+      "model": "50000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 2.617,
+      "p95_ms": 2.772,
+      "primitives": 998442
+    },
+    {
+      "trial": 2,
+      "model": "15000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 1.932,
+      "p95_ms": 2.144,
+      "primitives": 295942
+    },
+    {
+      "trial": 2,
+      "model": "5000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 1.769,
+      "p95_ms": 1.904,
+      "primitives": 99882
+    },
+    {
+      "trial": 3,
+      "model": "5000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.399,
+      "p95_ms": 0.584,
+      "primitives": 4996
+    },
+    {
+      "trial": 3,
+      "model": "15000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.45,
+      "p95_ms": 0.813,
+      "primitives": 14799
+    },
+    {
+      "trial": 3,
+      "model": "50000",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.492,
+      "p95_ms": 0.718,
+      "primitives": 49924
+    },
+    {
+      "trial": 3,
+      "model": "dense",
+      "students": 1,
+      "size": "136x180",
+      "median_ms": 0.832,
+      "p95_ms": 1.151,
+      "primitives": 726712
+    },
+    {
+      "trial": 3,
+      "model": "5000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.197,
+      "p95_ms": 1.266,
+      "primitives": 49942
+    },
+    {
+      "trial": 3,
+      "model": "15000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.298,
+      "p95_ms": 1.434,
+      "primitives": 147972
+    },
+    {
+      "trial": 3,
+      "model": "50000",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 1.272,
+      "p95_ms": 1.328,
+      "primitives": 499222
+    },
+    {
+      "trial": 3,
+      "model": "dense",
+      "students": 10,
+      "size": "680x360",
+      "median_ms": 3.927,
+      "p95_ms": 4.235,
+      "primitives": 7267102
+    },
+    {
+      "trial": 3,
+      "model": "5000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 1.768,
+      "p95_ms": 2.095,
+      "primitives": 99882
+    },
+    {
+      "trial": 3,
+      "model": "15000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 1.913,
+      "p95_ms": 1.963,
+      "primitives": 295942
+    },
+    {
+      "trial": 3,
+      "model": "50000",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 2.348,
+      "p95_ms": 2.941,
+      "primitives": 998442
+    },
+    {
+      "trial": 3,
+      "model": "dense",
+      "students": 20,
+      "size": "680x720",
+      "median_ms": 7.472,
+      "p95_ms": 7.805,
+      "primitives": 14534202
+    }
+  ]
+}

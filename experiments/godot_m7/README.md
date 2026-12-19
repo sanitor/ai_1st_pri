@@ -4,11 +4,29 @@
 
 [造型比较页](art/index.html) · [概念原图](art/styles.png) · [M7.1 桌面窗口](window/README.md) · [M7.2 双人样例](duo/README.md)
 
-## 换机接续 · M7.6 托腮等待
+## 换机接续 · M7.9 Windows 桌面窗口
+
+[运行与验证范围](figure/README.md#m79-windows-桌面窗口预研)。在 figure 目录运行 `python run.py --overlay --blue` 预览右侧透明置顶角色，左键托腮、滚轮缩放、右键退出。Windows 原生区域与透明掩码已在单屏 150% 缩放下核对。系统全屏窗口覆盖了测试位置，桌面点击路由和混合 DPI 多屏待复测。
+
+### M7.8 减面与同屏短测
+
+[三档减面与高精度对照](figure/lod/index.html) · [20 人实机画面](figure/lod/class.png) · [复现说明](figure/README.md#m78-减面与同屏短测)
+
+蓝衣含桌椅从 726,708 面降至 14,795 面后，本机 20 人连续写字的帧间隔中位数从 7.472 ms 降至 1.914 ms。自动 LOD 采用 1.5 万面与 5 千面，高精度和 5 万面用于手动对照。5 千面在托腮时有可见缝隙。当前是独立 Godot 进程的渲染短测，尚未验证真实透明桌面窗口的常驻开销。
+
+### M7.7 骨骼与换装
+
+[两套造型动作对照](art/index.html#wardrobe) · [蓝衣三视图](figure/blue.png) · [操作与检查](figure/README.md)。在 figure 目录运行 `python run.py --blue`，按 C 整套换装，数字键 1 至 4 分别切换发型、服装、肤色和发夹。头颈和执笔侧接入局部骨架，颈部、翻领、圆领、肩部和袖身用顶点着色器控制变形。托腮时颈根保持稳定，手掌跟随脸颊。左臂和下半身仍为固定坐姿。
+
+### M7.6 状态动画
+
+[空闲与出错对照](art/index.html#rest) · [空闲三视图](figure/idle.png) · [出错三视图](figure/error.png)。在 figure 目录运行 `python run.py`，按 I 空闲、E 出错、W 托腮、D 成功。再按相同的键恢复写字。这里的按键用于验证动作，未修改发布端状态映射。
+
+[成功与出错气泡对照](art/index.html#signals) · [成功三视图](figure/done.png)。在 figure 目录执行 `python run.py --done`，按 D 切换成功和写字。成功时举笔，头旁的灯泡闪光。出错时垂头，气泡内的乱线持续扭动。
 
 [写字与托腮切换](art/index.html#waiting) · [透明桌面动画](figure/waiting-desktop.webp) · [托腮三视图](figure/waiting.png)。在 figure 目录执行 `python run.py --waiting` 从等待状态开始，按 W 切换。使用下方 Windows 虚拟环境时将 python 换成 `.\.venv\Scripts\python.exe`。
 
-M7.6 下一项为完成举卡。骨骼和换装安排在 M7.7，减面与多人性能测试安排在 M7.8。见[M7 后续计划](../../docs/technical-design.md#m7-后续计划)。
+M7.6 已加入空闲动作与成功、出错气泡。M7.7 以高精度模型为基线。见[M7 后续计划](../../docs/technical-design.md#m7-后续计划)。
 
 ### M7.5 第十四轮写字基线
 
@@ -16,7 +34,7 @@ M7.6 下一项为完成举卡。骨骼和换装安排在 M7.7，减面与多人�
 
 - 当前方案采用长焦透视、Godot Mobile 和自定义实时 SSAO。使用高精度网格，保留写字定姿，三套相机参数见[第九轮记录](figure/README.md#第九轮透视校准)。机位已对齐头顶和落地点，造型尚未锁定。优先复查正面的手和书、侧面的眼睛和握笔、背面的发束及椅背。造型确认后再减面，PS2 时代 RPG 的面数只作参考。
 - [build.py](figure/build.py) 生成角色、衣领、双手和桌椅，[shirt.py](figure/shirt.py) 生成连续肩袖，[export.py](figure/export.py) 写网格与图集。[study.gd](figure/study.gd) 控制相机和动作，[clay.gdshader](figure/clay.gdshader) 负责材质和袖子变形，[ssao.gdshader](figure/ssao.gdshader) 读取当前帧深度。
-- 高精度角色支持单人写字与托腮。完成举卡、完整骨架、真实换装和多人性能待验证。早期双人换装、窗口与十人短测用简化模型。3D 仍独立于 2D 发布。[完整决策记录](../../docs/technical-design.md#m7-godot-技术预研)按时间排列。
+- 高精度角色支持单人写字、托腮、举笔庆祝、空闲与出错。早期双人换装、窗口与十人短测用简化模型。3D 仍独立于 2D 发布。[完整决策记录](../../docs/technical-design.md#m7-godot-技术预研)按时间排列。
 
 ### 第十四轮 · 桌面写字动作
 

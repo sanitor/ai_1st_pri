@@ -2,11 +2,22 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D surface_data : filter_linear, repeat_disable;
 uniform float eyelid = 1.;
+uniform float worry = 0.;
+uniform bool blue_uniform = false;
+uniform bool warm_skin = false;
+uniform bool dark_hair = false;
 uniform bool silhouette = false;
 uniform bool seamless_shirt = false;
+uniform bool neck_skin = false;
+uniform bool neckline = false;
+uniform mat4 neck_pose = mat4(1.);
+uniform mat4 skull = mat4(1.);
+varying vec2 neck_weights;
 varying vec4 cloth;
 
 uniform mat4 arm_inverse;
+uniform mat4 upper_arm = mat4(1.);
+varying float shoulder_weight;
 uniform mat4 band_local;
 varying float anchor;
 varying float band_weight;
@@ -18,7 +29,37 @@ uniform float raise = 0.;
 varying vec3 coord;
 void vertex() {
 	coord = VERTEX;
+	neck_weights = vec2(0.);
+	if (neck_skin) {
+		// Pin the base inside the shirt and join the upper neck to the skull.
+		neck_weights.x = smoothstep(3.62,3.94,coord.y);
+		neck_weights.y = smoothstep(3.94,4.24,coord.y);
+	} else if (neckline) {
+		// Collar tips and the bow follow less than the rim. Buttons stay put.
+		neck_weights.x = .84*smoothstep(3.36,3.94,coord.y);
+	} else if (seamless_shirt) {
+		neck_weights.x = .55*smoothstep(3.24,3.96,coord.y)*(1.-smoothstep(.52,1.22,abs(coord.x)));
+	}
+	vec4 dressed = mix(vec4(coord,1.),neck_pose*vec4(coord,1.),neck_weights.x);
+	if (neck_skin || neckline) {
+		VERTEX = mix(dressed,skull*vec4(coord,1.),neck_weights.y).xyz;
+	}
+	// Only the head receives this parameter. Move the brown lip and brows
+	// along the surface of the cheek and forehead.
+	if (worry > 0. && COLOR.g < .4 && coord.z > .9) {
+		float x = abs(coord.x);
+		if (coord.y < 4.5) {
+			float dy = worry*(.107-2.54*x*x);
+			VERTEX.y += dy;
+			VERTEX.z += (.70-.38*x)*dy+.006*worry;
+		} else {
+			float dy = worry*(.52-x)*.64;
+			VERTEX.y += dy;
+			VERTEX.z += .14*dy;
+		}
+	}
 	anchor = 0.;
+	shoulder_weight = 0.;
 	band_weight = 0.;
 	cloth = vec4(0.);
 	if (seamless_shirt) {
@@ -28,7 +69,10 @@ void vertex() {
 		anchor *= 1.-smoothstep(.49,.72,coord.z)*smoothstep(.69,.85,-coord.x);
 		band_weight = smoothstep(.54,.93,coord.z)*smoothstep(.72,.84,-coord.x);
 		vec3 sleeve = mix(coord,(band_local*vec4(coord,1.)).xyz,band_weight);
-		VERTEX = mix(sleeve, (arm_inverse*vec4(coord,1.)).xyz, anchor);
+		// Fade shoulder rotation across the armpit without lifting the hem.
+		shoulder_weight = smoothstep(.92,1.16,-coord.x)*smoothstep(-.48,.06,coord.z)*smoothstep(2.54,2.83,coord.y);
+		vec4 upper = mix(dressed,upper_arm*vec4(coord,1.),shoulder_weight);
+		VERTEX = mix(sleeve, (arm_inverse*upper).xyz, anchor);
 	}
 }
 void fragment() {
@@ -37,16 +81,31 @@ void fragment() {
 		baked = mix(baked,texture(surface_data,UV2),palm_open);
 	}
 	vec3 normal = baked.rgb*2.-1.;
+	vec3 dressed_normal = mix(normal,mat3(neck_pose)*normal,neck_weights.x);
+	if (neck_skin || neckline) {
+		normal = mix(dressed_normal,mat3(skull)*normal,neck_weights.y);
+	}
 	if (seamless_shirt) {
 		vec3 sleeve_normal = mix(normal,mat3(band_local)*normal,band_weight);
-		normal = mix(sleeve_normal,mat3(arm_inverse)*normal,anchor);
+		vec3 upper_normal = mix(dressed_normal,mat3(upper_arm)*normal,shoulder_weight);
+		normal = mix(sleeve_normal,mat3(arm_inverse)*upper_normal,anchor);
 	}
 	vec3 n = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX)*normal);
 	float k = dot(n, normalize(vec3(-.38,.80,.53)));
 	float fill = max(0.,dot(n,normalize(vec3(.86,.40,.23))));
 	float rim = pow(1.-max(0.,n.z),3.);
 	float shade = 1.-smoothstep(-.85,.62,k+.32*fill);
-	vec3 pigment = COLOR.rgb * (.9+.24*k+.108*fill) + .053*max(k,0.);
+	vec3 base = COLOR.rgb;
+	if (warm_skin && distance(base,vec3(255.,202.,145.)/255.) < .01) {
+		base = vec3(.854,.536,.347);
+	}
+	if (blue_uniform && (seamless_shirt || distance(base,vec3(162.,141.,40.)/255.) < .01)) {
+		base = seamless_shirt ? vec3(.266,.563,.777) : vec3(.205,.464,.698);
+	}
+	if (dark_hair) {
+		base = vec3(.339,.212,.203)*base.r/.64;
+	}
+	vec3 pigment = base * (.9+.24*k+.108*fill) + .053*max(k,0.);
 	pigment *= exp(-shade*vec3(.028,.142,.324));
 	pigment += rim*vec3(.061,.032,.012);
 	// The baked contact shadow of the open eyes must fade during blinks.

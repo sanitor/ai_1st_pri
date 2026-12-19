@@ -31,7 +31,7 @@ def engine_path():
     sys.exit("Install Godot 4.5.1 Standard and set GODOT to its executable path")
 
 
-def export_waiting(command, study):
+def export_previews(command, study, mode):
     encoder = shutil.which(os.environ.get("IMG2WEBP", "img2webp"))
     if not encoder:
         sys.exit("Install img2webp or set IMG2WEBP to its executable path")
@@ -39,24 +39,43 @@ def export_waiting(command, study):
         root = Path(temp)
 
         def capture(size, *flags):
-            result = subprocess.run(command + ["--resolution", size, "--quit-after", "400"]
+            result = subprocess.run(command + ["--resolution", size, "--quit-after", "650"]
                                     + study + list(flags), capture_output=True, text=True,
                                     encoding="utf-8", errors="replace", timeout=240)
             print(result.stdout, end="")
             if result.returncode or "ERROR:" in result.stdout + result.stderr:
                 sys.exit(result.stderr or "Godot capture failed")
 
-        sheet = root / "waiting.png"
-        capture("668x888", "--waiting", "--sheet", str(sheet))
+        sheet = root / f"{mode}.png"
+        pose = f"--{mode}"
+        cycle = f"--{mode}-cycle"
+        capture("668x888", pose, "--sheet", str(sheet))
         outputs = [sheet]
-        for name, size, count, flags in (
-            ("waiting-cycle", "408x540", 288, ["--cycle"]),
-            ("waiting-side", "408x540", 288, ["--cycle", "--angle", "90"]),
-            ("waiting-desktop", "136x180", 144, ["--waiting", "--desktop", "--clear"]),
-        ):
+        if mode == "done":
+            oblique = root / "done-oblique.png"
+            capture("668x888", pose, "--angle", "-32", "--save", str(oblique))
+            outputs.append(oblique)
+        clips = (
+            (f"{mode}-cycle", "408x540", 288, [cycle]),
+            (f"{mode}-side", "408x540", 288, [cycle, "--angle", "90"]),
+            (f"{mode}-desktop", "136x180", 144, [pose, "--desktop", "--clear"]),
+        )
+        if mode == "blue":
+            clips = (
+                ("blue-reel", "408x540", 576, ["--blue", "--reel"]),
+                ("green-reel", "408x540", 576, ["--reel"]),
+                ("blue-desktop", "136x180", 576, ["--blue", "--reel", "--desktop", "--clear"]),
+                ("blue-turntable", "408x540", 144, ["--blue", "--turntable"]),
+            )
+        for name, size, count, flags in clips:
             folder = root / name
             folder.mkdir()
             capture(size, *flags, "--frames", str(folder))
+            if name.endswith("-reel"):
+                for frame in (16, 89, 230, 361, 528):
+                    still = root / f"{name[:-5]}-{frame:03d}.png"
+                    shutil.copyfile(folder / f"{frame:03d}.png", still)
+                    outputs.append(still)
             target = root / (name + ".webp")
             args = [encoder, "-loop", "0", "-lossy", "-q", "91"]
             for i in range(count):
@@ -70,13 +89,31 @@ def export_waiting(command, study):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rebuild", action="store_true", help="regenerate dense.bin")
+    parser.add_argument("--blue", action="store_true", help="preview the blue outfit (C toggles)")
+    parser.add_argument("--overlay", action="store_true", help="Windows desktop probe, right click to exit")
+    parser.add_argument("--monitor", type=int, help="zero-based monitor for --overlay (defaults to primary)")
+    parser.add_argument("--lod", choices=("auto","50000","15000","5000"),
+                        help="auto selects 15k or 5k by viewport height, or choose a fixed budget")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--bench", action="store_true",
                        help="compare real-time SSAO on/off at 136x180 (three paired runs)")
     actions.add_argument("--check", action="store_true", help="check motion and render a temporary sheet")
-    actions.add_argument("--waiting", action="store_true", help="start with cheek resting on hand (W toggles)")
-    actions.add_argument("--export-waiting", action="store_true", help="render waiting previews with img2webp")
+    actions.add_argument("--export-wardrobe", dest="export", action="store_const", const="blue",
+                         help="render matched green and blue motion previews")
+    for mode in ("waiting", "done", "idle", "error"):
+        actions.add_argument(f"--{mode}", dest="pose", action="store_const", const=mode,
+                             help=f"start in {mode} pose ({mode[0].upper()} toggles)")
+        actions.add_argument(f"--export-{mode}", dest="export", action="store_const", const=mode,
+                             help=f"render {mode} previews with img2webp")
     args = parser.parse_args()
+    if args.monitor is not None and not args.overlay:
+        parser.error("--monitor requires --overlay")
+    if args.overlay:
+        if sys.platform != "win32" or args.export or args.bench or args.check:
+            parser.error("--overlay requires interactive Windows preview")
+        args.lod = args.lod or "auto"
+    if args.lod and args.export:
+        parser.error("Use lod_preview.py for LOD captures to preserve the dense previews")
     engine = engine_path()
     if args.rebuild or not MODEL.exists() or any(
         (HERE / name).stat().st_mtime_ns > MODEL.stat().st_mtime_ns for name in SOURCES
@@ -86,6 +123,16 @@ def main():
     command = [engine, "--path", str(HERE), "--rendering-method", "mobile",
                "--rendering-driver", driver, "--audio-driver", "Dummy"]
     study = ["-s", "study.gd", "--", "--perspective"]
+    if args.lod:
+        levels = ("15000","5000") if args.lod == "auto" else (args.lod,)
+        inputs = (MODEL, HERE / "lod.mjs", HERE / "package-lock.json")
+        changed = max(src.stat().st_mtime_ns for src in inputs)
+        paths = [HERE / f"lod{level}.bin" for level in levels]
+        if any(not path.exists() or changed > path.stat().st_mtime_ns for path in paths):
+            if not (HERE / "node_modules/meshoptimizer").is_dir():
+                sys.exit("Run npm ci --ignore-scripts in figure to install the mesh simplifier")
+            subprocess.run(["node", "lod.mjs"], cwd=HERE, check=True)
+        study.extend(["--lod", args.lod])
     if args.bench:
         for trial in range(3):
             modes = ["--no-ao", "--ssao"]
@@ -103,11 +150,18 @@ def main():
         return 0
 
     study.append("--ssao")
-    if args.export_waiting:
-        export_waiting(command, study)
+    if args.export:
+        export_previews(command, study, args.export)
         return 0
-    if args.waiting:
-        study.append("--waiting")
+    if args.blue:
+        study.append("--blue")
+    if args.pose:
+        study.append(f"--{args.pose}")
+    if args.overlay:
+        study.append("--overlay")
+        if args.monitor is not None:
+            study.extend(["--monitor", str(args.monitor)])
+        return subprocess.call(command + ["--resolution", "136x180"] + study)
     if not args.check:
         return subprocess.call(command + ["--resolution", "680x900"] + study)
 
@@ -124,6 +178,16 @@ def main():
                 sys.exit("Motion test did not finish")
             if "--check" in flags and "PASS 144 waiting poses" not in result.stdout:
                 sys.exit("Waiting test did not finish")
+            if "--check" in flags and "PASS 144 completion poses" not in result.stdout:
+                sys.exit("Completion test did not finish")
+            if "--check" in flags and "PASS idle and error" not in result.stdout:
+                sys.exit("Rest pose tests did not finish")
+            if "--check" in flags and "PASS wardrobe" not in result.stdout:
+                sys.exit("Wardrobe tests did not finish")
+            if "--check" in flags and "PASS neck" not in result.stdout:
+                sys.exit("Neck tests did not finish")
+            if "--check" in flags and args.lod == "auto" and "PASS LOD" not in result.stdout:
+                sys.exit("LOD switch tests did not finish")
         if not image.is_file() or image.stat().st_size < 1024:
             sys.exit("No turnaround image")
         print("PASS perspective + SSAO turnaround")
