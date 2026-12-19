@@ -103,10 +103,10 @@ static func rounded(value: float, power: float) -> float:
 
 func headphones(shape: String) -> void:
 	# A horizontal cup axis keeps the two housings vertical in front view.
-	# The arch ends above the cups, joined by straight adjustable sliders.
-	var width := 1.71 if shape == "short" else (2.14 if shape == "wide" else 1.88)
+	# The arch and the two straight stems share a cross-section.
+	var width := 1.66 if shape == "short" else 1.765
 	var crown := 7.52 if shape == "short" else (8.14 if shape == "high" else 7.96)
-	var shoulder := 6.06
+	var shoulder := 6.30
 	var pad := Color(.19,.155,.178,0)
 	var shell := Color(1.,1.,1.,1.)
 	var trim := Color(.98,.84,.62,0)
@@ -119,14 +119,13 @@ func headphones(shape: String) -> void:
 			return Vector3(x,y,-.06+.235*sin(u))
 		,shell if layer == 0 else pad)
 	for side in [-1.,1.]:
-		# Straight rails, coloured end stops and a narrow metallic collar.
-		for rail in [[5.35,6.14,.075,.134,trim],[5.89,6.09,.113,.231,shell],[5.83,5.92,.115,.222,pad]]:
-			grid(12,6,func(u:float,v:float):
-				var x: float = width+rail[2]*rounded(cos(u),.58)
-				var y: float = lerpf(rail[0],rail[1],v)
-				x -= maxf(0.,width-1.66)*(1.-smoothstep(5.62,6.06,y))
-				return Vector3(side*x,y,-.06+rail[3]*rounded(sin(u),.58))
-			,rail[4],side > 0.)
+		# Continue both arch surfaces vertically, tangent to the ellipse.
+		# The stem overlaps the shell so there is no exposed joint.
+		for layer in 2:
+			grid(12,1,func(u:float,v:float):
+				var x := width+.109*cos(u)-layer*.124
+				return Vector3(side*x,lerpf(5.53,shoulder,v),-.06+.235*sin(u))
+			,shell if layer == 0 else pad,side > 0.)
 		# A single rounded shell sits directly against the cheek.
 		var hub := 1.465
 		for layer in [[hub,.408,.705,.632,.62,shell],

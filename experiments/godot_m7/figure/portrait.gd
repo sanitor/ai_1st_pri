@@ -41,12 +41,14 @@ static func apply(parts: Dictionary, look: Dictionary) -> void:
 	hair.set_shader_parameter("haircut",look.hair if look.hair < 4 else 0)
 	buns.set_shader_parameter("hair_ink",tint*1.92)
 	buns.set_shader_parameter("haircut",4 if look.hair == 5 else 0)
+	hair.set_shader_parameter("under_headband",look.phones != 0)
+	buns.set_shader_parameter("under_headband",look.phones != 0)
 	parts.buns.visible = look.hair >= 4
 	var cropped: bool = look.hair == 1
 	parts.hair.visible = not cropped
 	face.set_shader_parameter("close_crop",cropped)
 	Headwear.attach(parts.head,"Crop","crop" if cropped else "",tint)
-	var fit := "short" if cropped else ("wide" if look.hair == 4 else ("high" if look.hair in [3,5] else "regular"))
+	var fit := "short" if cropped else ("high" if look.hair in [3,5] else "regular")
 	Headwear.attach(parts.head,"Headphones",fit if look.phones else "",ink(CANS[maxi(0,look.phones-1)]))
 	if parts.flower.material_override == parts.eyes.material_override:
 		parts.flower.material_override = parts.eyes.material_override.duplicate()

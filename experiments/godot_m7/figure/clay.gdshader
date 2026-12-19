@@ -5,6 +5,7 @@ uniform float eyelid = 1.;
 uniform float worry = 0.;
 #include "res://portrait.gdshaderinc"
 #include "res://crown.gdshaderinc"
+uniform bool under_headband = false;
 uniform bool close_crop = false;
 uniform vec3 petal_ink = vec3(0.);
 uniform bool blue_uniform = false;
@@ -55,6 +56,11 @@ void vertex() {
 		VERTEX.x *= .69;
 		VERTEX.y = 7.02+(coord.y-6.386)*.85;
 		VERTEX.z += .22;
+	}
+	if (under_headband) {
+		// Keep the side locks inside the vertical arms of the headset.
+		float side = max(abs(VERTEX.x)-1.10,0.);
+		VERTEX.x -= sign(VERTEX.x)*side*side/(side+.68);
 	}
 	if (portrait && COLOR.g < .4 && coord.z > .9 &&
 			((smile > 0 && coord.y < 4.5) || (eyebrow > 0 && coord.y > 5.))) {

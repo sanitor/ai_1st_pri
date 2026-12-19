@@ -210,9 +210,9 @@ func review_fit(editor,folder: String) -> void:
 			profile.blit_rect(frame,Rect2i(27,151,332,250),Vector2i(332*col,250*row))
 	assert(profile.save_png(folder.path_join("portrait-skull.png")) == OK)
 	editor.look = saved.duplicate()
-	var sheet := Image.create(4*332,3*312,false,Image.FORMAT_RGBA8)
-	for row in 3:
-		editor.look.hair = 1 if row < 2 else 0
+	var sheet := Image.create(4*332,7*312,false,Image.FORMAT_RGBA8)
+	for row in 7:
+		editor.look.hair = [1,1,0,2,3,4,5][row]
 		editor.look.phones = 0 if row == 0 else 4
 		for col in 4:
 			editor.yaw = [0.,-.75,-PI*.5,PI][col]
