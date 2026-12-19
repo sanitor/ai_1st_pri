@@ -363,14 +363,15 @@ func tick(study, dt: float) -> void:
 		var status := "未连接"
 		if seat.linked:
 			status = {"write":"工作中","wait":"等待","error":"中断","done":"完成","idle":"空闲"}[seat.mode]
-		var number: int = projects.groups[seat.projectId].find(seat)+1 if projects else page*page_size+hovered+1
-		var total: int = projects.groups[seat.projectId].size() if projects else rows.size()
-		text = "%d/%d  %s  %s  %s" % [number,total,status,seat.workspace,seat.agent]
+		if projects:
+			text = projects.hover_text(seat,status)
+		else:
+			text = "%d/%d  %s  %s  %s" % [page*page_size+hovered+1,rows.size(),status,seat.workspace,seat.agent]
 	label.visible = not text.is_empty()
 	if label.visible:
 		if label.text != text:
 			label.text = text
-		var font_size := maxi(10,roundi(height*.064))
+		var font_size := maxi(10,roundi(height*(.054 if projects else .064)))
 		if label.get_theme_font_size("font_size") != font_size:
 			label.add_theme_font_size_override("font_size",font_size)
 		var index := maxi(0,hovered)
@@ -378,7 +379,11 @@ func tick(study, dt: float) -> void:
 		var cell := cell_at(index)
 		var col: int = study.overlay.columns-1-cell.x
 		label.size = Vector2(width,0)
-		label.position = Vector2(col*width,study.overlay.row_step*cell.y+height*(.55 if projects else .64))
+		var top: float = study.overlay.row_step*cell.y+height*.64
+		if projects and projects.signs[cell.y].visible:
+			# Keep the nameplate and member pager accessible below the hover label.
+			top = projects.signs[cell.y].position.y-label.size.y-2
+		label.position = Vector2(col*width,top)
 	for i in maxi(1,visible_rows.size()):
 		var seat = visible_rows[i] if i < visible_rows.size() else {"id":"","mode":"idle"}
 		if not poses.has(seat.id):

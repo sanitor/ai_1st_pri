@@ -67,14 +67,22 @@ func run(study,live,path: String) -> void:
 	await render(study,live,15)
 	assert(projects.pinned == "6" and live.visible_rows[1].id == "6")
 	assert(projects.pager.visible and projects.pager.text == "!  1/2  ›")
+	study.overlay.test_point = Vector2(.7,hit_y/size.y)
+	await render(study,live,3)
+	assert(live.label.visible and live.label.text == "1/6  工作中 · 2人待关注\ndemo · fixture")
+	assert(live.label.get_rect().end.y < projects.pager.position.y and Vector2(study.root.size) == size)
+	live.next_poll = Time.get_ticks_msec()+5000
 	live.online = false
 	await render(study,live,2)
-	assert(projects.pager.text == "1/2  ›")
+	assert(projects.pager.text == "1/2  ›" and live.label.text == "已离线")
 	live.online = true
 	await render(study,live,2)
 	if study.root.get_texture().get_image().save_png(path) != OK:
 		study.quit(1)
 		return
+	study.overlay.test_point = Vector2(-1,-1)
+	await render(study,live,2)
+	assert(not live.label.visible)
 	for i in 5:
 		event.position = Vector2(size.x*(4.5-i)/5.,hit_y)
 		live.click(study,event)
@@ -114,5 +122,6 @@ func run(study,live,path: String) -> void:
 	live.accept(study,[])
 	await render(study,live,2)
 	assert(live.visible_rows.is_empty())
+	assert(live.label.text == "暂无会话" and live.label.position.y >= 0)
 	print("PASS projects: priority, pinned identity, exact clicks, styles, save/reload, member and project pages")
 	study.quit()

@@ -3,6 +3,7 @@ extends RefCounted
 var row_limit := 1
 const MEMBER_SLOTS := 4
 var groups := {}
+var attention_counts := {}
 var expanded := ""
 var pinned := ""
 var page := 0
@@ -93,12 +94,15 @@ func collapse() -> void:
 
 func update(rows: Array) -> void:
 	var fresh := {}
+	attention_counts.clear()
 	for id in groups:
 		fresh[id] = []
 	for seat in rows:
 		if not fresh.has(seat.projectId):
 			fresh[seat.projectId] = []
 		fresh[seat.projectId].append(seat)
+		if seat.attention:
+			attention_counts[seat.projectId] = attention_counts.get(seat.projectId,0)+1
 	for id in fresh.keys():
 		if fresh[id].is_empty():
 			fresh.erase(id)
@@ -109,6 +113,14 @@ func update(rows: Array) -> void:
 	if not expanded.is_empty():
 		page = floori(groups.keys().find(expanded)/float(row_limit))
 	rebuild()
+
+func hover_text(seat: Dictionary, status: String) -> String:
+	var members: Array = groups[seat.projectId]
+	var count: int = attention_counts.get(seat.projectId,0)
+	var summary := "%d/%d  %s"%[members.find(seat)+1,members.size(),status]
+	if count:
+		summary += " · %d人待关注"%count
+	return summary+"\n"+str(seat.agent)+" · "+str(seat.workspace).replace("\n"," ")
 
 func rebuild() -> void:
 	seats = []
