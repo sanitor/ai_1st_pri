@@ -1,0 +1,42 @@
+"""Offline Windows checks. Uses simulated seats and never starts the real Orca CLI."""
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def check(*args):
+    print("Running", *args, flush=True)
+    subprocess.run(args, cwd=HERE, check=True, timeout=200)
+
+
+def main():
+    if sys.platform != "win32":
+        sys.exit("The desktop classroom requires Windows")
+    check("node", "--test", "orca_bridge.test.cjs", "../../orca_live/test.cjs")
+    run = (sys.executable, "run.py", "--blue")
+    with tempfile.TemporaryDirectory(prefix="m7-classroom-") as temp:
+        dest = Path(temp)
+        for mode, flags in [
+            ("single", ["--compact"]),
+            ("grid", ["--grid"]),
+            ("projects", ["--projects", "--review-dir", str(dest)]),
+        ]:
+            check(*run, "--orca-replay", str(dest / f"{mode}.png"), *flags)
+        check(*run, "--demo-check", "--review-dir", str(dest))
+        for name in ("portrait-0","portrait-1","portrait-2","portrait-3","portrait-class",
+                     "portrait-fit","portrait-skull","portrait-flower","portrait-phones",
+                     "single", "grid", "projects", "hover-preview", "orca-axis",
+                     "orca-slide", "orca-close", "orca-settings", "orca-summary"):
+            image = dest / f"{name}.png"
+            if not image.is_file() or image.stat().st_size < 1000:
+                sys.exit(f"Missing or empty preview: {name}")
+    check(*run, "--orca-integration")
+    check(*run, "--lod", "auto", "--check")
+    print("PASS offline classroom suite", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -34,6 +34,10 @@ var rows := 1
 var reflow: Callable
 var seat_height := 180
 var row_step := 180
+var project_view := false
+
+func desk_width() -> int:
+	return maxi(1,roundi(seat_height*136./180.))
 
 func row_capacity() -> int:
 	return 1+floori(maxi(0,last_area.size.y-seat_height)/float(row_step))
@@ -99,6 +103,9 @@ func layout() -> void:
 	last_dpi = DisplayServer.screen_get_dpi(screen)
 	var scale := last_dpi/96. if last_dpi > 0 else 1.
 	seat_height = clampi(roundi(logical_height*scale),1,maxi(1,last_area.size.y))
+	if project_view:
+		# Even at maximum zoom, leave space for one additional project member.
+		seat_height = mini(seat_height,maxi(1,floori(floori(last_area.size.x*.5)*180./136.)))
 	# Match the visible head-to-shoe overlap in the Flutter classroom,
 	# accounting for transparent padding in the 3D viewport.
 	row_step = maxi(1,roundi(seat_height*.72)) if reflow.is_valid() else seat_height
@@ -114,7 +121,8 @@ func place() -> void:
 	if reflow.is_valid():
 		height = seat_height
 		total = height+(rows-1)*row_step
-	window.size = Vector2i(roundi(height*136./180.)*columns,total)
+	var width := desk_width() if reflow.is_valid() else roundi(height*136./180.)
+	window.size = Vector2i(width*columns,total)
 	window.position = Vector2i(last_area.end.x-window.size.x,
 		last_area.position.y+floori((last_area.size.y-window.size.y)*.5))
 	next_layout = Time.get_ticks_msec()+750

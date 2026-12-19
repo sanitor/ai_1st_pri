@@ -3,6 +3,7 @@ study.bin
 *.uid
 .venv/
 dense.bin
+portrait-*-review.png
 __pycache__/
 node_modules/
 lod*.bin

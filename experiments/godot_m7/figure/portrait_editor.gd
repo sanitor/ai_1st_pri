@@ -1,0 +1,336 @@
+extends Control
+
+signal saved(id: String, look: Dictionary)
+const Portrait := preload("res://portrait.gd")
+const Preview := preload("res://portrait_preview.gd")
+const CANVAS := Vector2i(896,624)
+const PAPER := Color("fff9ed")
+const INK := Color("4e3026")
+const MUTED := Color("886652")
+const RIM := Color("e6d4bb")
+const GOLD := Color("f9ad46")
+const MINT := Color("cce8da")
+const FOREST := Color("226957")
+const TABS := ["发型","眼睛","表情","配饰"]
+const HAIR := ["侧分","短发","斜刘海","蓬松","双丸子","高丸子"]
+const EYES := ["原版","圆眼","豆豆眼","杏眼","星眸","笑眼","眯眯眼"]
+const GLASSES := ["不戴","圆框","方框","椭圆","猫眼","细框"]
+const ACCESSORIES := ["眼镜","小花发饰","头戴耳机"]
+const ITEMS := ["glasses","flower","phones"]
+const FLOWERS := ["不戴","奶油白","柠檬黄","樱花粉","天空蓝","丁香紫"]
+const PHONES := ["不戴","炭黑","米白","珊瑚橙","湖蓝","薄荷绿"]
+var accessory := 0
+const GROUPS := ["hair","eyes","mouth","glasses"]
+var panel: Window
+var font: Font
+var main := Preview.new()
+var grid := Preview.new()
+var target := ""
+var title := ""
+var warm := false
+var look := {}
+var tab := 0
+var yaw := 0.
+var hits := {}
+var hover := ""
+var dragging := false
+var variants := []
+var undo_stack := []
+var redo_stack := []
+
+func setup(study, face: Font) -> void:
+	font = face
+	panel = Window.new()
+	panel.title = "AI 一小 · 学生造型"
+	panel.visible = false
+	panel.force_native = true
+	panel.borderless = true
+	panel.always_on_top = true
+	panel.transparent = true
+	panel.transparent_bg = true
+	panel.content_scale_size = CANVAS
+	panel.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	panel.initial_position = Window.WINDOW_INITIAL_POSITION_ABSOLUTE
+	panel.close_requested.connect(cancel)
+	study.root.add_child(panel)
+	panel.add_child(self)
+	size = CANVAS
+	add_child(main)
+	add_child(grid)
+	main.setup(study,false)
+	grid.setup(study,true)
+
+func open(study, seat: Dictionary, value: Dictionary, skin: bool) -> void:
+	target = seat.id
+	title = str(seat.projectName)+"  /  "+str(seat.agent)+"  ·  "+str(seat.workspace)
+	undo_stack.clear()
+	redo_stack.clear()
+	look = value.duplicate()
+	warm = skin
+	yaw = 0.
+	tab = 0
+	accessory = 0
+	hover = ""
+	var area: Rect2i = study.overlay.last_area
+	var scale_factor := minf(clampf(study.overlay.last_dpi/96.,1.,1.4),minf((area.size.x-20.)/CANVAS.x,(area.size.y-20.)/CANVAS.y))
+	panel.size = Vector2i((Vector2(CANVAS)*scale_factor).round())
+	preload("res://desktop_popup.gd").show_centered(panel,study.root)
+	refresh()
+
+func cancel() -> void:
+	target = ""
+	dragging = false
+	panel.hide()
+
+func refresh() -> void:
+	main.display([look],warm,yaw)
+	variants.clear()
+	if tab != 2:
+		var key: String = ITEMS[accessory] if tab == 3 else GROUPS[tab]
+		for i in 6:
+			var sample := look.duplicate()
+			sample[key] = i+1 if tab == 1 else i
+			variants.append(sample)
+		grid.display(variants,warm)
+	queue_redraw()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			cancel()
+		elif event.ctrl_pressed and event.keycode == KEY_Z:
+			select("redo" if event.shift_pressed else "undo")
+		elif event.ctrl_pressed and event.keycode == KEY_Y:
+			select("redo")
+
+func _gui_input(event: InputEvent) -> void:
+	if not event is InputEventMouse:
+		return
+	var pos: Vector2 = event.position
+	if event is InputEventMouseMotion and dragging:
+		yaw = clampf(yaw+event.relative.x*.014,-PI*.9,PI*.9)
+		main.rotate_preview(yaw)
+		return
+	var over := ""
+	for key in hits:
+		if hits[key].has_point(pos):
+			over = key
+			break
+	if over != hover:
+		hover = over
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not over.is_empty() else Control.CURSOR_ARROW
+		queue_redraw()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed:
+			dragging = false
+		elif Rect2(26,92,332,344).has_point(pos):
+			dragging = true
+		elif not over.is_empty():
+			select(over)
+
+func select(key: String) -> void:
+	var previous := look.duplicate()
+	match key:
+		"undo","redo":
+			var source: Array = undo_stack if key == "undo" else redo_stack
+			if source.is_empty():
+				return
+			var destination: Array = redo_stack if key == "undo" else undo_stack
+			destination.append(previous)
+			look = source.pop_back()
+			refresh()
+			return
+		"cancel":
+			cancel()
+			return
+		"save":
+			saved.emit(target,look.duplicate())
+			cancel()
+			return
+		"reset":
+			look = Portrait.defaults(warm)
+			yaw = 0.
+		"random":
+			for part in Portrait.MAXIMUM:
+				look[part] = randi_range(0,Portrait.MAXIMUM[part])
+		"left","right","front":
+			yaw = 0. if key == "front" else clampf(yaw+(-.5 if key == "left" else .5),-PI*.9,PI*.9)
+			main.rotate_preview(yaw)
+			return
+		"original":
+			for part in ["eyes","size","gap","iris","tilt"]:
+				look[part] = Portrait.defaults(warm)[part]
+		_:
+			var pair := key.split("/")
+			if pair[0] == "tab":
+				tab = int(pair[1])
+			elif pair[0] == "group":
+				accessory = int(pair[1])
+			else:
+				look[pair[0]] = int(pair[1])
+	if previous != look:
+		undo_stack.append(previous)
+		if undo_stack.size() > 50:
+			undo_stack.pop_front()
+		redo_stack.clear()
+	refresh()
+
+func box(rect: Rect2, color: Color, radius: int, border := Color.TRANSPARENT, stroke := 1) -> void:
+	var shape := StyleBoxFlat.new()
+	shape.bg_color = color
+	shape.set_corner_radius_all(radius)
+	if border.a > 0.:
+		shape.set_border_width_all(stroke)
+		shape.border_color = border
+	draw_style_box(shape,rect)
+
+func text_at(value: String, rect: Rect2, px: int, color := INK, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+	var baseline := rect.get_center().y+(font.get_ascent(px)-font.get_descent(px))*.5
+	draw_string(font,Vector2(rect.position.x,roundf(baseline)),value,align,rect.size.x,px,color)
+
+func button(key: String, value: String, rect: Rect2, on := false, px := 17) -> void:
+	hits[key] = rect
+	var bg := FOREST if on else (Color("ffe6b0") if hover == key else Color("fffefd"))
+	box(rect,bg,14,GOLD if hover == key else (FOREST if on else RIM),2 if hover == key else 1)
+	text_at(value,rect,px,Color.WHITE if on else INK)
+
+func swatches(key: String, colors: Array, y: float, caption: String) -> void:
+	text_at(caption,Rect2(389,y,72,38),17,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	for i in colors.size():
+		var c := Vector2(472+i*40,y+19)
+		var action := key+"/"+str(i)
+		hits[action] = Rect2(c-Vector2(19,19),Vector2(38,38))
+		if look[key] == i or hover == action:
+			draw_circle(c,18,FOREST if look[key] == i else GOLD,false,2.5,true)
+		draw_circle(c,14,Color(colors[i]),true,-1,true)
+		if look[key] == i:
+			draw_polyline(PackedVector2Array([c+Vector2(-6,0),c+Vector2(-2,4),c+Vector2(6,-5)]),Color.WHITE,2.5,true)
+
+func cards() -> void:
+	var key: String = ITEMS[accessory] if tab == 3 else GROUPS[tab]
+	var names: Array = [HAIR,EYES,[],[GLASSES,FLOWERS,PHONES][accessory]][tab]
+	for i in 6:
+		var value := i+1 if tab == 1 else i
+		var action := key+"/"+str(value)
+		var rect := Rect2(389+i%3*162,(197 if tab == 3 else 145)+floorf(i/3.)*131,151,121)
+		hits[action] = rect
+		var selected: bool = look[key] == value
+		box(rect,Color("fff0cd") if selected else Color("fffef9"),17,GOLD if selected or hover == action else RIM,3 if selected else 1)
+		var tile := Rect2((i%3)*200,floorf(i/3.)*200,200,200)
+		draw_texture_rect_region(grid.get_texture(),Rect2(rect.position+Vector2(24,0),Vector2(103,103)),tile)
+		text_at(names[value],Rect2(rect.position+Vector2(0,92),Vector2(151,24)),15,INK if selected else MUTED)
+		if selected:
+			var c := rect.position+Vector2(132,18)
+			draw_circle(c,10,GOLD,true,-1,true)
+			draw_polyline(PackedVector2Array([c+Vector2(-5,0),c+Vector2(-1,4),c+Vector2(5,-4)]),INK,2.,true)
+
+func adjust(key: String, caption: String, x: float) -> void:
+	text_at(caption,Rect2(x,460,144,26),15,MUTED)
+	for i in 5:
+		var action := key+"/"+str(i)
+		var rect := Rect2(x+29*i,492,26,30)
+		hits[action] = rect
+		box(rect,FOREST if look[key] == i else Color("f4e8d4"),7,GOLD if hover == action else Color.TRANSPARENT)
+		var c := rect.get_center()
+		var ink := Color.WHITE if look[key] == i else INK
+		if key == "size":
+			draw_circle(c,2.5+i*.95,ink,true,-1,true)
+		elif key == "gap":
+			for side in [-1,1]:
+				draw_circle(c+Vector2(side*(3.+i*1.2),0),2.4,ink,true,-1,true)
+		else:
+			var v := Vector2(7.,(2-i)*2.)
+			draw_line(c-v,c+v,ink,2.8,true)
+
+func expressions() -> void:
+	swatches("skin",Portrait.SKIN,482,"肤色")
+	var labels := ["眉形","嘴型","脸颊"]
+	for row in 3:
+		var key: String = ["brow","mouth","cheeks"][row]
+		var count: int = Portrait.MAXIMUM[key]+1
+		var y := 145.+row*110
+		text_at(labels[row],Rect2(389,y,200,23),17,INK,HORIZONTAL_ALIGNMENT_LEFT)
+		for i in count:
+			var rect := Rect2(389+i*96,y+28,86,69)
+			var action := key+"/"+str(i)
+			hits[action] = rect
+			box(rect,Color("fff0cd") if look[key] == i else Color("fffef9"),15,GOLD if look[key] == i or hover == action else RIM,3 if look[key] == i else 1)
+			var c := rect.get_center()
+			if key == "cheeks":
+				if i == 0:
+					text_at("素颜",rect,16)
+				for side in [-1,1]:
+					var d := c+Vector2(17*side,0)
+					if i in [1,3]:
+						draw_circle(d,11,Color("f5a082"),true,-1,true)
+					if i in [2,3]:
+						for j in 3:
+							draw_circle(d+Vector2(j*7-7,3 if j==1 else -3),2.3,INK,true,-1,true)
+			elif key == "mouth" and i in [3,4]:
+				draw_circle(c,8 if i == 3 else 13,INK,true,-1,true)
+				if i == 4:
+					draw_circle(c+Vector2(0,6),6,Color("ef917a"),true,-1,true)
+			else:
+				for side in [-1,1]:
+					var line := PackedVector2Array()
+					for j in 17:
+						var t := j/16.
+						var offset := 0.
+						if key == "brow":
+							offset = [3.*pow(t-.42,2.)*6.,0.,28.*pow(t-.5,2.),-9.*(t-.5),9.*(t-.5)][i]
+						else:
+							offset = [6.-13.*t*t,3.-7.*t*t,4.-38.*pow(t-.5,2.)][i]
+						line.append(c+Vector2(side*(t*20+(6 if key == "brow" else 0)),offset))
+					draw_polyline(line,INK,6. if i==3 else 3.6,true)
+
+func _draw() -> void:
+	if look.is_empty():
+		return
+	hits.clear()
+	box(Rect2(Vector2.ZERO,CANVAS),PAPER,26,Color("b98d60"),2)
+	text_at("学生造型",Rect2(30,15,157,51),28,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	text_at(title,Rect2(182,20,430,43),17,MUTED,HORIZONTAL_ALIGNMENT_LEFT)
+	for i in 2:
+		var key: String = ["undo","redo"][i]
+		var caption: String = ["撤销","重做"][i]
+		var rect := Rect2(645+84*i,20,76,40)
+		if (undo_stack if i == 0 else redo_stack).is_empty():
+			text_at(caption,rect,16,Color("b39e86"))
+		else:
+			button(key,caption,rect,false,16)
+	button("cancel","×",Rect2(828,20,40,40),false,24)
+	box(Rect2(26,82,334,448),MINT,24)
+	for i in 13:
+		var c := Vector2(50+(i*79)%289,107+(i*47)%384)
+		draw_circle(c,2.+i%3,Color("ffffff88"),true,-1,true)
+	draw_texture_rect(main.get_texture(),Rect2(27,91,332,332),false)
+	text_at("左右拖动旋转",Rect2(26,409,334,31),15,FOREST)
+	button("left","‹",Rect2(82,455,49,44),false,26)
+	button("front","正面",Rect2(140,455,106,44))
+	button("right","›",Rect2(255,455,49,44),false,26)
+	for i in 4:
+		button("tab/"+str(i),TABS[i],Rect2(389+121*i,82,112,44),i == tab,18)
+	if tab == 2:
+		expressions()
+	else:
+		cards()
+	if tab == 0:
+		swatches("tint",Portrait.HAIR,430,"发色")
+	elif tab == 1:
+		swatches("iris",Portrait.EYES,408,"瞳色")
+		button("original","原版眼睛",Rect2(745,408,119,37),false,15)
+		adjust("size","大小",389)
+		adjust("gap","间距",552)
+		adjust("tilt","角度",715)
+	elif tab == 3:
+		for i in 3:
+			button("group/"+str(i),ACCESSORIES[i],Rect2(389+i*162,143,151,39),i == accessory,16)
+		if accessory == 0:
+			swatches("frame",Portrait.FRAMES,480,"镜框色")
+		else:
+			text_at("可与其他配饰同时佩戴",Rect2(389,476,478,42),16,MUTED)
+	draw_line(Vector2(28,549),Vector2(868,549),RIM,1.)
+	button("random","随机造型",Rect2(28,565,145,41))
+	button("reset","恢复默认",Rect2(185,565,145,41))
+	text_at("只修改这位同学",Rect2(510,567,180,38),15,MUTED)
+	button("save","保存造型",Rect2(702,563,166,44),true,18)

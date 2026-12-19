@@ -1,0 +1,226 @@
+extends RefCounted
+
+# Exercise the production project view without Node, local sessions or saved settings.
+const MODES := ["write","wait","done","idle","error"]
+const EXCERPTS := [
+	"正在给绘本的最后一页添加插画。",
+	"封面已经画好了。接下来选蓝色还是绿色？",
+	"完成了新书架和阅读角。测试通过，尚未检查小屏幕。",
+	"整理好了今天的阅读清单。",
+	"插画没有导出成功。请先检查画布尺寸。",
+]
+const PROJECTS := ["小课堂","书架","纸飞机","绘本","手工课","植物园","天文台","音乐室","实验室"]
+var seats := []
+
+func setup(study,live) -> void:
+	live.controls.heading.text = "教室设置 · 演示"
+	for i in PROJECTS.size()+5:
+		var p := i if i < PROJECTS.size() else 0
+		var id := "member-%d"%i
+		var project := "demo-%d"%p
+		var mode: String = MODES[i%MODES.size()]
+		seats.append({"id":id,"projectId":project,"projectName":PROJECTS[p],
+			"workspace":"练习 %02d"%(i+1),"agent":"演示","linked":true,"mode":mode})
+		live.projects.settings.set_value("projects",project,live.default_blue if p%2 == 0 else not live.default_blue)
+		live.projects.settings.set_value("seats",id,live.default_blue if i%3 == 0 else not live.default_blue)
+	refresh(study,live)
+
+func refresh(study,live) -> void:
+	var snapshot := seats.duplicate(true)
+	for seat in snapshot:
+		seat.attention = seat.mode in ["wait","done","error"]
+		if live.controls.summaries:
+			seat.summary = EXCERPTS[MODES.find(seat.mode)]
+	live.accept(study,snapshot)
+
+func cycle(study,live,id: String) -> void:
+	for seat in seats:
+		if seat.id == id:
+			seat.mode = MODES[(MODES.find(seat.mode)+1)%MODES.size()]
+			refresh(study,live)
+			return
+
+func check(study,live) -> void:
+	study.overlay.test_distance = 256
+	for frame in 12:
+		await RenderingServer.frame_post_draw
+	assert(live.projects.path.is_empty() and live.node_path.is_empty() and not live.worker.is_started())
+	assert(live.projects.groups.size() == PROJECTS.size() and study.overlay.columns == 1)
+	var press := InputEventMouseButton.new()
+	press.pressed = true
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.position = Vector2(study.root.size.x*.5,study.overlay.seat_height*.32)
+	study.root.window_input.emit(press)
+	for frame in 15:
+		await RenderingServer.frame_post_draw
+	assert(live.projects.expanded == "demo-0" and live.slide_targets.is_empty())
+	var initial: String = live.visible_rows[0].mode
+	press.position.x = study.root.size.x-float(study.root.size.x)/study.overlay.columns*.5
+	for i in MODES.size():
+		var previous: String = live.visible_rows[0].mode
+		study.root.window_input.emit(press)
+		await RenderingServer.frame_post_draw
+		assert(live.visible_rows[0].mode != previous and live.pending_focus.is_empty())
+	assert(live.visible_rows[0].mode == initial)
+	live.control_action("summaries",study)
+	assert(live.visible_rows[0].has("summary"))
+	live.control_action("summaries",study)
+	assert(not live.visible_rows[0].has("summary") and not live.worker.is_started())
+	await check_editor(study,live,press)
+	print("PASS offline classroom: expansion, five states, local excerpts, no preferences or terminal calls")
+	study.quit()
+
+func settle() -> void:
+	for i in 4:
+		await RenderingServer.frame_post_draw
+
+func check_editor(study,live,press: InputEventMouseButton) -> void:
+	press.button_index = MOUSE_BUTTON_RIGHT
+	study.root.window_input.emit(press)
+	await settle()
+	var editor = live.editor
+	assert(editor and editor.panel.visible and editor.target == live.visible_rows[0].id)
+	assert(editor.panel.position == preload("res://desktop_popup.gd").center(editor.panel,study.root.current_screen))
+	var id: String = editor.target
+	var pose: String = live.visible_rows[0].mode
+	var uniform: bool = live.projects.appearance(live.visible_rows[0],live.default_blue)[0]
+	var args := OS.get_cmdline_user_args()
+	for i in 4:
+		# Use Godot's window input path for all four tabs.
+		var pointer := InputEventMouseButton.new()
+		pointer.button_index = MOUSE_BUTTON_LEFT
+		pointer.pressed = true
+		pointer.position = editor.hits["tab/"+str(i)].get_center()
+		editor.panel.push_input(pointer,true)
+		pointer.pressed = false
+		editor.panel.push_input(pointer,true)
+		assert(editor.tab == i)
+		if i == 0:
+			editor.select("hair/5")
+			editor.select("tint/3")
+		if i == 1:
+			editor.select("eyes/4")
+			editor.select("iris/2")
+		if i == 2:
+			editor.select("mouth/2")
+			editor.select("cheeks/1")
+			editor.select("brow/2")
+		if i == 3:
+			editor.select("glasses/4")
+		await settle()
+		if args.has("--portrait-save"):
+			var folder: String = args[args.find("--portrait-save")+1]
+			var image := editor.panel.get_texture().get_image() as Image
+			assert(image.save_png(folder.path_join("portrait-%d.png"%i)) == OK)
+	editor.select("hair/1")
+	editor.select("group/1")
+	editor.select("flower/2")
+	await settle()
+	var folder_path := args[args.find("--portrait-save")+1] if args.has("--portrait-save") else ""
+	if folder_path:
+		assert(editor.panel.get_texture().get_image().save_png(folder_path.path_join("portrait-flower.png")) == OK)
+	editor.select("group/2")
+	editor.select("phones/4")
+	await settle()
+	assert(editor.look.flower == 2 and editor.look.glasses == 4 and editor.look.phones == 4)
+	assert(editor.main.heads[0].head.get_node("Crop").visible and not editor.main.heads[0].hair.visible)
+	assert(editor.main.heads[0].head.get_node("Headphones").visible)
+	assert(editor.main.heads[0].head.get_node("ShortPin").visible)
+	if folder_path:
+		assert(editor.panel.get_texture().get_image().save_png(folder_path.path_join("portrait-phones.png")) == OK)
+	if folder_path:
+		await review_fit(editor,folder_path)
+	var selected: Dictionary = editor.look.duplicate()
+	editor.select("flower/3")
+	editor.select("undo")
+	assert(editor.look == selected)
+	editor.select("redo")
+	assert(editor.look.flower != selected.flower)
+	editor.select("undo")
+	editor.select("right")
+	await settle()
+	assert(editor.main.models[0].rotation.y > .45)
+	editor.select("front")
+	editor.select("save")
+	await settle()
+	assert(not editor.panel.visible and live.visible_rows[0].mode == pose)
+	assert(live.projects.settings.get_value("portraits",id).eyes == 4)
+	assert(live.projects.appearance(live.visible_rows[0],live.default_blue)[0] == uniform)
+	assert(study.classmates[0][0].head.get_node("Frames").visible)
+	assert(not study.classmates[1][0].head.has_node("Frames"))
+	live.edit_portrait(study,0)
+	await settle()
+	assert(editor.look.glasses == 4)
+	editor.select("reset")
+	editor.select("cancel")
+	assert(live.projects.settings.get_value("portraits",id).glasses == 4)
+	var settings: ConfigFile = live.projects.settings
+	var path := "user://portrait-check-%d.cfg"%OS.get_process_id()
+	assert(settings.save(path) == OK)
+	var loaded := ConfigFile.new()
+	assert(loaded.load(path) == OK)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	assert(live.Portrait.read(loaded,id,false) == settings.get_value("portraits",id))
+	loaded.set_value("portraits",id,{"hair":-3,"skin":999,"eyes":"bad","frame":3})
+	var sanitized: Dictionary = live.Portrait.read(loaded,id,false)
+	assert(sanitized.hair == 0 and sanitized.skin == 0 and sanitized.eyes == 0 and sanitized.frame == 3)
+	for i in range(1,5):
+		var variant := live.Portrait.defaults(false) as Dictionary
+		variant.hair = [0,1,2,4,3][i]
+		variant.tint = [0,5,0,7,2][i]
+		variant.phones = [0,0,2,3,5][i]
+		variant.eyes = [0,2,5,1,3][i]
+		variant.skin = [0,1,2,4,0][i]
+		variant.cheeks = i%4
+		variant.glasses = [0,0,3,0,2][i]
+		variant.frame = [0,0,3,0,1][i]
+		variant.brow = i
+		variant.mouth = [0,1,4,2,0][i]
+		live.save_portrait(live.visible_rows[i].id,variant)
+	await settle()
+	if args.has("--portrait-save"):
+		var folder: String = args[args.find("--portrait-save")+1]
+		var row := Rect2i(0,0,study.root.size.x,study.overlay.seat_height)
+		var shot := study.root.get_texture().get_image() as Image
+		assert(shot.get_region(row).save_png(folder.path_join("portrait-class.png")) == OK)
+	study.overlay.zoom(-3)
+	await settle()
+	var nodes: Dictionary = study.classmates[0][0]
+	assert(nodes.head.get_node("ShortPin").mesh == nodes.flower.mesh)
+	assert(nodes.head.get_node("Headphones").visible and nodes.head.get_node("Crop").visible)
+	assert(study.classmates[0][0].head.get_node("Frames").visible)
+	study.overlay.zoom(3)
+	await settle()
+	assert(study.classmates[0][0].head.get_node("Frames").visible)
+	print("PASS portrait editor: independent shape, expression, accessories, save and cancel")
+
+func review_fit(editor,folder: String) -> void:
+	var saved: Dictionary = editor.look.duplicate()
+	# Compare the underlying head and cap at the same scale without accessories.
+	var profile := Image.create(3*332,2*250,false,Image.FORMAT_RGBA8)
+	editor.look = preload("res://portrait.gd").defaults(false)
+	editor.look.hair = 1
+	for col in 3:
+		editor.yaw = [0.,-.75,-PI*.5][col]
+		for row in 2:
+			editor.refresh()
+			editor.main.heads[0].head.get_node("Crop").visible = row == 1
+			await settle()
+			var frame := editor.panel.get_texture().get_image() as Image
+			profile.blit_rect(frame,Rect2i(27,151,332,250),Vector2i(332*col,250*row))
+	assert(profile.save_png(folder.path_join("portrait-skull.png")) == OK)
+	editor.look = saved.duplicate()
+	var sheet := Image.create(4*332,3*312,false,Image.FORMAT_RGBA8)
+	for row in 3:
+		editor.look.hair = 1 if row < 2 else 0
+		editor.look.phones = 0 if row == 0 else 4
+		for col in 4:
+			editor.yaw = [0.,-.75,-PI*.5,PI][col]
+			editor.refresh()
+			await settle()
+			var image := editor.panel.get_texture().get_image() as Image
+			sheet.blit_rect(image,Rect2i(27,94,332,312),Vector2i(332*col,312*row))
+	assert(sheet.save_png(folder.path_join("portrait-fit.png")) == OK)
+	editor.look = saved
+	editor.yaw = 0.
+	editor.refresh()

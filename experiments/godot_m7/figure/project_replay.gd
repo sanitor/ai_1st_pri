@@ -5,6 +5,22 @@ func render(study,live,n: int) -> void:
 		live.tick(study,1./30.)
 		await RenderingServer.frame_post_draw
 
+func capture(root: Window, panel: Window) -> Image:
+	var scene := root.get_texture().get_image()
+	var bubble := panel.get_texture().get_image()
+	var canvas := Image.create(scene.get_width()+bubble.get_width(),scene.get_height(),false,scene.get_format())
+	canvas.blit_rect(scene,Rect2i(Vector2i.ZERO,scene.get_size()),Vector2i(bubble.get_width(),0))
+	canvas.blit_rect(bubble,Rect2i(Vector2i.ZERO,bubble.get_size()),Vector2i(0,panel.position.y-root.position.y))
+	return canvas
+
+func check_axis(study,live) -> void:
+	var size := Vector2(study.root.size)
+	var center := Vector2(size.x-.5*size.x/study.overlay.columns,size.y*.5)
+	var axis: Vector3 = -study.camera.basis.z
+	var projected: Vector2 = study.camera.unproject_position(study.camera.position+axis*100.)
+	assert(projected.distance_to(center) < .01)
+	assert(live.pick_direction(study,center).distance_to(axis) < .00001)
+
 func run(study,live,path: String) -> void:
 	var projects = live.projects
 	var file := "user://m7-replay-%d.cfg"%OS.get_process_id()
@@ -30,10 +46,65 @@ func run(study,live,path: String) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	var hit_y: float = study.overlay.row_step+study.overlay.seat_height*.32
+	study.overlay.test_point = Vector2(.5,hit_y/study.root.size.y)
+	await render(study,live,5)
+	var tooltip: Window = live.label.panel
+	assert(tooltip.visible and tooltip.position.x+tooltip.size.x == study.root.position.x)
+	var sign: Label = projects.signs[1]
+	assert(sign.get_theme_font("font") == live.label.get_theme_font("font"))
+	assert(sign.get_theme_font_size("font_size") == live.label.pixels)
+	assert(live.label.paper.content_margin_top == live.label.paper.content_margin_left)
+	var args := OS.get_cmdline_user_args()
+	if args.has("--hover-save"):
+		var preview := capture(study.root,tooltip)
+		var region := Rect2i(0,study.overlay.row_step,preview.get_width(),study.overlay.seat_height)
+		assert(preview.get_region(region).save_png(args[args.find("--hover-save")+1]) == OK)
+	study.overlay.test_point = Vector2(-1,-1)
+	var origin: Vector3 = study.camera.position
+	check_axis(study,live)
+	var main_width: int = study.root.size.x
+	var before := study.root.get_texture().get_image().get_region(Rect2i(0,0,main_width,study.overlay.row_step)) as Image
 	event.position = Vector2(study.root.size.x*.5,hit_y)
 	live.click(study,event)
 	assert(projects.expanded == "p1" and live.pending_focus.is_empty())
-	await render(study,live,40)
+	await RenderingServer.frame_post_draw
+	var offset: int = study.root.size.x-main_width
+	var after := study.root.get_texture().get_image().get_region(Rect2i(offset,0,main_width,study.overlay.row_step)) as Image
+	check_axis(study,live)
+	assert(study.camera.position.is_equal_approx(origin))
+	# Compare the same pose before the next animation tick, allowing raster rounding.
+	var difference: float = before.compute_image_metrics(after,false).mean
+	print("Main column mean pixel difference: ",difference)
+	assert(difference < 1.)
+	var seam := Vector2(offset+main_width*.5,study.overlay.row_step+study.overlay.seat_height*.11)
+	assert(live.seat_at(study,seam) == 1)
+	if args.has("--axis-save"):
+		var pair := Image.create(main_width*2+8,before.get_height(),false,before.get_format())
+		pair.blit_rect(before,Rect2i(Vector2i.ZERO,before.get_size()),Vector2i.ZERO)
+		pair.blit_rect(after,Rect2i(Vector2i.ZERO,after.get_size()),Vector2i(main_width+8,0))
+		assert(pair.save_png(args[args.find("--axis-save")+1]) == OK)
+	var strip := Image.create(study.root.size.x,study.overlay.seat_height*3,false,before.get_format())
+	var last_x := 0.
+	for frame in 7:
+		await render(study,live,1)
+		check_axis(study,live)
+		var member: Node3D = study.classmates[2][0].head.get_parent()
+		var x: float = study.camera.unproject_position(member.position).x
+		assert(frame == 0 or x < last_x)
+		last_x = x
+		assert(is_equal_approx(live.bubbles[2].column,4.-live.spread))
+		assert(absf(projects.signs[1].position.x-projects.pager.position.x-main_width*live.spread) <= .5)
+		if frame == 1:
+			event.position = Vector2(main_width*3.5,hit_y)
+			live.click(study,event)
+			assert(live.pending_focus.is_empty() and not live.slide_targets.is_empty())
+		if args.has("--slide-save") and frame in [0,1,6]:
+			var band := Rect2i(0,study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
+			strip.blit_rect(study.root.get_texture().get_image(),band,Vector2i(0,[0,1,6].find(frame)*band.size.y))
+	assert(live.slide_targets.is_empty() and projects.pager.self_modulate.a == 1.)
+	if args.has("--slide-save"):
+		assert(strip.save_png(args[args.find("--slide-save")+1]) == OK)
+	await render(study,live,33)
 	assert(projects.width == 5 and live.visible_rows.size() == live.row_limit+4)
 	assert(live.seat_at(study,Vector2(2,2)) == -1)
 	var size := Vector2(study.root.size)
@@ -69,20 +140,36 @@ func run(study,live,path: String) -> void:
 	assert(projects.pager.visible and projects.pager.text == "!  1/2  ›")
 	study.overlay.test_point = Vector2(.7,hit_y/size.y)
 	await render(study,live,3)
-	assert(live.label.visible and live.label.text == "1/6  工作中 · 2人待关注\ndemo · fixture")
-	assert(live.label.get_rect().end.y < projects.pager.position.y and Vector2(study.root.size) == size)
+	assert(live.label.visible and live.label.text == "工作中  2人待关注\n1/6  demo  fixture")
+	var panel: Window = live.label.panel
+	assert(panel.visible and panel.mouse_passthrough and panel.unfocusable)
+	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH,panel.get_window_id()))
+	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS,panel.get_window_id()))
+	assert(panel.position.x+panel.size.x == study.root.position.x and Vector2(study.root.size) == size)
 	live.next_poll = Time.get_ticks_msec()+5000
 	live.online = false
 	await render(study,live,2)
 	assert(projects.pager.text == "1/2  ›" and live.label.text == "已离线")
 	live.online = true
 	await render(study,live,2)
-	if study.root.get_texture().get_image().save_png(path) != OK:
+	if capture(study.root,panel).save_png(path) != OK:
 		study.quit(1)
 		return
+	# Long workspace names must not push a small bubble over its desk edges.
+	var original: String = live.visible_rows[2].workspace
+	live.visible_rows[2].workspace = "demo-workspace-with-a-very-long-name"
+	study.overlay.zoom(-3)
+	await render(study,live,4)
+	check_axis(study,live)
+	assert(live.label.visible and panel.position.x+panel.size.x == study.root.position.x)
+	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
+	assert(live.label.text.begins_with("工作中  2人待关注"))
+	live.visible_rows[2].workspace = original
+	study.overlay.zoom(3)
+	await render(study,live,4)
 	study.overlay.test_point = Vector2(-1,-1)
 	await render(study,live,2)
-	assert(not live.label.visible)
+	assert(not live.label.visible and not panel.visible)
 	for i in 5:
 		event.position = Vector2(size.x*(4.5-i)/5.,hit_y)
 		live.click(study,event)
@@ -92,6 +179,7 @@ func run(study,live,path: String) -> void:
 	live.click(study,event)
 	await render(study,live,4)
 	assert(live.pending_focus.is_empty() and projects.pager.text == "!  2/2  ›")
+	await check_narrow(study,live,main_width)
 	next.reverse()
 	next[1].attention = false
 	live.accept(study,next)
@@ -101,6 +189,7 @@ func run(study,live,path: String) -> void:
 	for expected in [0,1]:
 		live.click(study,event)
 		await render(study,live,4)
+		check_axis(study,live)
 		assert(projects.member_page == expected and projects.pinned == "6")
 	assert(projects.width == 2 and live.visible_rows[2].id == "10")
 	var reduced := next.duplicate()
@@ -112,16 +201,203 @@ func run(study,live,path: String) -> void:
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.position = projects.signs[1].get_rect().get_center()
 	live.click(study,event)
+	assert(projects.expanded == "p1" and live.close_from == 1.)
+	var close_strip := Image.create(study.root.size.x,study.overlay.seat_height*3,false,before.get_format())
+	var close_width: int = study.root.size.x
+	for frame in 6:
+		var prior: float = live.spread
+		await render(study,live,1)
+		check_axis(study,live)
+		if frame < 5:
+			assert(live.spread < prior and study.root.size.x == close_width)
+			assert(projects.pinned == "6")
+			assert(is_equal_approx(live.bubbles[3].column,4.-2.*live.spread))
+		if frame == 1:
+			event.position = Vector2(main_width*.5,hit_y)
+			live.click(study,event)
+			assert(live.pending_focus.is_empty())
+		if args.has("--close-save") and frame in [0,2,5]:
+			var crop := Rect2i(0,study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
+			var dest := Vector2i(close_width-study.root.size.x,[0,2,5].find(frame)*crop.size.y)
+			close_strip.blit_rect(study.root.get_texture().get_image(),crop,dest)
+	if args.has("--close-save"):
+		assert(close_strip.save_png(args[args.find("--close-save")+1]) == OK)
 	assert(projects.expanded == "" and live.visible_rows[1].id == "10")
 	await render(study,live,2)
+	check_axis(study,live)
 	assert(not projects.pager.visible)
+	# Interrupt the slide, reopen, and check that no stale motion or faded icons survive.
+	for frames in [2,8]:
+		event.position = Vector2(main_width*.5,hit_y)
+		live.click(study,event)
+		await render(study,live,frames)
+		assert(live.slide_targets.is_empty() == (frames == 8))
+		event.position = projects.signs[1].get_rect().get_center()
+		var initial: float = live.spread
+		live.click(study,event)
+		assert(live.close_from == initial)
+		await render(study,live,1)
+		assert(live.spread < initial)
+		await render(study,live,6)
+		check_axis(study,live)
+		assert(projects.width == 1 and live.slide_targets.is_empty() and live.pending_focus.is_empty())
+		assert(live.bubbles.all(func(icon): return icon.modulate.a == 1.))
 	event.button_index = MOUSE_BUTTON_MIDDLE
 	live.click(study,event)
 	await render(study,live,3)
 	assert(projects.page == 1 and live.visible_rows[0].projectId == projects.groups.keys()[live.row_limit])
+	await check_controls(study,live,reduced,file,args)
 	live.accept(study,[])
 	await render(study,live,2)
 	assert(live.visible_rows.is_empty())
 	assert(live.label.text == "暂无会话" and live.label.position.y >= 0)
 	print("PASS projects: priority, pinned identity, exact clicks, styles, save/reload, member and project pages")
 	study.quit()
+
+func check_controls(study,live,seats: Array,file: String,args: PackedStringArray) -> void:
+	var projects = live.projects
+	var controls = live.controls
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	assert(controls.pages.has_area() and projects.other_page_attention)
+	event.position = controls.pages.get_center()
+	live.click(study,event)
+	await render(study,live,2)
+	assert(projects.page == 0 and not projects.other_page_attention)
+	var size: Vector2i = study.root.size
+	event.position = controls.gear.get_center()
+	live.click(study,event)
+	await render(study,live,4)
+	assert(controls.panel.visible and not live.label.panel.visible and study.root.size == size)
+	var centered: Vector2i = preload("res://desktop_popup.gd").center(controls.panel,study.root.current_screen)
+	assert(controls.panel.position == centered)
+	controls.buttons.next.pressed.emit()
+	await render(study,live,2)
+	assert(projects.page == 1)
+	controls.buttons.prev.pressed.emit()
+	await render(study,live,2)
+	assert(projects.page == 0)
+	projects.path = file
+	controls.buttons.filter.pressed.emit()
+	await render(study,live,4)
+	assert(projects.attention_only and projects.project_ids == ["p1"])
+	assert(projects.groups["p1"].size() == 5 and live.visible_rows[0].id == "10")
+	assert(not controls.pages.has_area() and controls.buttons.next.disabled)
+	assert(study.root.size.x == size.x and study.overlay.rows == 1)
+	if args.has("--settings-save"):
+		var left := controls.panel.get_texture().get_image() as Image
+		var right := study.root.get_texture().get_image() as Image
+		var preview := Image.create(left.get_width()+6+right.get_width(),maxi(left.get_height(),right.get_height()),false,left.get_format())
+		preview.blit_rect(left,Rect2i(Vector2i.ZERO,left.get_size()),Vector2i.ZERO)
+		preview.blit_rect(right,Rect2i(Vector2i.ZERO,right.get_size()),Vector2i(left.get_width()+6,0))
+		assert(preview.save_png(args[args.find("--settings-save")+1]) == OK)
+	for down in [true,false]:
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = down
+		press.position = controls.buttons.minus.get_rect().get_center()
+		controls.panel.push_input(press,true)
+		await render(study,live,1)
+	await render(study,live,2)
+	assert(study.overlay.logical_height == 150 and controls.panel.position == centered)
+	var saved := ConfigFile.new()
+	assert(saved.load(file) == OK and saved.get_value("classroom","height") == 150)
+	assert(saved.get_value("classroom","attention_only") and saved.has_section("projects"))
+	projects.path = ""
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	controls.buttons.reset.pressed.emit()
+	controls.buttons.close.pressed.emit()
+	await render(study,live,3)
+	assert(study.overlay.logical_height == 180 and not controls.panel.visible)
+	await check_summary(study,live,seats,args)
+	event.position = Vector2(study.root.size)*Vector2(.5,.33)
+	live.click(study,event)
+	await render(study,live,8)
+	assert(projects.width == 5 and live.visible_rows.size() == 5)
+	var quiet := seats.duplicate(true)
+	for seat in quiet:
+		seat.attention = false
+	live.accept(study,quiet)
+	await render(study,live,3)
+	assert(projects.expanded.is_empty() and live.visible_rows.is_empty())
+	assert(controls.empty.has_area() and not live.label.panel.visible)
+	assert(not study.classmates[0][0].head.get_parent().visible)
+	live.accept(study,seats)
+	await render(study,live,2)
+	assert(live.visible_rows.size() == 1 and not controls.empty.has_area())
+	live.accept(study,quiet)
+	await render(study,live,2)
+	event.position = controls.empty.get_center()
+	live.click(study,event)
+	await render(study,live,3)
+	assert(not projects.attention_only and projects.project_ids == projects.groups.keys())
+	assert(study.root.size == size and live.pending_focus.is_empty())
+	print("PASS controls: project pages, attention filter, group membership, restore, zoom and preferences")
+
+
+func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
+	var details := seats.duplicate(true)
+	var excerpt := "已调整桌牌和气泡的位置。展开与收起测试通过，尚未验证多屏切换。"
+	for seat in details:
+		seat.summary = excerpt
+		if seat.attention:
+			seat.mode = "wait"
+	var controls = live.controls
+	assert(not controls.summaries)
+	live.until = 0
+	study.overlay.test_point = Vector2(.5,.33)
+	controls.buttons.summaries.pressed.emit()
+	live.accept(study,details.duplicate(true))
+	await render(study,live,5)
+	var panel: Window = live.label.panel
+	assert(live.label.get_line_count() >= 3)
+	var pixels := panel.get_texture().get_image() as Image
+	var ink := 0
+	for y in range(roundi(pixels.get_height()*.5),pixels.get_height()-12):
+		for x in range(32,pixels.get_width()-42):
+			var color := pixels.get_pixel(x,y)
+			if color.a > .9 and color.r < .55:
+				ink += 1
+	assert(ink > 30,"The detail portion of the bubble was blank")
+	assert(panel.visible and live.label.text.ends_with(excerpt))
+	assert(panel.position.x+panel.size.x <= study.root.position.x)
+	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
+	if args.has("--summary-save"):
+		assert(capture(study.root,panel).save_png(args[args.find("--summary-save")+1]) == OK)
+	controls.buttons.summaries.pressed.emit()
+	assert(not panel.visible and live.label.text.is_empty())
+	assert(live.rows.all(func(s): return not s.has("summary")))
+	live.accept(study,details)
+	await render(study,live,3)
+	assert(not live.label.text.contains(excerpt) and live.label.get_line_count() == 2)
+	assert(live.rows.all(func(s): return not s.has("summary")))
+	study.overlay.test_point = Vector2(-1,-1)
+	print("PASS local excerpt: opt-in, placement, immediate clear and stale poll discard")
+
+func check_narrow(study,live,desk_width: int) -> void:
+	var projects = live.projects
+	var area: Rect2i = study.overlay.last_area
+	var right := area.end.x
+	for slots in [2,1,4]:
+		var width: int = (slots+1)*desk_width+100
+		study.overlay.last_area = Rect2i(right-width,area.position.y,width,area.size.y)
+		live.reflow(study)
+		await render(study,live,2)
+		assert(projects.member_slots == slots and projects.pinned == "6")
+		assert(live.visible_rows[2].id == "10")
+		assert(study.root.position.x+study.root.size.x == right)
+		assert(study.root.size.x <= width and study.overlay.desk_width() == desk_width)
+		assert(projects.turn(true))
+		live.arrange(study)
+		await render(study,live,2)
+		assert(projects.width == slots+1 and projects.member_page == 0)
+		check_axis(study,live)
+		assert(study.root.position.x == study.overlay.last_area.position.x+100)
+		for n in projects.member_pages-1:
+			projects.turn(true)
+		live.arrange(study)
+	study.overlay.last_area = area
+	live.reflow(study)
+	await render(study,live,2)
+	assert(projects.member_page == 1 and projects.width == 2)
+	print("PASS narrow layouts: 2, 1 and 4 members, page anchor, optical axis and desktop edge")

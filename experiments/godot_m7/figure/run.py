@@ -90,11 +90,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rebuild", action="store_true", help="regenerate dense.bin")
     parser.add_argument("--blue", action="store_true", help="preview the blue outfit (C toggles)")
+    parser.add_argument("--classroom-demo", action="store_true", help="interactive synthetic classroom, no Orca or saved preferences")
+    parser.add_argument("--demo-check", action="store_true", help="exercise interactive demo and exit")
     parser.add_argument("--projects",action="store_true",help="group Orca seats by project and persist appearance choices")
     layout = parser.add_mutually_exclusive_group()
     layout.add_argument("--compact",action="store_true",help="single column sized to the desktop work area (default)")
     layout.add_argument("--grid",action="store_true",help="opt in to two columns when one overflows")
     parser.add_argument("--orca-replay",type=Path,help="test synthetic seats and save a transparent PNG")
+    parser.add_argument("--review-dir",type=Path,help="save extra review images during project replay or demo checks")
     parser.add_argument("--orca-integration",action="store_true",help="run isolated Godot-to-Node focus checks without Orca")
     parser.add_argument("--orca", action="store_true", help="live Windows preview with Orca sessions")
     parser.add_argument("--orca-frames",type=int,help="frame count for --orca-check (default 300)")
@@ -125,7 +128,13 @@ def main():
     args = parser.parse_args()
     if args.driver == "d3d12" and args.async_hit:
         parser.error("Godot 4.5.1 D3D12 async readback failed on this machine. Use --point-hit.")
-    if args.projects and (args.grid or args.orca_integration or not (args.orca or args.orca_replay or args.orca_check)):
+    if args.review_dir and not (args.demo_check or (args.orca_replay and args.projects)):
+        parser.error("--review-dir requires --demo-check or --orca-replay --projects")
+    if args.classroom_demo or args.demo_check:
+        if any((args.orca, args.orca_check, args.orca_replay, args.orca_integration, args.grid, args.pose, args.check, args.bench, args.export)):
+            parser.error("The classroom demo runs by itself without a live source or capture")
+        args.classroom_demo = args.overlay = args.projects = True
+    if args.projects and (args.grid or args.orca_integration or not (args.orca or args.orca_replay or args.orca_check or args.classroom_demo)):
         parser.error("--projects requires --orca, --orca-replay or --orca-check without --grid")
     if (args.compact or args.grid) and not (args.orca or args.orca_replay or args.orca_check or args.orca_integration):
         parser.error("--compact and --grid require Orca mode")
@@ -211,8 +220,20 @@ def main():
             study.append("--projects")
         if args.grid:
             study.append("--grid")
+        if args.classroom_demo:
+            study.append("--classroom-demo")
+            if args.demo_check:
+                study.append("--demo-check")
+                if args.review_dir:
+                    args.review_dir.mkdir(parents=True,exist_ok=True)
+                    study.extend(["--portrait-save",str(args.review_dir.resolve())])
         if args.orca_replay:
             study.extend(["--orca-replay",str(args.orca_replay.resolve())])
+            if args.review_dir:
+                args.review_dir.mkdir(parents=True,exist_ok=True)
+                for key in ("hover","axis","slide","close","settings","summary"):
+                    name = "hover-preview" if key == "hover" else f"orca-{key}"
+                    study.extend([f"--{key}-save",str(args.review_dir.resolve()/f"{name}.png")])
         if args.orca_integration:
             study.extend(["--orca-node",shutil.which("node"),"--orca-integration"])
         if args.orca or args.orca_check:
@@ -231,7 +252,25 @@ def main():
             study.append("--always-precise")
         if args.monitor is not None:
             study.extend(["--monitor", str(args.monitor)])
-        return subprocess.call(command + ["--resolution", "136x180"] + study)
+        command += ["--resolution", "136x180"]
+        if args.orca_replay or args.orca_integration or args.demo_check:
+            # A GDScript assertion can terminate only its coroutine while the engine
+            # keeps running, or a later coroutine can still print a PASS marker.
+            markers = ["PASS live replay"]
+            if args.projects:
+                markers = ["PASS narrow layouts:", "PASS projects:", "PASS controls:", "PASS local excerpt:"]
+            if args.demo_check:
+                markers = ["PASS offline classroom:", "PASS portrait editor:"]
+            if args.orca_integration:
+                markers = ["PASS isolated Orca:"]
+            result = subprocess.run(command + ["--quit-after", "450"] + study,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf-8", errors="replace", timeout=100)
+            print(result.stdout,end="")
+            if result.returncode or "ERROR:" in result.stdout or any(m not in result.stdout for m in markers):
+                sys.exit("Godot classroom verification failed")
+            return 0
+        return subprocess.call(command + study)
     if not args.check:
         return subprocess.call(command + ["--resolution", "680x900"] + study)
 

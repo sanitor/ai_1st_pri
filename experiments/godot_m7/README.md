@@ -4,7 +4,11 @@
 
 [造型比较页](art/index.html) · [概念原图](art/styles.png) · [M7.1 桌面窗口](window/README.md) · [M7.2 双人样例](duo/README.md)
 
-## 换机接续 · M7.12 贴右单列与可选项目视图
+## 换机接续 · M7.15 图形化学生造型
+
+右键点击项目模式或演示里的小人，打开[造型编辑器](figure/portrait-1.png)。可拖动旋转、试选发型和五官、添加眼镜、撤销和保存。[五人同排效果](figure/portrait-class.png) · [使用说明](figure/README.md#m715-造型编辑)。点齿轮里的「退出」或 Ctrl + 右键关闭教室。
+
+已配置环境可双击 [Windows 离线演示](figure/classroom-demo.cmd)。[设置](figure/orca-settings.png)和[任务摘录](figure/orca-summary.png)可在模拟教室中试用。演示不使用真实会话。真实项目模式在 figure 下运行 `python run.py --orca --blue --projects`，摘录每次启动默认关闭。离线回归入口为 `python verify_classroom.py`。
 
 [单列 11 人回放图](figure/orca-fit.png)与[操作说明](figure/README.md)。默认单列，桌面可用高度不够时才翻页。可选 `--projects` 按项目分组，支持主动展开和保存外观。Windows 实时窗口偶发长帧已记入技术设计，暂缓排查。
 

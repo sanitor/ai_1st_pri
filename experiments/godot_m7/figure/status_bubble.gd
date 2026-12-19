@@ -4,7 +4,7 @@ extends Node2D
 var row := 0
 var row_count := 1
 var row_step := 0.
-var column := 0
+var column := 0.
 var column_count := 1
 var is_error := false
 var phase := 0.

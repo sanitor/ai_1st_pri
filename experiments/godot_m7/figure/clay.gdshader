@@ -3,6 +3,10 @@ render_mode unshaded, cull_disabled;
 uniform sampler2D surface_data : filter_linear, repeat_disable;
 uniform float eyelid = 1.;
 uniform float worry = 0.;
+#include "res://portrait.gdshaderinc"
+#include "res://crown.gdshaderinc"
+uniform bool close_crop = false;
+uniform vec3 petal_ink = vec3(0.);
 uniform bool blue_uniform = false;
 uniform bool warm_skin = false;
 uniform bool dark_hair = false;
@@ -29,6 +33,33 @@ uniform float raise = 0.;
 varying vec3 coord;
 void vertex() {
 	coord = VERTEX;
+	if (portrait) {
+		VERTEX.x *= crown_profile(coord.y).x;
+		// Fill the underside of the jaw behind the chin, fading before the ears.
+		vec3 jaw = jaw_weight(jaw_blend(coord));
+		VERTEX.z -= .36*jaw.x*jaw.y*jaw.z;
+	}
+	if (close_crop && coord.z < 0.) {
+		// Restore volume behind the ears under the close-fitting cap.
+		float rear = smoothstep(.08,.76,-coord.z)*(1.-smoothstep(.65,1.15,abs(coord.x)));
+		VERTEX.z -= .28*rear*smoothstep(4.06,5.09,coord.y)*(1.-smoothstep(5.7,6.65,coord.y));
+	}
+	if (haircut == 2) {
+		float front = smoothstep(.35,1.3,coord.z);
+		VERTEX.x = -coord.x;
+		VERTEX.y -= .25*front*(1.-smoothstep(5.4,6.7,coord.y));
+	} else if (haircut == 3) {
+		VERTEX.x *= 1.08;
+		VERTEX.y += .23*smoothstep(5.7,7.2,coord.y);
+	} else if (haircut == 4) {
+		VERTEX.x *= .69;
+		VERTEX.y = 7.02+(coord.y-6.386)*.85;
+		VERTEX.z += .22;
+	}
+	if (portrait && COLOR.g < .4 && coord.z > .9 &&
+			((smile > 0 && coord.y < 4.5) || (eyebrow > 0 && coord.y > 5.))) {
+		VERTEX.z -= .50;
+	}
 	neck_weights = vec2(0.);
 	if (neck_skin) {
 		// Pin the base inside the shirt and join the upper neck to the skull.
@@ -81,6 +112,7 @@ void fragment() {
 		baked = mix(baked,texture(surface_data,UV2),palm_open);
 	}
 	vec3 normal = baked.rgb*2.-1.;
+	if (portrait) { normal = crown_normal(jaw_normal(normal,coord),coord); }
 	vec3 dressed_normal = mix(normal,mat3(neck_pose)*normal,neck_weights.x);
 	if (neck_skin || neckline) {
 		normal = mix(dressed_normal,mat3(skull)*normal,neck_weights.y);
@@ -90,19 +122,24 @@ void fragment() {
 		vec3 upper_normal = mix(dressed_normal,mat3(upper_arm)*normal,shoulder_weight);
 		normal = mix(sleeve_normal,mat3(arm_inverse)*upper_normal,anchor);
 	}
+	if (haircut == 2) { normal.x *= -1.; }
 	vec3 n = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX)*normal);
 	float k = dot(n, normalize(vec3(-.38,.80,.53)));
 	float fill = max(0.,dot(n,normalize(vec3(.86,.40,.23))));
 	float rim = pow(1.-max(0.,n.z),3.);
 	float shade = 1.-smoothstep(-.85,.62,k+.32*fill);
 	vec3 base = COLOR.rgb;
-	if (warm_skin && distance(base,vec3(255.,202.,145.)/255.) < .01) {
-		base = vec3(.854,.536,.347);
+	if (petal_ink.r > 0. && base.b > .6) { base = petal_ink; }
+	if (distance(base,vec3(255.,202.,145.)/255.) < .01) {
+		if (skin_ink.r > 0.) { base = skin_ink; }
+		else if (warm_skin) { base = vec3(.854,.536,.347); }
 	}
 	if (blue_uniform && (seamless_shirt || distance(base,vec3(162.,141.,40.)/255.) < .01)) {
 		base = seamless_shirt ? vec3(.266,.563,.777) : vec3(.205,.464,.698);
 	}
-	if (dark_hair) {
+	if (hair_ink.r > 0.) {
+		base = hair_ink*base.r/.64;
+	} else if (dark_hair) {
 		base = vec3(.339,.212,.203)*base.r/.64;
 	}
 	vec3 pigment = base * (.9+.24*k+.108*fill) + .053*max(k,0.);
@@ -111,6 +148,23 @@ void fragment() {
 	// The baked contact shadow of the open eyes must fade during blinks.
 	float eye_mask = 1.-smoothstep(.12,.36,length(vec3(abs(coord.x),coord.yz)-vec3(.50,4.735,1.15)));
 	float ao = float(use_baked)*baked.a*(1.-eye_mask*(1.-eyelid));
+	if (close_crop && COLOR.g > .52) {
+		// The old atlas contains a long fringe and sideburns. Shade the new
+		// hairline instead, including the exposed skin above the ears.
+		ao = 0.;
+		float front = smoothstep(.18,.88,normalize(coord.xz+vec2(.0001)).y);
+		float edge = 5.30+.67*front;
+		if (use_baked && coord.z > 0.) {
+			ao = .18*smoothstep(edge-.24,edge,coord.y);
+		}
+	}
+	// Replacement markings must not inherit the old sculpt's baked shadows.
+	if (portrait && coord.z > .32 && COLOR.g > .52) {
+		vec2 f = vec2(abs(coord.x),coord.y);
+		if (eyes_kind > 0) { ao *= 1.-eye_mask; }
+		if (eyebrow > 0) { ao *= smoothstep(.09,.25,abs(f.y-5.32)); }
+		if (smile > 0) { ao *= smoothstep(.22,.46,length(f-vec2(0.,4.34))); }
+	}
 	// Preserve open surfaces and deepen local folds and contact shadows.
 	float density = ao*(.63+.41*smoothstep(.14,.62,ao));
 	pigment *= exp(-density*vec3(1.08,1.64,2.36));
@@ -123,6 +177,10 @@ void fragment() {
 	if (coord.y < 3.0 && COLOR.r > .78 && COLOR.g < .72) {
 		float along = abs(coord.x)>1.61 && coord.y<2.52 ? coord.x : coord.y;
 		pigment *= 1.0+.019*sin(along*86.+sin(coord.x*6.+coord.y*4.))+.009*cos(along*163.);
+	}
+	float face_aa = max(.003,.55*length(fwidth(coord.xy)));
+	if (portrait && coord.z > .32 && COLOR.g > .52) {
+		pigment = draw_face(pigment,coord.xy,face_aa);
 	}
 	float grain = fract(sin(dot(coord.xy*123.+coord.z,vec2(12.98,78.23)))*43758.54);
 	pigment += (grain-.5)*.017;

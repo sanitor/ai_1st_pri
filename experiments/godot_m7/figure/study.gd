@@ -158,6 +158,9 @@ func select_lod(model: String) -> void:
 			var amount: float = nodes.grip.get_blend_shape_value(0)
 			for id in meshes:
 				nodes[id].mesh = meshes[id]
+			var pin := nodes.head.get_node_or_null("ShortPin") as MeshInstance3D
+			if pin:
+				pin.mesh = meshes.flower
 			nodes.grip.set_blend_shape_value(0,amount)
 	current_lod = model
 
@@ -352,7 +355,7 @@ func start() -> void:
 		root.title = "AI 一小  ·  C 换装  ·  W 托腮  ·  D 成功  ·  I 空闲  ·  E 出错  ·  Space 暂停"
 		if levels.size() > 1:
 			resize_lod()
-		if args.has("--orca-node") or args.has("--orca-replay"):
+		if args.has("--orca-node") or args.has("--orca-replay") or args.has("--classroom-demo"):
 			live = preload("res://orca_live.gd").new()
 			live.setup(self,args)
 			if live.replay:
@@ -361,6 +364,9 @@ func start() -> void:
 				return
 		root.window_input.connect(handle)
 		playing = true
+		if live and live.demo and args.has("--demo-check"):
+			await live.demo.check(self,live)
+			return
 		if live and not live.fixture.is_empty():
 			await preload("res://orca_integration.gd").new().run(self,live)
 			return
@@ -992,14 +998,21 @@ func handle(event: InputEvent) -> void:
 	if overlay and event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_RIGHT:
-				quit()
+				if live and live.projects and not event.ctrl_pressed:
+					live.click(self,event)
+				else:
+					quit()
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE:
 				if live:
 					live.click(self,event)
 				elif event.button_index == MOUSE_BUTTON_LEFT:
 					toggle_mode(Mode.WAIT)
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-				overlay.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+				var direction := 1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1
+				if live:
+					live.zoom(self,direction)
+				else:
+					overlay.zoom(direction)
 		return
 	if overlay and event is InputEventMouseMotion:
 		return
