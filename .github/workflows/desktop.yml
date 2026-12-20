@@ -8,8 +8,8 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      publish_ad_hoc_alpha:
-        description: 'Publish this tag as an Alpha with ad hoc macOS signing (no Apple developer identity or notarization)'
+      publish_alpha:
+        description: 'Publish the verified Windows Alpha for this tag'
         type: boolean
         default: false
 
@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  desktop-3d:
-    name: 3D · Windows x64
+  desktop:
+    name: AI First Pri · Windows x64
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
@@ -32,8 +32,11 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
-      - name: Test the Orca bridge without connecting to a real session
-        run: node --test apps/desktop/orca_bridge.test.cjs experiments/orca_live/test.cjs
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.13.0'
+      - name: Test session plugins without connecting to a real session
+        run: node --test apps/desktop/sources.test.cjs apps/desktop/orca_bridge.test.cjs experiments/orca_live/test.cjs
       - name: Install model build tools
         working-directory: apps/desktop
         run: |
@@ -49,95 +52,15 @@ jobs:
           Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: 3d-windows-x64
-          path: dist/AI-1st-Pri-3D-*.zip*
-          if-no-files-found: error
-          retention-days: 7
-
-  legacy-windows:
-    name: Legacy · Windows x64
-    runs-on: windows-2022
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
-        with:
-          channel: stable
-          flutter-version: '3.44.8'
-          cache: true
-      - run: node experiments/m0/doll/test.cjs
-      - run: node --test experiments/orca_live/test.cjs
-      - name: Check locked dependencies, analyze and test
-        working-directory: apps/legacy
-        run: |
-          flutter pub get --enforce-lockfile
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dart analyze --fatal-infos
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          flutter test --no-pub -r expanded
-      - name: Build and launch the extracted x64 package
-        run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            ./scripts/package-windows.ps1 -Tag $env:GITHUB_REF_NAME
-          } else {
-            ./scripts/package-windows.ps1
-          }
-          Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: legacy-windows-x64
-          path: dist/*.zip*
-          if-no-files-found: error
-          retention-days: 7
-  legacy-macos:
-    name: Legacy · macOS Universal
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
-        with:
-          channel: stable
-          flutter-version: '3.44.3'
-          cache: true
-      - name: Check motion and browser adapter
-        run: |
-          node experiments/m0/doll/test.cjs
-          node --test experiments/orca_live/test.cjs
-      - name: Resolve locked dependencies and test Flutter
-        working-directory: apps/legacy
-        run: |
-          flutter pub get --enforce-lockfile
-          dart analyze --fatal-infos
-          flutter test --no-pub -r expanded
-      - name: Test native hit regions
-        working-directory: apps/legacy
-        run: |
-          flutter build macos --debug --no-pub
-          xcodebuild -project macos/Runner.xcodeproj -scheme Runner -configuration Debug \
-            -destination "platform=macOS,arch=$(uname -m)" test -quiet
-      - name: Build and verify universal disk image
-        run: |
-          version=$(awk '/^version: / {split($2,a,"+");print "v"a[1]}' apps/legacy/pubspec.yaml)
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then [[ "$GITHUB_REF_NAME" == "$version" ]]; fi
-          SIGN_IDENTITY=- scripts/package-macos.sh "$version"
-          (cd dist && ../scripts/verify-macos.sh "$version" --ad-hoc)
-          cat dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: legacy-macos-universal
-          path: dist/*.dmg*
+          name: ai-first-pri-windows-x64
+          path: dist/AI-First-Pri-*.zip*
           if-no-files-found: error
           retention-days: 7
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [desktop-3d, legacy-windows, legacy-macos]
-    runs-on: macos-15
+    needs: desktop
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -147,19 +70,10 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: legacy-windows-x64
+          name: ai-first-pri-windows-x64
           path: dist
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: legacy-macos-universal
-          path: dist
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: 3d-windows-x64
-          path: dist
-      - name: Verify all three packages and publish one Alpha
+      - name: Verify the Windows package and prepare the Alpha
         env:
-          PUBLISH_AD_HOC_ALPHA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_ad_hoc_alpha }}
+          PUBLISH_ALPHA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_alpha }}
           GH_TOKEN: ${{ github.token }}
-          MACOS_SIGNING_CERT_SHA1: ${{ vars.MACOS_SIGNING_CERT_SHA1 }}
         run: bash scripts/release-desktop.sh "$GITHUB_REF_NAME"

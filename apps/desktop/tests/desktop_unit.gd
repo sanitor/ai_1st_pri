@@ -2,7 +2,7 @@ extends SceneTree
 
 const Projects := preload("res://project_rows.gd")
 const Controls := preload("res://classroom_controls.gd")
-const Live := preload("res://orca_live.gd")
+const Live := preload("res://classroom_live.gd")
 const Board := preload("res://desk_sign.gd")
 
 class TestApp:

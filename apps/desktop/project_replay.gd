@@ -69,12 +69,12 @@ func run(study,live,path: String) -> void:
 	var before := study.root.get_texture().get_image().get_region(Rect2i(0,0,main_width,study.overlay.row_step)) as Image
 	event.position = Vector2(study.root.size.x*.67,hit_y)
 	live.click(study,event)
-	assert(live.pending_focus == "6" and projects.expanded.is_empty())
-	live.pending_focus = ""
+	assert(live.feed.pending_focus == "6" and projects.expanded.is_empty())
+	live.feed.pending_focus = ""
 	live.until = 0
 	event.position = sign.get_rect().get_center()
 	live.click(study,event)
-	assert(projects.expanded == "p1" and live.pending_focus.is_empty())
+	assert(projects.expanded == "p1" and live.feed.pending_focus.is_empty())
 	await RenderingServer.frame_post_draw
 	var offset: int = study.root.size.x-main_width
 	var after := study.root.get_texture().get_image().get_region(Rect2i(offset,0,main_width,study.overlay.row_step)) as Image
@@ -106,7 +106,7 @@ func run(study,live,path: String) -> void:
 		if frame == 1:
 			event.position = Vector2(main_width*3.5,hit_y)
 			live.click(study,event)
-			assert(live.pending_focus.is_empty() and not live.slide_targets.is_empty())
+			assert(live.feed.pending_focus.is_empty() and not live.slide_targets.is_empty())
 		if args.has("--slide-save") and frame in [0,1,6]:
 			var band := Rect2i(0,study.overlay.header+study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
 			strip.blit_rect(study.root.get_texture().get_image(),band,Vector2i(0,[0,1,6].find(frame)*band.size.y))
@@ -124,7 +124,7 @@ func run(study,live,path: String) -> void:
 	event.shift_pressed = true
 	live.click(study,event)
 	event.shift_pressed = false
-	assert(live.pending_focus.is_empty())
+	assert(live.feed.pending_focus.is_empty())
 	var prefs := ConfigFile.new()
 	var result := prefs.load(file)
 	assert(result == OK)
@@ -155,10 +155,10 @@ func run(study,live,path: String) -> void:
 	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH,panel.get_window_id()))
 	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS,panel.get_window_id()))
 	assert(panel.position.x+panel.size.x == study.root.position.x and Vector2(study.root.size) == size)
-	live.next_poll = Time.get_ticks_msec()+5000
+	live.feed.next_poll = Time.get_ticks_msec()+5000
 	live.online = false
 	await render(study,live,2)
-	assert(projects.pager.text == "1/2  ›" and live.label.text == "已离线")
+	assert(projects.pager.text == "1/2  ›" and live.label.text == "已离线，正在重试")
 	live.online = true
 	await render(study,live,2)
 	if capture(study.root,panel).save_png(path) != OK:
@@ -182,12 +182,12 @@ func run(study,live,path: String) -> void:
 	for i in 5:
 		event.position = Vector2(size.x*(4.5-i)/5.,hit_y)
 		live.click(study,event)
-		assert(live.pending_focus == ["6","1","7","8","9"][i])
-		live.pending_focus = ""
+		assert(live.feed.pending_focus == ["6","1","7","8","9"][i])
+		live.feed.pending_focus = ""
 	event.position = projects.pager.get_rect().get_center()
 	live.click(study,event)
 	await render(study,live,4)
-	assert(live.pending_focus.is_empty() and projects.pager.text == "!  2/2  ›")
+	assert(live.feed.pending_focus.is_empty() and projects.pager.text == "!  2/2  ›")
 	await check_narrow(study,live,main_width)
 	next.reverse()
 	next[1].attention = false
@@ -224,7 +224,7 @@ func run(study,live,path: String) -> void:
 		if frame == 1:
 			event.position = Vector2(main_width*.5,hit_y)
 			live.click(study,event)
-			assert(live.pending_focus.is_empty())
+			assert(live.feed.pending_focus.is_empty())
 		if args.has("--close-save") and frame in [0,2,5]:
 			var crop := Rect2i(0,study.overlay.header+study.overlay.row_step,study.root.size.x,study.overlay.seat_height)
 			var dest := Vector2i(close_width-study.root.size.x,[0,2,5].find(frame)*crop.size.y)
@@ -249,7 +249,7 @@ func run(study,live,path: String) -> void:
 		assert(live.spread < initial)
 		await render(study,live,6)
 		check_axis(study,live)
-		assert(projects.width == 1 and live.slide_targets.is_empty() and live.pending_focus.is_empty())
+		assert(projects.width == 1 and live.slide_targets.is_empty() and live.feed.pending_focus.is_empty())
 		assert(live.bubbles.all(func(icon): return icon.modulate.a == 1.))
 	event.button_index = MOUSE_BUTTON_MIDDLE
 	live.click(study,event)
@@ -260,8 +260,45 @@ func run(study,live,path: String) -> void:
 	await render(study,live,2)
 	assert(live.visible_rows.is_empty())
 	assert(live.label.text == "暂无会话" and live.label.position.y >= 0)
+	await check_sources(study,live)
 	print("PASS projects: priority, pinned identity, exact clicks, styles, save/reload, member and project pages")
 	study.quit()
+
+func check_sources(study,live) -> void:
+	var controls = live.controls
+	var feed = live.feed
+	live.control_action("gear",study)
+	await render(study,live,2)
+	assert(controls.panel.visible and feed.source == "orca")
+	feed.pending_focus = "stale"
+	controls.buttons.source_next.pressed.emit()
+	await render(study,live,2)
+	assert(feed.source == "t3code" and feed.pending_focus.is_empty() and not live.online)
+	assert(controls.buttons.folder_add.visible and live.projects.groups.is_empty())
+	var old: int = feed.generation
+	live.folder_chosen(true,["C:/项目 A"],0,study,old)
+	live.folder_chosen(true,["C:/项目 A"],0,study,feed.generation)
+	live.folder_chosen(true,["C:/项目 B"],0,study,feed.generation)
+	await render(study,live,2)
+	assert(feed.folders.size() == 2 and controls.buttons.folder_next.text.contains("项目 B"))
+	controls.buttons.folder_remove.pressed.emit()
+	assert(feed.folders == ["C:/项目 A"])
+	controls.buttons.source_next.pressed.emit()
+	live.folder_chosen(true,["C:/stale"],0,study,old)
+	await render(study,live,2)
+	assert(feed.source == "thinkrail" and not controls.buttons.folder_add.visible and feed.folders.is_empty())
+	controls.buttons.source_next.pressed.emit()
+	await render(study,live,2)
+	assert(feed.source == "codex" and feed.folders.is_empty())
+	assert(not controls.buttons.folder_add.visible and controls.source_caption.text.contains("Codex"))
+	controls.buttons.source_prev.pressed.emit()
+	controls.buttons.source_prev.pressed.emit()
+	var restored := preload("res://session_feed.gd").new()
+	restored.restore(live.projects.settings)
+	assert(restored.source == "t3code" and restored.folders == ["C:/项目 A"])
+	controls.buttons.source_prev.pressed.emit()
+	live.close_settings()
+	print("PASS source picker: reset, stale callbacks, directories, preferences")
 
 func check_controls(study,live,seats: Array,file: String,args: PackedStringArray) -> void:
 	var projects = live.projects
@@ -398,7 +435,7 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	live.click(study,event)
 	await render(study,live,3)
 	assert(not projects.attention_only and projects.project_ids == projects.groups.keys())
-	assert(study.root.size == size and live.pending_focus.is_empty())
+	assert(study.root.size == size and live.feed.pending_focus.is_empty())
 	print("PASS controls: project pages, attention filter, group membership, restore, zoom and preferences")
 
 

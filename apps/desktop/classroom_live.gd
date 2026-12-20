@@ -21,15 +21,10 @@ var outfits := {}
 var displayed := {}
 var page_size: int:
 	get: return row_limit if compact else 2*row_limit
-var node_path: String
-var bridge := ProjectSettings.globalize_path("res://orca_bridge.cjs")
-var worker := Thread.new()
-var next_poll := 0
-var pending_focus := ""
+var feed := preload("res://session_feed.gd").new()
 var notice_id := ""
 var presented_ids := []
 var presented_size := Vector2i.ZERO
-var fixture := ""
 var online := false
 var rows := []
 var page := 0
@@ -65,7 +60,7 @@ func setup(study, args: PackedStringArray) -> void:
 	if args.has("--classroom-demo"):
 		demo = preload("res://classroom_demo.gd").new()
 	elif not replay:
-		node_path = args[args.find("--orca-node")+1]
+		feed.node_path = args[args.find("--orca-node")+1]
 	audit = args.has("--orca-check")
 	if audit:
 		if args.has("--audit-frames"):
@@ -73,8 +68,8 @@ func setup(study, args: PackedStringArray) -> void:
 		RenderingServer.frame_pre_draw.connect(draw_started)
 		RenderingServer.frame_post_draw.connect(draw_finished)
 	if args.has("--orca-integration"):
-		bridge = ProjectSettings.globalize_path("res://orca_fixture.cjs")
-		fixture = "initial"
+		feed.bridge = ProjectSettings.globalize_path("res://orca_fixture.cjs")
+		feed.fixture = "offline"
 	RenderingServer.frame_post_draw.connect(remember_frame.bind(study))
 	start = Time.get_ticks_msec()
 	compact = not args.has("--grid")
@@ -99,7 +94,7 @@ func grow(study, count: int) -> void:
 		bubbles.append(icon)
 
 func setup_label(study,args) -> void:
-	Ui.locale = "zh" if replay or not fixture.is_empty() else Ui.resolve(null,OS.get_locale_language())
+	Ui.locale = "zh" if replay or not feed.fixture.is_empty() else Ui.resolve(null,OS.get_locale_language())
 	if args.has("--projects"):
 		study.overlay.project_view = true
 		projects = preload("res://project_rows.gd").new()
@@ -110,6 +105,8 @@ func setup_label(study,args) -> void:
 		if saved is int:
 			study.overlay.logical_height = clampi(saved,90,320)
 		controls = preload("res://classroom_controls.gd").new()
+		feed.restore(projects.settings)
+		controls.feed = feed
 		controls.setup(study.root,label.get_theme_font("font"))
 		controls.action.connect(control_action.bind(study))
 	study.root.title = Ui.text("AI 一小")
@@ -126,8 +123,64 @@ func save_warning() -> void:
 	message = "设置保存失败"
 	until = Time.get_ticks_msec()+2400
 
+func change_source(study, id: String, folders = null) -> void:
+	if demo or audit or not feed.catalog.any(func(item): return item.id == id):
+		return
+	feed.invalidate()
+	if folders is Array:
+		projects.settings.set_value(id,"folders",folders)
+	var saved: bool = projects.save_preference("source",id)
+	feed.restore(projects.settings)
+	online = false
+	notice_id = ""
+	until = 0
+	message = ""
+	label.clear_content()
+	rows = []
+	poses.clear()
+	outfits.clear()
+	displayed.clear()
+	presented_ids = []
+	projects.selected_id = ""
+	projects.page = 0
+	projects.collapse()
+	projects.update([])
+	projects.last_size = Vector2i.ZERO
+	arrange(study)
+	study.overlay.invalidate()
+	if not saved:
+		save_warning()
+
+func folder_chosen(ok: bool, paths: PackedStringArray, _filter: int, study, epoch: int) -> void:
+	if not ok or paths.is_empty() or epoch != feed.generation:
+		return
+	var path := paths[0].simplify_path()
+	if not feed.folders.any(func(item): return item.nocasecmp_to(path) == 0):
+		change_source(study,feed.source,feed.folders+[path])
+		controls.folder_index = feed.folders.size()-1
+
 func control_action(key: String,study) -> void:
 	if audit or close_from > 0.:
+		return
+	if key.begins_with("source_") and not demo:
+		var index := feed.catalog.find(feed.spec())
+		var direction := 1 if key == "source_next" else -1
+		change_source(study,feed.catalog[posmod(index+direction,feed.catalog.size())].id)
+		controls.folder_index = 0
+		return
+	if key.begins_with("folder_") and not demo and feed.spec().get("folders",false):
+		if key == "folder_add":
+			DisplayServer.file_dialog_show(Ui.text("添加项目目录"),"","",false,
+				DisplayServer.FILE_DIALOG_MODE_OPEN_DIR,[],folder_chosen.bind(study,feed.generation))
+		elif not feed.folders.is_empty():
+			var list := feed.folders.duplicate()
+			controls.folder_index %= list.size()
+			if key == "folder_remove":
+				list.remove_at(controls.folder_index)
+				controls.folder_index = 0
+				change_source(study,feed.source,list)
+			else:
+				controls.folder_index = (controls.folder_index+1)%list.size()
 		return
 	if key.begins_with("uniform/"):
 		var selected: Dictionary = projects.selected()
@@ -173,7 +226,7 @@ func control_action(key: String,study) -> void:
 			if demo:
 				demo.refresh(study,self)
 			else:
-				next_poll = 0
+				feed.next_poll = 0
 		"filter":
 			projects.attention_only = not projects.attention_only
 			projects.selected_id = ""
@@ -197,24 +250,8 @@ func remember_frame(study) -> void:
 	presented_size = study.root.size
 	presented_ids = visible_rows.map(func(s): return s.id)
 
-func request(id: String, scenario: String, summaries: bool) -> Dictionary:
-	var output := []
-	var args := PackedStringArray([bridge])
-	if not scenario.is_empty():
-		args.append(scenario)
-	if not id.is_empty():
-		args.append(id)
-	elif summaries:
-		args.append("--summaries")
-	var result := OS.execute(node_path,args,output,false,false)
-	if result != 0 or output.is_empty():
-		return {}
-	var data = JSON.parse_string(output[0])
-	return data if data is Dictionary else {}
-
 func shutdown() -> void:
-	if worker.is_started():
-		worker.wait_to_finish()
+	feed.shutdown()
 
 func cell_at(index: int) -> Vector2i:
 	if projects and index < projects.cells.size():
@@ -494,7 +531,7 @@ func click(study, event: InputEventMouseButton) -> void:
 	if event.button_index != MOUSE_BUTTON_LEFT and not (projects and event.button_index == MOUSE_BUTTON_RIGHT):
 		return
 	var index := seat_at(study,event.position)
-	if slide_targets.has(index) or index < 0 or not online or not pending_focus.is_empty():
+	if slide_targets.has(index) or index < 0 or not online or not feed.pending_focus.is_empty():
 		return
 	var seat: Dictionary = visible_rows[index]
 	if not slide_targets.is_empty() and seat.projectId == projects.expanded:
@@ -539,46 +576,43 @@ func click(study, event: InputEventMouseButton) -> void:
 		if demo:
 			demo.cycle(study,self,seat.id)
 			return
-		pending_focus = seat.id
+		if not seat.get("canFocus",true):
+			message = "会话没有可用链接"
+			until = Time.get_ticks_msec()+2400
+			return
+		feed.pending_focus = seat.id
+		feed.revision = seat.get("revision","")
 		message = "正在定位…"
 		until = Time.get_ticks_msec()+3000
 
 func poll(study, now: int) -> void:
-	if worker.is_started():
-		if worker.is_alive():
-			return
-		var data: Dictionary = worker.wait_to_finish()
-		if not pending_focus.is_empty() and focusing:
-			pending_focus = ""
-			focusing = false
-			message = "已定位" if data.get("ok") else "定位失败"
-			if data.get("revealed",true) == false:
-				message = "标签已切换，请打开 Orca"
-			until = now+2400
-			next_poll = now
-		elif data.get("ok") and data.get("seats") is Array:
-			accept(study,data.seats)
-			checks += 1
-			next_poll = now+2500
-		else:
-			online = false
-			until = 0
-			pending_focus = ""
-			next_poll = now+5000
-	if now >= next_poll or not pending_focus.is_empty():
-		if not pending_focus.is_empty() and not rows.any(func(s): return s.id == pending_focus and s.linked):
-			message = "会话已变更"
-			until = now+2400
-			pending_focus = ""
-			return
-		focusing = not pending_focus.is_empty()
-		if worker.start(request.bind(pending_focus,fixture,controls != null and controls.summaries)) != OK:
-			online = false
-			until = 0
-			pending_focus = ""
-			next_poll = now+5000
-
-var focusing := false
+	var result := feed.poll(now,rows,controls != null and controls.summaries)
+	if result.has("seats"):
+		accept(study,result.seats)
+		checks += 1
+	elif result.has("failure"):
+		online = false
+		until = 0
+	elif result.has("changed"):
+		message = "会话已变更"
+		until = now+2400
+	elif result.has("focus"):
+		var reply: Dictionary = result.focus
+		message = "已定位" if reply.get("ok") else "定位失败"
+		if reply.get("ok") and reply.has("url") and OS.shell_open(reply.url) == OK:
+			message = "已打开会话链接"
+		elif reply.get("ok") and reply.has("clipboardText"):
+			DisplayServer.clipboard_set(reply.clipboardText)
+			message = "已复制恢复命令"
+		elif reply.has("url"):
+			message = "定位失败"
+		elif reply.get("background"):
+			message = "请查看应用窗口" if reply.get("windowOnly") else "已定位，请查看应用窗口"
+		elif reply.get("windowOnly"):
+			message = "已打开应用，请选择会话"
+		elif reply.get("revealed",true) == false:
+			message = "标签已切换，请打开 Orca"
+		until = now+2400
 
 func tick(study, dt: float) -> void:
 	var now := Time.get_ticks_msec()
@@ -602,10 +636,10 @@ func tick(study, dt: float) -> void:
 	if filtered_empty:
 		text = ""
 	elif not online:
-		text = Ui.text("连接中…" if next_poll == 0 else "已离线")
+		text = feed.offline_text()
 	elif rows.is_empty():
 		text = Ui.text("暂无会话")
-	elif now < until or not pending_focus.is_empty():
+	elif now < until or not feed.pending_focus.is_empty():
 		text = Ui.text(message)
 		hovered = visible_rows.find_custom(func(s): return s.id == notice_id)
 	elif hovered >= 0:

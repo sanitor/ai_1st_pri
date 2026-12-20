@@ -33,13 +33,13 @@ func run(study, live, path: String) -> void:
 		var x := right if i < limit else .25
 		event.position = Vector2(size.x*x,(i%limit)*study.overlay.row_step+study.overlay.seat_height*.32)
 		live.click(study,event)
-		assert(live.pending_focus == str(i),"Wrong terminal for seat %d"%i)
-		live.pending_focus = ""
+		assert(live.feed.pending_focus == str(i),"Wrong terminal for seat %d"%i)
+		live.feed.pending_focus = ""
 		if i >= limit:
 			event.shift_pressed = true
 			live.click(study,event)
 			event.shift_pressed = false
-			assert(live.pending_focus.is_empty())
+			assert(live.feed.pending_focus.is_empty())
 	live.until = 0
 	for frame in 5:
 		live.tick(study,1./30.)
@@ -62,7 +62,7 @@ func run(study, live, path: String) -> void:
 	assert(live.poses == saved and live.visible_rows[0].id == "0")
 	live.online = false
 	live.click(study,event)
-	assert(live.pending_focus.is_empty())
+	assert(live.feed.pending_focus.is_empty())
 	live.online = true
 	event.button_index = MOUSE_BUTTON_MIDDLE
 	if expanded:
@@ -88,7 +88,7 @@ func run(study, live, path: String) -> void:
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.position = Vector2(study.root.size.x*.5,(live.visible_rows.size()-1)*study.overlay.row_step+study.overlay.seat_height*.32)
 	live.click(study,event)
-	assert(live.pending_focus.is_empty())
+	assert(live.feed.pending_focus.is_empty())
 	if not expanded:
 		study.overlay.zoom(-3)
 		live.tick(study,1./30.)
@@ -116,7 +116,7 @@ func run(study, live, path: String) -> void:
 	live.accept(study,[seats.back()])
 	event.button_index = MOUSE_BUTTON_MIDDLE
 	live.click(study,event)
-	assert(live.pending_focus.is_empty())
+	assert(live.feed.pending_focus.is_empty())
 	live.accept(study,[])
 	live.tick(study,1./30.)
 	assert(live.visible_rows.is_empty() and live.page == 0)

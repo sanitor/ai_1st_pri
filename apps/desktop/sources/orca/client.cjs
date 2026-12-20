@@ -1,12 +1,36 @@
 const {execFile}=require('node:child_process')
 const {createHash}=require('node:crypto')
+const {statSync}=require('node:fs')
+const {win32}=require('node:path')
 const exec=require('node:util').promisify(execFile)
-async function orca(...args){
-  const {stdout}=await exec('orca',[...args,'--json'],{windowsHide:true,timeout:10000,maxBuffer:16*1024*1024})
+// Explorer does not inherit the PATH Orca adds to its own terminals. Resolve
+// again on every attempt, including when Orca was installed after startup.
+function windowsCli(env, isFile=file=>statSync(file,{throwIfNoEntry:false})?.isFile()){
+  const dirs=(env.PATH||env.Path||'').split(';').map(dir=>dir.trim().replace(/^"(.*)"$/,'$1'))
+  const user=env.LOCALAPPDATA && win32.join(env.LOCALAPPDATA,'Programs')
+  for(const base of [user,env.ProgramFiles,env.ProgramW6432]){
+    if(base)dirs.push(win32.join(base,'Orca','resources','bin'))
+  }
+  for(const dir of dirs){
+    // Never search the current directory or run the Electron GUI as the CLI.
+    if(!win32.isAbsolute(dir)||win32.parse(dir).root.length===1)continue
+    const candidate=win32.join(dir,'orca.exe')
+    try{
+      if(!isFile(candidate))continue
+      const bundled=win32.join(dir,'resources','bin','orca.exe')
+      return isFile(bundled)?bundled:candidate
+    }catch{ /* An inaccessible PATH entry must not block the next one. */ }
+  }
+  throw Object.assign(Error('Orca CLI not found'),{code:'ORCA_CLI_MISSING'})
+}
+async function execute(signal,...args){
+  const cli=process.platform==='win32'?windowsCli(process.env):'orca'
+  const {stdout}=await exec(cli,[...args,'--json'],{signal,windowsHide:true,timeout:10000,maxBuffer:16*1024*1024})
   const data=JSON.parse(stdout)
   if(!data.ok||!data.result)throw Error('Orca unavailable')
   return data.result
 }
+const orca=execute.bind(null,undefined)
 function state(a){
   if(a.interrupted)return 'failed'
   switch(a.state){
@@ -59,4 +83,4 @@ async function focus(id,load=snapshot,run=orca){
   }
   return false
 }
-module.exports={combine,focus,snapshot}
+module.exports={combine,focus,snapshot,windowsCli,execute}

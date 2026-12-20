@@ -61,7 +61,7 @@ static class Launcher {
         bool check = args.Length == 1 && args[0] == "--check";
         try {
             string node = Path.Combine(Home,"node.exe");
-            if (!File.Exists(node)) throw new FileNotFoundException("Extract the entire ZIP before starting AI 1st Pri.");
+            if (!File.Exists(node)) throw new FileNotFoundException("Extract the entire ZIP before starting AI First Pri.");
             string options = check ? "--headless --quit-after 240 " : Render + Adapter() + "--resolution 136x180 ";
             options += "-s study.gd -- --perspective --lod auto --blue ";
             if (check) options += "--check";
@@ -78,7 +78,7 @@ static class Launcher {
                 return child.ExitCode == 0 && log.Contains("PASS LOD:") && log.Contains("PASS 144 poses") ? 0 : 1;
             }
         } catch (Exception ex) {
-            if (!check) MessageBox.Show(ex.Message, "AI 1st Pri. 3D");
+            if (!check) MessageBox.Show(ex.Message, "AI First Pri");
             return 1;
         }
     }

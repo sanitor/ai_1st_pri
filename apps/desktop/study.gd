@@ -365,7 +365,7 @@ func start() -> void:
 		if levels.size() > 1:
 			resize_lod()
 		if args.has("--orca-node") or args.has("--orca-replay") or args.has("--classroom-demo"):
-			live = preload("res://orca_live.gd").new()
+			live = preload("res://classroom_live.gd").new()
 			live.setup(self,args)
 			if live.replay:
 				var replay = preload("res://project_replay.gd") if live.projects else preload("res://orca_replay.gd")
@@ -376,7 +376,7 @@ func start() -> void:
 		if live and live.demo and args.has("--demo-check"):
 			await live.demo.check(self,live)
 			return
-		if live and not live.fixture.is_empty():
+		if live and not live.feed.fixture.is_empty():
 			await preload("res://orca_integration.gd").new().run(self,live)
 			return
 		if overlay and args.has("--profile-overlay"):

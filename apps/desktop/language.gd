@@ -12,7 +12,20 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
-	"AI 一小":"AI 1st Pri.", "AI 一小 · 教室设置":"AI 1st Pri. · Settings", "教室设置":"Classroom", "教室设置 · 演示":"Classroom · Demo",
+	"请查看应用窗口":"Check the app window", "已定位，请查看应用窗口":"Located. Check the app window.",
+	"请启动桌面应用":"Start the desktop app", "已打开应用，请选择会话":"App opened. Select a chat.",
+	"本地会话 · 无桌面端时点击复制恢复命令。":"Local · Click to open or copy a resume command.",
+	"已复制恢复命令":"Resume command copied", "未找到本地会话索引":"Local session index not found",
+	"来源 · ":"Source · ", "（实验）":" (Beta)", "已连接":"Connected", "演示模式 · 未连接真实项目":"Demo · No live projects",
+	"已连接 · %s（已测 %s）":"Connected · %s (tested %s)", "未找到 %s CLI，正在重试":"%s CLI not found. Retrying…",
+	"请在设置中添加项目目录":"Add a folder in Settings", "版本不兼容，正在重试":"Unsupported version. Retrying…",
+	"启用 Orca CLI 后自动连接。":"Enable the Orca CLI to connect automatically.",
+	"启动 T3 Code 桌面版，添加项目目录。":"Open T3 Code and add a project folder.",
+	"连接桌面版，点击前置 ThinkRail 窗口。":"Connect to the desktop app. Click to show it.",
+	"添加目录":"Add folder", "添加项目目录":"Add project folder", "暂无目录":"No folders", "移除目录":"Remove folder",
+	"已打开会话链接":"Link opened", "会话没有可用链接":"No link available",
+	"已离线，正在重试":"Offline. Retrying…",
+	"AI 一小":"AI First Pri", "AI 一小 · 教室设置":"AI First Pri · Settings", "教室设置":"Classroom", "教室设置 · 演示":"Classroom · Demo",
 	"项目服装 · ":"Uniform · ", "暂无项目":"No project", "暂无成员":"No student",
 	"编辑这位同学的造型  ›":"Edit student appearance  ›", "仅显示需关注":"Needs attention only",
 	"悬停任务摘录":"Task excerpts on hover", "开":"On", "关":"Off", "大小  %d%%":"Zoom  %d%%",

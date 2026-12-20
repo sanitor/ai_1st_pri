@@ -13,12 +13,19 @@ SOURCES = ("build.py", "export.py", "shirt.py", "requirements.txt")
 
 
 def build_reveal(folder):
-    helper = folder / "RevealOrca.exe"
-    source = HERE / "RevealOrca.cs"
+    build_window_helper(folder / "RevealOrca.exe", HERE / "RevealOrca.cs")
+    build_window_helper(folder / "ThinkRailDesktop.exe", HERE / "sources/thinkrail/Desktop.cs")
+
+
+def build_window_helper(helper, source):
     if not helper.exists() or helper.stat().st_mtime_ns < source.stat().st_mtime_ns:
-        folder.mkdir(exist_ok=True, parents=True)
+        helper.parent.mkdir(exist_ok=True, parents=True)
         csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-        subprocess.run([csc, "/nologo", "/target:winexe", "/optimize+", f"/out:{helper}", source], check=True)
+        refs = []
+        if helper.name == "ThinkRailDesktop.exe":
+            refs = [f"/reference:{csc.parent / 'WPF' / (lib + '.dll')}"
+                    for lib in ("UIAutomationTypes", "UIAutomationClient", "WindowsBase")]
+        subprocess.run([csc, "/nologo", "/target:winexe", "/optimize+", *refs, f"/out:{helper}", source], check=True)
 
 
 def engine_path():
@@ -273,8 +280,8 @@ def main():
             if args.demo_check:
                 markers = ["PASS offline classroom:", "PASS portrait editor:"]
             if args.orca_integration:
-                markers = ["PASS isolated Orca:"]
-            result = subprocess.run(command + ["--quit-after", "450"] + study,
+                markers = ["PASS cold start:", "PASS isolated Orca:"]
+            result = subprocess.run(command + ["--quit-after", "900" if args.orca_integration else "450"] + study,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, encoding="utf-8", errors="replace", timeout=100)
             print(result.stdout,end="")

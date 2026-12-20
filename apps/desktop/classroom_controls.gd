@@ -17,7 +17,12 @@ var desired := Vector2i.ZERO
 var project_caption: Label
 var member_caption: Label
 var outfit_labels := []
-const SIZE := Vector2i(348,532)
+const SIZE := Vector2i(348,638)
+var feed: RefCounted
+var folder_index := 0
+var source_caption: Label
+var connection: Label
+var hint: Label
 const DesktopPopup := preload("res://desktop_popup.gd")
 var pages := Rect2()
 var empty := Rect2()
@@ -59,6 +64,12 @@ func setup(root: Window, face: Font) -> void:
 	panel.add_child(page)
 	page.size = SIZE
 	page.add_theme_stylebox_override("panel",box(PAPER,20,2))
+	source_caption = caption("")
+	connection = caption("")
+	hint = caption("")
+	for item in [source_caption,connection,hint]:
+		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		item.clip_text = true
 	heading = caption("教室设置")
 	note = caption("")
 	project_caption = caption("")
@@ -69,7 +80,7 @@ func setup(root: Window, face: Font) -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_bar = DesktopPopup.add_title_bar(panel,page)
 	title_bar.size = Vector2(218,48)
-	var keys := ["language","close","filter","summaries","portrait","minus","reset","plus","prev","next",
+	var keys := ["source_prev","source_next","folder_add","folder_next","folder_remove","language","close","filter","summaries","portrait","minus","reset","plus","prev","next",
 		"project_prev","project_next","member_prev","member_next"]
 	var palette := preload("res://project_rows.gd").PALETTES
 	for part in palette.size():
@@ -136,21 +147,60 @@ func show_page(canvas: Vector2i, extent: Vector2i, root: Window) -> void:
 	else:
 		DesktopPopup.show_centered(panel,root)
 
+func layout_source(online: bool) -> void:
+	var spec: Dictionary = feed.spec()
+	source_caption.text = Ui.text("来源 · ")+spec.label
+	if spec.get("experimental",false):
+		source_caption.text += Ui.text("（实验）")
+	place(source_caption,Rect2(55,51,238,33),16,1.)
+	for key in ["source_prev","source_next"]:
+		var button: Button = buttons[key]
+		button.text = "‹" if key == "source_prev" else "›"
+		button.disabled = is_demo or feed.catalog.size() < 2
+		place(button,Rect2(16 if key == "source_prev" else 298,51,34,33),20,1.)
+	connection.text = Ui.text("已连接") if online else feed.offline_text()
+	if is_demo:
+		connection.text = Ui.text("演示模式 · 未连接真实项目")
+	elif online and not feed.warning.is_empty():
+		connection.text = Ui.text("已连接 · %s（已测 %s）") % [feed.warning,spec.version]
+	place(connection,Rect2(12,85,324,26),14,1.)
+	var can_edit: bool = spec.get("folders",false) and not is_demo
+	hint.visible = not can_edit
+	hint.text = Ui.text(spec.help) if not is_demo else ""
+	place(hint,Rect2(12,113,324,31),13,1.)
+	for key in ["folder_add","folder_next","folder_remove"]:
+		buttons[key].visible = can_edit
+	if can_edit:
+		var count: int = feed.folders.size()
+		buttons.folder_add.text = Ui.text("添加目录")
+		buttons.folder_add.tooltip_text = Ui.text(spec.help)
+		buttons.folder_remove.text = "−"
+		buttons.folder_remove.tooltip_text = Ui.text("移除目录")
+		buttons.folder_remove.disabled = count == 0
+		buttons.folder_next.disabled = count < 2
+		var path: String = feed.folders[folder_index%count] if count else ""
+		buttons.folder_next.text = ("%d/%d  "%[folder_index%count+1,count]+path.get_file()) if count else Ui.text("暂无目录")
+		buttons.folder_next.clip_text = true
+		buttons.folder_next.tooltip_text = path
+		place(buttons.folder_add,Rect2(16,114,100,32),14,1.)
+		place(buttons.folder_next,Rect2(122,114,169,32),14,1.)
+		place(buttons.folder_remove,Rect2(298,114,34,32),18,1.)
+
 func layout_options(projects, seat: Dictionary, colors: Array) -> void:
 	var available := not seat.is_empty()
 	var members: Array = projects.groups[seat.projectId] if available else []
 	project_caption.text = Ui.text("项目服装 · ")+str(seat.projectName) if available else Ui.text("暂无项目")
 	member_caption.text = "%d/%d  %s · %s"%[members.find(seat)+1,members.size(),seat.agent,seat.workspace] if available else Ui.text("暂无成员")
-	place(project_caption,Rect2(55,264,238,34),17,1.)
-	place(member_caption,Rect2(55,432,238,33),15,1.)
+	place(project_caption,Rect2(55,370,238,34),17,1.)
+	place(member_caption,Rect2(55,538,238,33),15,1.)
 	for name in ["project","member"]:
 		for side in ["prev","next"]:
 			var button: Button = buttons[name+"_"+side]
 			button.text = "‹" if side == "prev" else "›"
 			button.disabled = (projects.groups.size() if name == "project" else members.size()) <= 1
-			place(button,Rect2(16 if side == "prev" else 298,264 if name == "project" else 432,34,33),20,1.)
+			place(button,Rect2(16 if side == "prev" else 298,370 if name == "project" else 538,34,33),20,1.)
 	for part in projects.PALETTES.size():
-		var y: int = 307+part*40
+		var y: int = 413+part*40
 		outfit_labels[part].text = Ui.text(projects.PARTS[part])
 		place(outfit_labels[part],Rect2(21,y,54,33),15,1.)
 		for i in projects.PALETTES[part].size():
@@ -169,7 +219,7 @@ func layout_options(projects, seat: Dictionary, colors: Array) -> void:
 			place(button,Rect2(69+i*38,y,32,32),16,1.)
 	buttons.portrait.text = Ui.text("编辑这位同学的造型  ›")
 	buttons.portrait.disabled = not available
-	place(buttons.portrait,Rect2(16,477,316,38),16,1.)
+	place(buttons.portrait,Rect2(16,583,316,38),16,1.)
 
 func layout_tools(width: int, stride: int, height: int, page_count: int) -> void:
 	# Keep controls against the upper right edge as members expand to the left.
@@ -186,7 +236,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	alert = projects.other_page_attention and online
 	var seat: Dictionary = projects.selected() if panel.visible and page.visible else {}
 	var colors: Array = projects.outfit(seat.projectId,default_blue) if not seat.is_empty() else []
-	var snapshot := [Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
+	var snapshot := [online,is_demo,feed.source,feed.reason,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
 		projects.groups[seat.projectId].map(func(s): return s.id) if not seat.is_empty() else [],root.size,root.position,overlay.last_area,overlay.last_dpi,overlay.logical_height,
 		projects.page,projects.page_count,projects.attention_only,summaries,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
 	if state == snapshot:
@@ -213,28 +263,29 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	place(buttons.language,Rect2(218,10,74,32),14,1.)
 	buttons.close.text = "×"
 	place(buttons.close,Rect2(300,10,32,32),19,1.)
+	layout_source(online)
 	buttons.filter.text = Ui.text("仅显示需关注")+"     "+Ui.text("开" if projects.attention_only else "关")
 	buttons.summaries.text = Ui.text("悬停任务摘录")+"     "+Ui.text("开" if summaries else "关")
 	for key in ["filter","summaries"]:
 		var on: bool = projects.attention_only if key == "filter" else summaries
 		buttons[key].add_theme_stylebox_override("normal",box(ALERT if on else Color("ffe6b4"),12))
-		place(buttons[key],Rect2(16,51 if key == "filter" else 95,316,36),16,1.)
+		place(buttons[key],Rect2(16,157 if key == "filter" else 201,316,36),16,1.)
 	buttons.minus.text = "−"
 	buttons.reset.text = Ui.text("大小  %d%%")%roundi(overlay.logical_height/1.8)
 	buttons.plus.text = "+"
 	buttons.minus.disabled = overlay.logical_height <= 90
 	buttons.plus.disabled = overlay.logical_height >= 320
-	place(buttons.minus,Rect2(16,139,46,33),18,1.)
-	place(buttons.reset,Rect2(70,139,208,33),15,1.)
-	place(buttons.plus,Rect2(286,139,46,33),18,1.)
+	place(buttons.minus,Rect2(16,245,46,33),18,1.)
+	place(buttons.reset,Rect2(70,245,208,33),15,1.)
+	place(buttons.plus,Rect2(286,245,46,33),18,1.)
 	buttons.prev.text = Ui.text("上一页")
 	buttons.next.text = Ui.text("下一页")+(" !" if alert else "")
 	for key in ["prev","next"]:
 		buttons[key].disabled = projects.page_count == 1
-		place(buttons[key],Rect2(16 if key == "prev" else 178,180,154,32),14,1.)
+		place(buttons[key],Rect2(16 if key == "prev" else 178,286,154,32),14,1.)
 	note.text = Ui.text("%d / %d 个项目     第 %d / %d 页")%[projects.project_ids.size(),projects.groups.size(),projects.page+1,projects.page_count]
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	place(note,Rect2(12,217,324,29),14,1.)
+	place(note,Rect2(12,323,324,29),14,1.)
 	layout_options(projects,seat,colors)
 
 func badge(rect: Rect2, text: String, hot: bool) -> void:

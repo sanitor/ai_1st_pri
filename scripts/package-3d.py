@@ -1,4 +1,4 @@
-"""Build and smoke-test the portable 3D Windows x64 ZIP. Run with Python 3.11."""
+"""Build and smoke-test the portable Windows x64 ZIP. Run with Python 3.11."""
 import argparse
 import ctypes
 import struct
@@ -92,8 +92,9 @@ def stage(folder, template, node_zip, version, editor):
         for src in APP.glob(pattern):
             shutil.copy2(src, runtime)
     for name in ("project.godot", "classroom.svg", "lod5000.bin", "lod15000.bin",
-                 "orca_bridge.cjs", "orca_client.cjs", "seat_summary.cjs"):
+                 "seat_summary.cjs"):
         shutil.copy2(APP / name, runtime)
+    shutil.copytree(APP / "sources", runtime / "sources", ignore=shutil.ignore_patterns("*.cs"))
     sys.path.insert(0, str(APP))
     from run import build_reveal
     build_reveal(runtime / ".godot")
@@ -108,7 +109,9 @@ def stage(folder, template, node_zip, version, editor):
         (runtime / "node.exe").write_bytes(z.read(f"{NODE}/node.exe"))
         (folder / "LICENSE-Node.txt").write_bytes(z.read(f"{NODE}/LICENSE"))
     shutil.copy2(ROOT / "LICENSE", folder / "LICENSE.txt")
-    shutil.copy2(APP / "WINDOWS.txt", folder / "README.txt")
+    (folder / "README.txt").write_text(
+        (APP / "WINDOWS.txt").read_text(encoding="utf8").replace("@VERSION@", version), encoding="utf-8-sig")
+    shutil.copy2(ROOT / "VERSION", folder / "VERSION")
     notices = runtime / "notices.gd"
     notices.write_text("""extends SceneTree
 func _initialize():
@@ -131,8 +134,10 @@ func _initialize():
     csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     metadata = folder / "version.cs"
     metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{version}.0")]\n'
-                        '[assembly: System.Reflection.AssemblyProduct("AI 1st Pri. 3D")]\n', encoding="utf8")
-    run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:AI-1st-Pri.exe", f"/win32icon:{icon}",
+                        f'[assembly: System.Reflection.AssemblyFileVersion("{version}.0")]\n'
+                        '[assembly: System.Reflection.AssemblyTitle("AI First Pri")]\n'
+                        '[assembly: System.Reflection.AssemblyProduct("AI First Pri")]\n', encoding="utf8")
+    run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:AI First Pri.exe", f"/win32icon:{icon}",
          APP / "Launcher.cs", metadata], folder)
     metadata.unlink()
 
@@ -144,8 +149,9 @@ def main():
     args = parser.parse_args()
     if sys.platform != "win32":
         sys.exit("Windows x64 required")
-    spec = (ROOT / "apps/legacy/pubspec.yaml").read_text(encoding="utf8")
-    version = re.search(r"^version: (\d+\.\d+\.\d+)\+\d+$", spec, re.M)[1]
+    version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        sys.exit("VERSION must contain MAJOR.MINOR.PATCH")
     if args.tag and args.tag != "v" + version:
         sys.exit(f"Expected v{version}")
     CACHE.mkdir(exist_ok=True, parents=True)
@@ -164,8 +170,8 @@ def main():
     run(["node", "lod.mjs"], APP)
     markers = ("PASS LOD:", "PASS 144 poses", "PASS wardrobe:", "PASS neck:")
     run([editor, *CHECK], APP, markers)
-    name = f"AI-1st-Pri-3D-v{version}-Windows-x64.zip"
-    with tempfile.TemporaryDirectory(prefix="AI 3D ", dir=DIST) as work:
+    name = f"AI-First-Pri-v{version}-Windows-x64.zip"
+    with tempfile.TemporaryDirectory(prefix="AI First Pri ", dir=DIST) as work:
         folder = Path(work) / "stage"
         stage(folder, template, node_zip, version, editor)
         archive = Path(work) / name
@@ -177,15 +183,17 @@ def main():
         with ZipFile(archive) as z:
             z.extractall(extracted)
         runtime = extracted / "runtime"
+        if not (runtime / ".godot/ThinkRailDesktop.exe").is_file():
+            sys.exit("Missing ThinkRail desktop helper")
         if not (runtime / ".godot/RevealOrca.exe").is_file():
             sys.exit("Missing Orca window helper")
-        run([runtime / "node.exe", "-e", "require('./orca_bridge.cjs');require('./seat_summary.cjs')"], runtime)
+        run([runtime / "node.exe", "-e", "const {plugin}=require('./sources/host.cjs');for(const s of require('./sources/catalog.json'))if(typeof plugin(s.id).create!=='function')process.exit(1)"], runtime)
         run([runtime / "godot.exe", *CHECK], runtime, markers)
-        run([extracted / "AI-1st-Pri.exe", "--check"], ROOT)
+        run([extracted / "AI First Pri.exe", "--check"], ROOT)
         archive.replace(DIST / name)
     line = f"{digest(DIST / name)}  {name}"
     (DIST / (name + ".sha256")).write_text(line + "\n", encoding="ascii")
-    print("PASS extracted 3D Windows package", line)
+    print("PASS extracted Windows package", line)
 
 
 if __name__ == "__main__":

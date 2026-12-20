@@ -1,5 +1,5 @@
 // One request per child process. No HTTP listener or handles. Excerpts require explicit opt-in.
-const {snapshot,focus}=require('./orca_client.cjs')
+const {snapshot,focus,execute}=require('./client.cjs')
 
 function seat({projectId,projectName,view:{id,workspace,agent,state,attention,linked}}){
   const mode=!linked?'wait':state==='failed'?'error':state==='working'?'write':
@@ -8,7 +8,7 @@ function seat({projectId,projectName,view:{id,workspace,agent,state,attention,li
 }
 
 async function revealOrca(){
-  const helper=require('node:path').join(__dirname,'.godot','RevealOrca.exe')
+  const helper=require('node:path').join(__dirname,'../../.godot','RevealOrca.exe')
   const exec=require('node:util').promisify(require('node:child_process').execFile)
   await exec(helper,[],{windowsHide:true,timeout:3000})
 }
@@ -23,7 +23,7 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca){
     }
     return {ok}
   }
-  const describe=summaries?require('./seat_summary.cjs').excerpt:undefined
+  const describe=summaries?require('../../seat_summary.cjs').excerpt:undefined
   const rows=await snapshot(run,describe)
   return {ok:true,seats:Array.from(rows.values(),row=>{
     const result=seat(row)
@@ -31,9 +31,23 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca){
     return result
   })}
 }
-if(require.main===module){
-  const summaries=process.argv[2]==='--summaries'
-  request(summaries?undefined:process.argv[2],undefined,summaries).then(data=>console.log(JSON.stringify(data)))
-    .catch(()=>console.log('{"ok":false}'))
+
+function create({signal,checkVersion}){
+  const run=execute.bind(null,signal)
+  async function ready(){
+    const {runtime}=await run('status')
+    if(!runtime?.reachable)throw Error('offline')
+    checkVersion(runtime.appVersion)
+  }
+  return {
+    async snapshot(summaries){
+      await ready()
+      return (await request(undefined,run,summaries)).seats
+    },
+    async focus(id){
+      await ready()
+      return request(id,run,false,revealOrca)
+    }
+  }
 }
-module.exports={seat,request}
+module.exports={create,seat,request}

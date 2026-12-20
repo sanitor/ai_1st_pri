@@ -1,10 +1,12 @@
-# AI 一小 3D · Windows x64
+# AI First Pri · AI 一小 · Windows x64
 
-发布包内置 Godot 4.5.1 运行时、Node.js 和 15,000 / 5,000 两档模型。完整解压后运行 `AI-1st-Pri.exe`。需要支持 Vulkan 的显卡和已启用的 Orca CLI。使用 `AI-1st-Pri.exe --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing-macos.md)。
+发布包内置 Godot 4.5.1 运行时、Node.js 24 和 15,000 / 5,000 两档模型。完整解压后运行 `AI First Pri.exe`。需要支持 Vulkan 的显卡。默认连接 Orca，也可在设置中切换至 T3 Code、ThinkRail 或本地 Codex。详见[来源设置和插件接口](../../docs/orchestrators.md)。使用 `& ".\AI First Pri.exe" --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing.md)。
+
+源码版可以先开 AI 一小，稍后再启动 Orca。每次连接失败后等待 5 秒重试。Windows 先查找进程 PATH，再查找当前用户和系统的常规安装目录。若显示「未找到 Orca CLI」，检查安装目录下的 `resources\bin\orca.exe`。自定义安装可以将该目录加入用户 PATH 后重新启动 AI 一小。仅在 Orca 内置终端运行 `orca` 成功，无法证明从资源管理器启动的程序也能找到它。
 
 ## 从源码运行
 
-在仓库根目录用 PowerShell 执行。安装 Python 3.11 x64、Node.js 和 Godot 4.5.1 Standard，将 `GODOT` 指向控制台版可执行文件，或将两个 Godot EXE 解压到仓库根目录的 `.tools`。
+在仓库根目录用 PowerShell 执行。安装 Python 3.11 x64、Node.js 24 和 Godot 4.5.1 Standard，将 `GODOT` 指向控制台版可执行文件，或将两个 Godot EXE 解压到仓库根目录的 `.tools`。
 
 ```powershell
 cd apps/desktop
@@ -81,7 +83,7 @@ npm ci --ignore-scripts
 
 ## M7.10 Orca 实时角色
 
-Windows 本地实验。准备下文的 Godot、Python 和减面依赖，确保 Node 和 Orca CLI 在 PATH 中且 Orca 已启动。在本目录运行下列命令。
+Windows 本地实验。准备下文的 Godot、Python 和减面依赖，确保 Node 在 PATH 中并启用 Orca CLI。在本目录运行下列命令。
 
 ```powershell
 .\.venv\Scripts\python.exe run.py --orca --blue
@@ -89,7 +91,7 @@ Windows 本地实验。准备下文的 Godot、Python 和减面依赖，确保 N
 
 左键点角色定位终端，悬停显示序号、状态、工作区和 Agent 类型，滚轮调整大小，常规模式右键退出。项目模式右键编辑造型，Ctrl + 右键退出。布局与翻页见上表。保留原座位的相对顺序，每个角色独立维护动作进度。工作中写字，等待或阻塞时托腮，未读完成举笔亮灯，已读完成或空闲时休息，中断时出现乱线气泡。无唯一连接时托腮并禁用跳转。普通 `--overlay` 仍只播放本地动作。
 
-[实时控制器](orca_live.gd)在后台线程调用[本地桥接脚本](orca_bridge.cjs)，复用[Orca 快照与定位](orca_client.cjs)，不启动 HTTP 服务。完成后间隔 2.5 秒刷新，读取失败时保留角色、显示离线、禁止跳转并在 5 秒后重试。不保存会话正文，不向 Godot 传递终端句柄。只有在项目视图手动打开摘录时才传递简短文本。仅左键触发定位，执行前重新解析原座位。新旧回执均检查导航结果和返回的标识，失败后最多重新解析并再试一次。
+[实时控制器](classroom_live.gd)通过[后台轮询](session_feed.gd)调用[插件宿主](sources/host.cjs)，由 [Orca 插件](sources/orca/index.cjs)复用[快照与定位](sources/orca/client.cjs)，不启动 HTTP 服务。完成后间隔 2.5 秒刷新，读取失败时保留角色、显示离线、禁止跳转并在 5 秒后重试。不保存会话正文，不向 Godot 传递终端句柄。只有在项目视图手动打开摘录时才传递简短文本。仅左键触发定位，执行前重新解析原座位。新旧回执均检查导航结果和返回的标识，失败后最多重新解析并再试一次。
 
 ### 验证
 

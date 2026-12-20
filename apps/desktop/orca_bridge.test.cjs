@@ -1,12 +1,43 @@
 const assert=require('node:assert/strict')
 const test=require('node:test')
-const {combine,focus}=require('./orca_client.cjs')
-const {seat}=require('./orca_bridge.cjs')
+const {combine,focus,windowsCli}=require('./sources/orca/client.cjs')
+const {seat}=require('./sources/orca/index.cjs')
 const agent={paneKey:'tab:leaf',state:'working',prompt:'private'}
 const w={worktreeId:'w',agents:[agent]}
 const t={handle:'secret',worktreeId:'w',tabId:'tab',leafId:'leaf',connected:true}
 const snapshot=(work=w,terms=[t])=>combine([work],terms)
 const first=rows=>seat([...rows.values()][0])
+
+test('Explorer launch finds the installed CLI without Orca terminal environment',()=>{
+  const env={Path:'C:\\Windows\\System32',LOCALAPPDATA:'C:\\Users\\Test User\\AppData\\Local'}
+  const cli=env.LOCALAPPDATA+'\\Programs\\Orca\\resources\\bin\\orca.exe'
+  const files=new Set()
+  const lookup=()=>windowsCli(env,file=>files.has(file))
+  assert.throws(lookup,{code:'ORCA_CLI_MISSING'})
+  files.add(cli)
+  assert.equal(lookup(),cli)
+  assert.equal(windowsCli({...env},file=>files.has(file)),cli)
+  files.clear()
+  assert.throws(lookup,{code:'ORCA_CLI_MISSING'})
+})
+
+test('Windows CLI discovery handles custom PATH, GUI folder and system installation',()=>{
+  const env={PATH:';.;relative;C:bin;"D:\\Tools 中文";C:\\Orca',ProgramFiles:'C:\\Program Files'}
+  const custom='D:\\Tools 中文\\orca.exe'
+  const gui='C:\\Orca\\Orca.exe'
+  const bundled='C:\\Orca\\resources\\bin\\orca.exe'
+  const system='C:\\Program Files\\Orca\\resources\\bin\\orca.exe'
+  const files=new Set([custom,gui.toLowerCase(),bundled,system].map(s=>s.toLowerCase()))
+  const lookup=()=>windowsCli(env,file=>{
+    assert.match(file,/^[A-Z]:\\/)
+    return files.has(file.toLowerCase())
+  })
+  assert.equal(lookup(),custom)
+  files.delete(custom.toLowerCase())
+  assert.equal(lookup(),bundled)
+  files.delete(gui.toLowerCase())
+  assert.equal(lookup(),system)
+})
 
 test('project state into the five actions without exposing prompts or handles',()=>{
   for(const [state,unread,interrupted,mode] of [
@@ -56,7 +87,7 @@ test('group workspaces by repository identity with a scoped fallback',()=>{
 })
 
 test('summary is opt-in, local to the bridge and limited to uniquely linked seats',async()=>{
-  const {request}=require('./orca_bridge.cjs')
+  const {request}=require('./sources/orca/index.cjs')
   const work={...w,agents:[{...agent,taskTitle:'Finish layout',toolArguments:'secret arguments'}]}
   const run=async command=>command==='worktree'?{worktrees:[work]}:{terminals:[t]}
   const normal=await request(undefined,run)
@@ -84,7 +115,7 @@ test('keep the decision or caveat, not fenced code, URLs, tool data or control c
 })
 
 test('reveal Orca once, only after the selected agent tab is confirmed',async()=>{
-  const {request}=require('./orca_bridge.cjs')
+  const {request}=require('./sources/orca/index.cjs')
   const id=first(snapshot()).id
   const log=[]
   let receipt={focus:{navigated:true,handle:t.handle,worktreeId:w.worktreeId}}

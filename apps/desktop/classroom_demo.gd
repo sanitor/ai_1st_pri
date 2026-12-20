@@ -50,7 +50,7 @@ func check(study,live) -> void:
 	study.overlay.test_distance = 256
 	for frame in 12:
 		await RenderingServer.frame_post_draw
-	assert(live.projects.path.is_empty() and live.node_path.is_empty() and not live.worker.is_started())
+	assert(live.projects.path.is_empty() and live.feed.node_path.is_empty() and not live.feed.worker.is_started())
 	assert(live.projects.groups.size() == PROJECTS.size() and study.overlay.columns == 1)
 	var press := InputEventMouseButton.new()
 	press.pressed = true
@@ -66,12 +66,12 @@ func check(study,live) -> void:
 		var previous: String = live.visible_rows[0].mode
 		study.root.window_input.emit(press)
 		await RenderingServer.frame_post_draw
-		assert(live.visible_rows[0].mode != previous and live.pending_focus.is_empty())
+		assert(live.visible_rows[0].mode != previous and live.feed.pending_focus.is_empty())
 	assert(live.visible_rows[0].mode == initial)
 	live.control_action("summaries",study)
 	assert(live.visible_rows[0].has("summary"))
 	live.control_action("summaries",study)
-	assert(not live.visible_rows[0].has("summary") and not live.worker.is_started())
+	assert(not live.visible_rows[0].has("summary") and not live.feed.worker.is_started())
 	await check_editor(study,live,press)
 	print("PASS offline classroom: expansion, five states, local excerpts, no preferences or terminal calls")
 	study.quit()

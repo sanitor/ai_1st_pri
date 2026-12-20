@@ -1,7 +1,7 @@
 const http=require('node:http')
 const {readFile}=require('node:fs/promises')
 const {join}=require('node:path')
-const {combine,focus,snapshot}=require('../../apps/desktop/orca_client.cjs')
+const {combine,focus,snapshot}=require('../../apps/desktop/sources/orca/client.cjs')
 const port=8766
 const host='127.0.0.1:'+port
 const origin='http://'+host

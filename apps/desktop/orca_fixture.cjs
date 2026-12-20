@@ -1,6 +1,6 @@
 // Standalone integration test child. Every CLI operation is supplied in memory.
-const {request}=require('./orca_bridge.cjs')
-const [scenario,id]=process.argv.slice(2)
+const {request}=require('./sources/orca/index.cjs')
+let scenario
 let loads=0
 async function simulate(command,verb,...args){
   if(scenario==='offline')throw Error('fixture disconnected')
@@ -23,5 +23,7 @@ async function simulate(command,verb,...args){
   }
   throw Error('unexpected command')
 }
-request(id,simulate).then(data=>console.log(JSON.stringify(data)))
-  .catch(()=>console.log('{"ok":false}'))
+require('./sources/host.cjs').serve(input=>{
+  scenario=input.fixture
+  return request(input.focus||undefined,simulate,input.summaries)
+})
