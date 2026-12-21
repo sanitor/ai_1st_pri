@@ -15,14 +15,23 @@ var text := ""
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var regular := SystemFont.new()
-	regular.font_names = PackedStringArray(["Arial","Segoe UI","PingFang SC","Microsoft YaHei UI"])
+	regular.font_names = PackedStringArray(["Arial","Segoe UI"])
 	var bold := SystemFont.new()
-	bold.font_names = PackedStringArray(["Arial Rounded MT Bold","Arial","Segoe UI","PingFang SC","Microsoft YaHei UI"])
+	bold.font_names = PackedStringArray(["Arial Rounded MT Bold","Arial","Segoe UI"])
 	bold.font_weight = 700
+	# Some macOS images list PingFang without installing its font data.
+	# Let Godot select the fallback when the collection is unavailable.
+	var families := PackedStringArray(["Microsoft YaHei UI","YouYuan","幼圆"])
+	if OS.get_name() == "macOS":
+		var path := OS.get_system_font_path("PingFang SC",700)
+		var file := FileAccess.open(path,FileAccess.READ) if not path.is_empty() else null
+		if file and file.get_buffer(4).get_string_from_ascii() == "ttcf":
+			families.insert(0,"PingFang SC")
 	var chinese := SystemFont.new()
-	chinese.font_names = PackedStringArray(["PingFang SC","Microsoft YaHei UI","YouYuan","幼圆"])
 	chinese.font_weight = 700
+	chinese.font_names = families
 	bold.fallbacks = [chinese]
+
 	# Other windows borrow the original classroom typeface from this control.
 	var classroom := SystemFont.new()
 	classroom.font_weight = 700
