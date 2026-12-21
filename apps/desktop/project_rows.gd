@@ -252,12 +252,14 @@ func layout(study, online: bool) -> void:
 		if cell.x == 0:
 			var sign: Board = signs[cell.y]
 			var prefix := Ui.text("收起 ") if expanded == seat.projectId else ("▸ " if groups[seat.projectId].size()>1 else "")
-			sign.display(prefix+str(seat.projectName))
-			sign.follow(student,study.camera)
+			var compact := prefix.strip_edges() if expanded == seat.projectId else str(seat.projectName)
+			sign.display(prefix+str(seat.projectName),false,compact)
+			sign.follow(student,study.camera,study.overlay.ui_scale())
 		elif cell.x == 1 and member_pages > 1:
 			var alert := online and hidden_attention
-			pager.display(("!  " if alert else "")+"%d/%d  ›"%[member_page+1,member_pages],alert)
-			pager.follow(student,study.camera)
+			var count := "%d/%d"%[member_page+1,member_pages]
+			pager.display(("!  " if alert else "")+count+"  ›",alert,count)
+			pager.follow(student,study.camera,study.overlay.ui_scale())
 
 func turn(member: bool, direction := 1) -> bool:
 	if member and not expanded.is_empty():

@@ -22,6 +22,7 @@ function present(row, summaries) {
   if (!['idle','wait','write','error','done'].includes(mode) ||
       [linked,attention,canFocus].some(x=>typeof x!=='boolean')) throw Error('Invalid session')
   const view = {id,projectId,projectName,agent,workspace,mode,linked,attention,canFocus,revision}
+  if (summaries && linked && row.reply) view.reply = row.reply
   if (summaries && linked && row.summary) view.summary = row.summary
   return view
 }

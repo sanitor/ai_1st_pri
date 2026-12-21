@@ -60,7 +60,7 @@ function combine(worktrees,terminals,describe){
       const projectId=createHash('sha256').update(JSON.stringify(key)).digest('hex')
       const row={view,handle,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'}
       // Excerpts stay outside the HTTP view and are opt-in for the desktop bridge.
-      if(describe&&handle)row.summary=describe(a)
+      if(describe&&handle)Object.assign(row,describe(a))
       rows.set(id,row)
     }
   }

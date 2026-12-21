@@ -28,7 +28,7 @@ const EN := {
 	"AI 一小":"AI First Pri", "AI 一小 · 教室设置":"AI First Pri · Settings", "教室设置":"Classroom", "教室设置 · 演示":"Classroom · Demo",
 	"项目服装 · ":"Uniform · ", "暂无项目":"No project", "暂无成员":"No student",
 	"编辑这位同学的造型  ›":"Edit student appearance  ›", "仅显示需关注":"Needs attention only",
-	"悬停任务摘录":"Task excerpts on hover", "开":"On", "关":"Off", "大小  %d%%":"Zoom  %d%%",
+	"最近回复":"Latest reply", "任务":"Task", "悬停任务摘录":"Task excerpts on hover", "开":"On", "关":"Off", "大小  %d%%":"Zoom  %d%%",
 	"上一页":"Previous", "下一页":"Next", "%d / %d 个项目     第 %d / %d 页":"Projects  %d / %d     Page  %d / %d",
 	"暂无待办 · 查看全部":"Show all", "收起 ":"Fold ", "  %d人待关注":"  ·  %d pending",
 	"上衣":"Shirt", "裤子":"Pants", "鞋子":"Shoes", "橄榄绿":"Olive", "浅蓝":"Blue", "砖红":"Brick",

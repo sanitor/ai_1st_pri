@@ -36,7 +36,7 @@ func refresh(study,live) -> void:
 		seat.agent = Ui.text("演示")
 		seat.attention = seat.mode in ["wait","done","error"]
 		if live.controls.summaries:
-			seat.summary = Ui.text(EXCERPTS[MODES.find(seat.mode)])
+			seat.reply = Ui.text(EXCERPTS[MODES.find(seat.mode)])
 	live.accept(study,snapshot)
 
 func cycle(study,live,id: String) -> void:
@@ -71,9 +71,9 @@ func check(study,live) -> void:
 		assert(live.visible_rows[0].mode != previous and live.feed.pending_focus.is_empty())
 	assert(live.visible_rows[0].mode == initial)
 	live.control_action("summaries",study)
-	assert(live.visible_rows[0].has("summary"))
+	assert(live.visible_rows[0].has("reply"))
 	live.control_action("summaries",study)
-	assert(not live.visible_rows[0].has("summary") and not live.feed.worker.is_started())
+	assert(not live.visible_rows[0].has("reply") and not live.feed.worker.is_started())
 	await check_editor(study,live,press)
 	print("PASS offline classroom: expansion, five states, local excerpts, no preferences or terminal calls")
 	study.quit()

@@ -54,7 +54,7 @@ func run(study,live,path: String) -> void:
 	var tooltip: Window = live.label.panel
 	assert(tooltip.visible and tooltip.position.x+tooltip.size.x == study.root.position.x)
 	var sign = projects.signs[1]
-	assert(sign is MeshInstance3D and sign.caption.font == live.label.get_theme_font("font"))
+	assert(sign is MeshInstance3D and sign.caption.font == live.label.heading.get_theme_font("font"))
 	assert(sign.mesh.get_aabb().size.x < 3.718 and sign.mesh.get_aabb().size.z > .2)
 	assert(live.label.paper.content_margin_top == live.label.paper.content_margin_left)
 	var args := OS.get_cmdline_user_args()
@@ -102,7 +102,8 @@ func run(study,live,path: String) -> void:
 		last_x = x
 		assert(is_equal_approx(live.bubbles[2].column,4.+live.RIGHT_SHIFT-live.spread))
 		if projects.pager.visible:
-			assert(projects.pager.global_position.is_equal_approx(member.to_global(projects.pager.CENTER)))
+			var edge: Vector3 = Vector3.UP*projects.pager.HALF.y
+			assert(projects.pager.to_global(edge).is_equal_approx(member.to_global(projects.pager.CENTER+edge)))
 		if frame == 1:
 			event.position = Vector2(main_width*3.5,hit_y)
 			live.click(study,event)
@@ -173,6 +174,14 @@ func run(study,live,path: String) -> void:
 	assert(live.label.visible and panel.position.x+panel.size.x == study.root.position.x)
 	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
 	assert(live.label.text.begins_with("工作中  2人待关注"))
+	for i in live.visible_rows.size():
+		var cell: Vector2i = projects.cells[i]
+		if cell.x == 0:
+			var center: Vector2 = projects.signs[cell.y].get_rect().get_center()
+			assert(live.seat_at(study,center) == i)
+	if args.has("--summary-save"):
+		var small := args[args.find("--summary-save")+1].get_basename()+"-small-grid.png"
+		assert(study.root.get_texture().get_image().save_png(small) == OK)
 	live.visible_rows[2].workspace = original
 	study.overlay.zoom(3)
 	await render(study,live,4)
@@ -443,7 +452,8 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	var details := seats.duplicate(true)
 	var excerpt := "已调整桌牌和气泡的位置。展开与收起测试通过，尚未验证多屏切换。"
 	for seat in details:
-		seat.summary = excerpt
+		seat.reply = excerpt
+		seat.summary = "修改布局"
 		if seat.attention:
 			seat.mode = "wait"
 	var controls = live.controls
@@ -454,7 +464,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	live.accept(study,details.duplicate(true))
 	await render(study,live,5)
 	var panel: Window = live.label.panel
-	assert(live.label.get_line_count() >= 3)
+	assert(live.label.heading.get_line_count() >= 3 and live.label.body.visible)
 	var pixels := panel.get_texture().get_image() as Image
 	var ink := 0
 	for y in range(roundi(pixels.get_height()*.5),pixels.get_height()-12):
@@ -463,18 +473,63 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 			if color.a > .9 and color.r < .55:
 				ink += 1
 	assert(ink > 30,"The detail portion of the bubble was blank")
-	assert(panel.visible and live.label.text.ends_with(excerpt))
+	assert(panel.visible and live.label.heading.text.ends_with("最近回复") and live.label.body.text == excerpt)
+	assert(not live.label.text.contains("修改布局"))
+	assert(live.projects.settings.get_value("classroom","hover_excerpts"))
 	assert(panel.position.x+panel.size.x <= study.root.position.x)
 	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
 	if args.has("--summary-save"):
 		assert(capture(study.root,panel).save_png(args[args.find("--summary-save")+1]) == OK)
+	var compact_size := panel.size
+	var regular_px: int = live.label.pixels
+	var original: int = study.overlay.logical_height
+	var sign = live.projects.signs[0]
+	for zoom in [90,120,180,320,original]:
+		study.overlay.logical_height = zoom
+		study.overlay.layout()
+		await render(study,live,4)
+		var rect: Rect2 = sign.get_rect()
+		var density: float = study.overlay.ui_scale()
+		assert(panel.visible and panel.size == compact_size and live.label.pixels == regular_px)
+		assert(absf(rect.size.y/density-sign.HEIGHT) < 1.)
+		assert(rect.position.x >= 0 and rect.end.x <= study.root.size.x)
+		assert(live.seat_at(study,rect.get_center()) == 0)
+		if args.has("--summary-save"):
+			var path := args[args.find("--summary-save")+1].get_basename()+"-%d.png"%zoom
+			assert(study.root.get_texture().get_image().save_png(path) == OK)
+	for seat in details:
+		seat.reply = excerpt.repeat(16)+"最后一行。"
+	live.accept(study,details.duplicate(true))
+	await render(study,live,4)
+	assert(live.label.body.get_line_count() > 10 and panel.size.y > compact_size.y)
+	assert(live.label.body.text.ends_with("最后一行。"))
+	if args.has("--summary-save"):
+		var target := args[args.find("--summary-save")+1].get_basename()+"-long.png"
+		assert(panel.get_texture().get_image().save_png(target) == OK)
+	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
+	for seat in details:
+		seat.reply = excerpt.repeat(100)
+	live.accept(study,details.duplicate(true))
+	await render(study,live,4)
+	assert(live.label.body.get_line_count() > live.label.body.max_lines_visible)
+	assert(panel.size.y <= floori(study.overlay.last_area.size.y*.70))
+	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
+	assert(panel.mouse_passthrough)
+	for seat in details:
+		seat.erase("reply")
+	live.accept(study,details.duplicate(true))
+	await render(study,live,3)
+	assert(live.label.heading.text.ends_with("任务") and live.label.body.text == "修改布局" and panel.size.y <= compact_size.y)
+	for seat in details:
+		seat.reply = excerpt
 	controls.buttons.summaries.pressed.emit()
+	assert(not live.projects.settings.get_value("classroom","hover_excerpts"))
 	assert(not panel.visible and live.label.text.is_empty())
-	assert(live.rows.all(func(s): return not s.has("summary")))
+	assert(live.rows.all(func(s): return not s.has("summary") and not s.has("reply")))
 	live.accept(study,details)
 	await render(study,live,3)
-	assert(not live.label.text.contains(excerpt) and live.label.get_line_count() == 2)
-	assert(live.rows.all(func(s): return not s.has("summary")))
+	assert(not live.label.text.contains(excerpt) and live.label.heading.get_line_count() == 2 and live.label.body.text.is_empty())
+	assert(live.rows.all(func(s): return not s.has("summary") and not s.has("reply")))
 	study.overlay.test_point = Vector2(-1,-1)
 	print("PASS local excerpt: opt-in, placement, immediate clear and stale poll discard")
 

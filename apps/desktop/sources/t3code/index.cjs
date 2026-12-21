@@ -88,7 +88,7 @@ function create({options,signal,checkVersion},run) {
         const session = required(row.threadId)
         const seat = linkedSession({source:'t3code',project:row.projectId,name:path.basename(folder)||folder,
           space:row.projectId,workspace:'T3 Code · '+session.split(':').at(-1).slice(0,8),session,
-          agent:row.providerInstanceId||'T3 Code',mode:mode(row),title:row.title,
+          agent:row.providerInstanceId||'T3 Code',mode:mode(row),title:row.title,lastAssistantMessage:row.lastAssistantMessage,
           url:threadLink(row.link,session)},summaries)
         if (!seats.has(seat.id)) seats.set(seat.id,seat)
       }

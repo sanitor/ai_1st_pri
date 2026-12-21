@@ -52,21 +52,51 @@ func setup(font: Font) -> void:
 	add_child(caption)
 	hide()
 
-func display(value: String, alert := false) -> void:
+# Keep the lettering at a constant desktop size. At the smallest zoom the
+# available wood narrows, so shorten names instead of compressing the glyphs.
+const WIDTH := 82.
+const HEIGHT := 19.
+const TYPE_SIZE := 12.
+var last_width := 0.
+var compact_text := ""
+
+func display(value: String, alert := false, compact := "") -> void:
 	material_override.set_shader_parameter("alert",alert)
-	if text != value:
+	if text != value or compact_text != compact:
 		text = value
-		var s := value.replace("\n"," ").replace("\r"," ").left(32)
-		var px := caption.font_size
-		var font := caption.font
-		while s.length()>1 and font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > 610:
-			s = s.left(-2)+"…"
-		caption.text = s
-		caption.pixel_size = minf(.0081,3.35/maxf(1.,font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x))
+		compact_text = compact
+		last_width = 0.
+		fit_caption(WIDTH)
 	show()
 
-func follow(student: Node3D, camera: Camera3D) -> void:
-	global_transform = student.global_transform.translated_local(CENTER)
+func fit_caption(width: float) -> void:
+	if absf(width-last_width) < .1:
+		return
+	last_width = width
+	var s := text.replace("\n"," ").replace("\r"," ").left(32)
+	var px := caption.font_size
+	var font := caption.font
+	var limit := (width-5.)*px/TYPE_SIZE
+	if not compact_text.is_empty() and font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > limit:
+		s = compact_text.replace("\n"," ").replace("\r"," ").left(32)
+	while s.length()>1 and font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > limit:
+		s = s.left(-2)+"…"
+	caption.text = s
+	caption.pixel_size = TYPE_SIZE/px*(2.*HALF.y/HEIGHT)
+	caption.scale.x = (HEIGHT/HALF.y)/(width/HALF.x)
+
+func follow(student: Node3D, camera: Camera3D, ui_scale: float) -> void:
+	var mount := student.global_transform.translated_local(CENTER)
+	var left := camera.unproject_position(mount*Vector3(-HALF.x,0,HALF.z))
+	var right := camera.unproject_position(mount*Vector3(HALF.x,0,HALF.z))
+	var natural := maxf(1.,right.x-left.x)
+	var width := minf(WIDTH*ui_scale,natural*1.12)
+	var sx := width/natural
+	var sy := HEIGHT*ui_scale*HALF.x/(natural*HALF.y)
+	# Keep the upper edge attached to the underside of the desktop.
+	mount = mount.translated_local(Vector3.UP*HALF.y*(1.-sy))
+	global_transform = mount.scaled_local(Vector3(sx,sy,1.))
+	fit_caption(width/ui_scale)
 	var top := camera.unproject_position(to_global(Vector3(-HALF.x,HALF.y,HALF.z)))
 	var bottom := camera.unproject_position(to_global(Vector3(HALF.x,-HALF.y,HALF.z)))
 	hit = Rect2(top,bottom-top)

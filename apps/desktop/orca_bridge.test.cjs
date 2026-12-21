@@ -97,20 +97,21 @@ test('summary is opt-in, local to the bridge and limited to uniquely linked seat
   assert.doesNotMatch(JSON.stringify(enabled),/secret|private|tab:leaf/)
   const detached=await request(undefined,async command=>command==='worktree'?{worktrees:[work]}:{terminals:[]},true)
   assert.equal('summary' in detached.seats[0],false)
-  const row=[...combine([work],[t],()=> 'excerpt').values()][0]
+  const row=[...combine([work],[t],()=>({summary:'excerpt'})).values()][0]
   assert.equal(row.summary,'excerpt')
   assert.equal('summary' in row.view,false)
 })
 
 test('keep the decision or caveat, not fenced code, URLs, tool data or control codes',()=>{
-  const {excerpt}=require('./seat_summary.cjs')
+  const {hoverDetails}=require('./seat_summary.cjs')
+  const excerpt=a=>hoverDetails(a).reply||hoverDetails(a).summary||''
   const reply='# **请确认** [布局](https://invalid.example)\n```js\nsecret\n```\n- 下一步'
   for(const state of ['waiting','blocked'])
     assert.equal(excerpt({state,prompt:'prompt',lastAssistantMessage:reply}),'请确认 布局 下一步')
-  assert.equal(excerpt({state:'done',lastAssistantMessage:'已完成。验证通过。尚未测试多屏。'}),'已完成。 尚未测试多屏。')
+  assert.equal(excerpt({state:'done',lastAssistantMessage:'已完成。验证通过。尚未测试多屏。'}),'已完成。验证通过。尚未测试多屏。')
   assert.equal(excerpt({state:'working',prompt:'\x1b[31m任务\x1b[0m'}),'任务')
   assert.equal(excerpt({toolArguments:'secret',terminal:'secret'}),'')
-  assert.equal(excerpt({prompt:'👩‍💻'.repeat(100)}),'👩‍💻'.repeat(89)+'…')
+  assert.equal(excerpt({prompt:'👩‍💻'.repeat(1100)}),'👩‍💻'.repeat(1023)+'…')
   assert.equal(excerpt({interrupted:true,lastAssistantMessage:'停止\n```hidden'}),'停止')
 })
 
@@ -138,4 +139,21 @@ test('reveal Orca once, only after the selected agent tab is confirmed',async()=
   terminals=[]
   assert.deepEqual(await request(id,run,false,reveal),{ok:false})
   assert.deepEqual(log,[])
+})
+
+test('latest agent reply wins over title in every state and stays behind the opt-in',async()=>{
+  const {request}=require('./sources/orca/index.cjs')
+  const {hoverDetails}=require('./seat_summary.cjs')
+  for (const state of ['working','idle','waiting','done','blocked']) {
+    const work={...w,agents:[{...agent,state,taskTitle:'Old task',lastAssistantMessage:'**Latest** answer'}]}
+    const run=async cmd=>cmd==='worktree'?{worktrees:[work]}:{terminals:[t]}
+    assert.equal((await request(undefined,run,false)).seats[0].reply,undefined)
+    const seat=(await request(undefined,run,true)).seats[0]
+    assert.equal(seat.reply,'Latest answer')
+    assert.equal(seat.summary,undefined)
+  }
+  const long=hoverDetails({lastAssistantMessage:'好了。'+'过程。'.repeat(80)+'尚未验证多屏。'})
+  assert.equal(long.reply,'好了。'+'过程。'.repeat(80)+'尚未验证多屏。')
+  assert.equal(hoverDetails({lastAssistantMessage:'长'.repeat(5000)}).reply,'长'.repeat(4095)+'…')
+  assert.deepEqual(hoverDetails({lastAssistantMessage:' ',taskTitle:'Fallback'}),{summary:'Fallback'})
 })

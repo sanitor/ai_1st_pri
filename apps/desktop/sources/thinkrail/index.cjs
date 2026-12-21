@@ -67,7 +67,7 @@ async function load(socket,signal,checkVersion,summaries) {
       const workspace = info.name
       const route = ['projects',project,'workspaces',space,'chats',session].map(segment).join('/')
       const seat = linkedSession({source:'thinkrail',project,name:projects.get(project),space,workspace,
-        session,agent:'ThinkRail',mode:mode(row.state),title:row.title,prompt:row.firstPrompt,
+        session,agent:'ThinkRail',mode:mode(row.state),title:row.title,lastAssistantMessage:row.lastAssistantMessage,prompt:row.firstPrompt,
         url:'thinkrail-desktop:'+route},summaries)
       seat.target = {path:'#/v1/'+route,branch:info.branch,projects:[...projects.values()],title:row.title}
       seats.push(seat)

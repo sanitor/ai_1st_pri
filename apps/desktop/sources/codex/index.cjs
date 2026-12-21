@@ -27,7 +27,22 @@ function mode(status,unread) {
 }
 
 // A separate app-server cannot see another process's loaded threads. Read the
-// local projections, never the rollout, item bodies, auth.json or provider logs.
+// local projections, never rollouts, auth.json or provider logs.
+// Older indexes may lack reply metadata. Only select the text of an explicitly
+// identified final agent message, even when a later turn is still running.
+function lastReply(history) {
+  try {
+    return history.prepare(`SELECT substr(json_extract(i.item_json,'$.text'),1,16384) AS text
+      FROM thread_turns t JOIN thread_items i ON i.thread_id=t.thread_id
+        AND i.turn_id=t.turn_id AND i.item_id=t.final_agent_item_id
+      WHERE t.thread_id=? AND t.final_agent_item_id IS NOT NULL AND i.item_type='agentMessage'
+        AND json_valid(i.item_json)
+      ORDER BY t.rollout_ordinal DESC LIMIT 1`)
+  } catch (error) {
+    if (!/no such (table|column)/i.test(error.message)) throw error
+  }
+}
+
 function readRows(home,summaries) {
   if (!existsSync(home)) throw new SourceError('noIndex')
   let state,history
@@ -48,6 +63,7 @@ function readRows(home,summaries) {
       ' AS unread FROM threads WHERE '+filters.join(' AND ')+' ORDER BY updated_at DESC,id'
     ).all()
     const latest = history?.prepare('SELECT status FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1')
+    const reply = summaries && history ? lastReply(history) : null
     const seats = []
     for (const row of rows) {
       if (!uuid.test(row.id) || !row.cwd) continue
@@ -58,7 +74,7 @@ function readRows(home,summaries) {
       const url = 'codex://threads/'+row.id
       const seat = linkedSession({source:'codex',instance:home,project,name:path.basename(folder)||'Codex',
         space:project,session:row.id,workspace:row.id.slice(-8),agent:'Codex',
-        mode:mode(status,row.unread),title:row.title,url},summaries)
+        mode:mode(status,row.unread),title:row.title,lastAssistantMessage:reply?.get(row.id)?.text,url},summaries)
       seats.push({...seat,thread:row.id})
     }
     return seats

@@ -37,6 +37,9 @@ var row_step := 180
 var project_view := false
 var header := 0
 
+func ui_scale() -> float:
+	return last_dpi/96. if last_dpi > 0 else 1.
+
 func panel_scale(limit: float) -> float:
 	return last_dpi/96. if OS.get_name() == "macOS" else clampf(last_dpi/96.,1.,limit)
 
@@ -116,7 +119,7 @@ func layout() -> void:
 		screen = DisplayServer.get_primary_screen()
 	last_area = DisplayServer.screen_get_usable_rect(screen)
 	last_dpi = layout_dpi(screen)
-	var scale := last_dpi/96. if last_dpi > 0 else 1.
+	var scale := ui_scale()
 	seat_height = clampi(roundi(logical_height*scale),1,maxi(1,last_area.size.y))
 	if project_view:
 		# Even at maximum zoom, leave space for one additional project member.
@@ -126,6 +129,10 @@ func layout() -> void:
 	# Match the visible head-to-shoe overlap in the Flutter classroom,
 	# accounting for transparent padding in the 3D viewport.
 	row_step = maxi(1,aligned(seat_height*.72)) if reflow.is_valid() else seat_height
+	if project_view:
+		# At small zoom, keep the next student's hair below the fixed-height sign.
+		var board_height := preload("res://desk_sign.gd").HEIGHT*scale
+		row_step = maxi(row_step,aligned(seat_height*.62+board_height))
 	if reflow.is_valid():
 		reflow.call()
 	else:

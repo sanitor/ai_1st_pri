@@ -98,7 +98,7 @@ func setup_label(study,args) -> void:
 	if args.has("--projects"):
 		study.overlay.project_view = true
 		projects = preload("res://project_rows.gd").new()
-		projects.setup(study.root,label.get_theme_font("font"),"" if replay or audit or demo else "user://orca-appearance.cfg")
+		projects.setup(study.root,label.heading.get_theme_font("font"),"" if replay or audit or demo else "user://orca-appearance.cfg")
 		if not replay:
 			Ui.locale = Ui.resolve(projects.settings.get_value("classroom","language",""),OS.get_locale_language())
 		var saved = projects.settings.get_value("classroom","height",180)
@@ -106,6 +106,7 @@ func setup_label(study,args) -> void:
 			study.overlay.logical_height = clampi(saved,90,320)
 		controls = preload("res://classroom_controls.gd").new()
 		feed.restore(projects.settings)
+		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",false) == true
 		controls.feed = feed
 		controls.setup(study.root,label.get_theme_font("font"))
 		controls.action.connect(control_action.bind(study))
@@ -217,11 +218,14 @@ func control_action(key: String,study) -> void:
 				projects.selected_id = ""
 				arrange(study)
 		"summaries":
-			# This opt-in lasts only for the current preview. Never save excerpts.
+			# Persist only the choice, never the content.
 			controls.summaries = not controls.summaries
+			if not projects.save_preference("hover_excerpts",controls.summaries):
+				save_warning()
 			if not controls.summaries:
 				for seat in rows:
 					seat.erase("summary")
+					seat.erase("reply")
 				label.clear_content()
 			if demo:
 				demo.refresh(study,self)
@@ -298,7 +302,7 @@ func animate_slide(study, dt: float) -> void:
 		bubbles[i].column = projects.width-1-cell.x*progress+RIGHT_SHIFT
 		bubbles[i].modulate.a = opacity
 		if cell.x == 1 and projects.member_pages > 1:
-			projects.pager.follow(student,camera)
+			projects.pager.follow(student,camera,study.overlay.ui_scale())
 			projects.pager.visible = progress > .65
 	study.overlay.invalidate()
 	if close_from == 0. and slide_time >= OPEN_DURATION:
@@ -380,6 +384,7 @@ func accept(study, incoming: Array) -> void:
 		# A poll started before the user disabled excerpts may finish later.
 		if not controls or not controls.summaries or not entry.linked:
 			entry.erase("summary")
+			entry.erase("reply")
 		by_id[entry.id] = entry
 	var ordered := []
 	for old in rows:
@@ -633,6 +638,8 @@ func tick(study, dt: float) -> void:
 	var size: Vector2 = study.root.size
 	var height: float = study.overlay.seat_height
 	var text := ""
+	var section := ""
+	var detail := ""
 	if filtered_empty:
 		text = ""
 	elif not online:
@@ -650,8 +657,13 @@ func tick(study, dt: float) -> void:
 		status = Ui.text(status)
 		if projects:
 			text = projects.hover_text(seat,status)
-			if controls.summaries and seat.linked and not seat.get("summary","").is_empty():
-				text += "\n"+seat.summary
+			if controls.summaries and seat.linked:
+				if not seat.get("reply","").is_empty():
+					section = Ui.text("最近回复")
+					detail = seat.reply
+				elif not seat.get("summary","").is_empty():
+					section = Ui.text("任务")
+					detail = seat.summary
 		else:
 			text = "%d/%d  %s\n%s  %s" % [page*page_size+hovered+1,rows.size(),status,seat.agent,seat.workspace]
 	var cell := cell_at(maxi(0,hovered))
@@ -662,7 +674,7 @@ func tick(study, dt: float) -> void:
 	var y := roundi(study.overlay.header+study.overlay.row_step*cell.y+height*.38)
 	if controls and controls.panel.visible:
 		text = ""
-	label.present(text,study.root.position+Vector2i(x,y),study.overlay.last_area,height)
+	label.present(text,study.root.position+Vector2i(x,y),study.overlay.last_area,study.overlay.ui_scale(),section,detail)
 	if visible_rows.is_empty():
 		study.classmates[0][0].head.get_parent().visible = not filtered_empty
 		if filtered_empty:
