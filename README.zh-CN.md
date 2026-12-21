@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.6.1 Beta" src="https://img.shields.io/badge/v0.6.1-Beta-E88B38">
+  <img alt="v0.6.2 Beta" src="https://img.shields.io/badge/v0.6.2-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
@@ -26,12 +26,14 @@
 
 ## 下载
 
-**AI First Pri v0.6.1 Beta** · [更新说明](docs/releases/v0.6.1.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.6.2 Beta** · [更新说明](docs/releases/v0.6.2.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
+
+**建议 Mac 用户升级。** 此版本修复了持续轮询时僵尸进程不断累积的问题。请先退出旧版，再打开新版。
 
 | 平台 | 下载 | 校验 |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-Windows-x64.zip.sha256) |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip.sha256) |
 
 两个版本均内置 Godot 和 Node.js。安装前请核对 SHA-256。
 
@@ -75,7 +77,7 @@
 | :---: | :---: | :---: | :---: | :---: |
 | ![低头写字](apps/desktop/desktop.webp) | ![停笔托腮](apps/desktop/waiting-desktop.webp) | ![举笔亮灯](apps/desktop/done-desktop.webp) | ![左右张望](apps/desktop/idle-desktop.webp) | ![冒出乱线气泡](apps/desktop/error-desktop.webp) |
 
-- **悬停看问题。** 气泡显示状态、Agent、工作区和待关注人数。打开「悬停任务摘录」，有内容时还能看到简短的问题或回复。
+- **悬停看问题。** 气泡显示状态、Agent、工作区和待关注人数。打开「悬停任务摘录」，还可查看来源提供的问题或最近回复。气泡会随内容增高，缩小小人时气泡和桌牌文字仍保持原有字号。
 - **点击回会话。** 点小人可唤起对应的桌面应用，尝试定位会话。点木质桌牌向左展开同项目成员，再点一次收起。
 - **给桌面留空间。** 默认只占屏幕右侧一列，透明区域的点击会落到下方应用。滚轮调整大小，桌面高度放不下时才翻页。
 - **只看需要你的项目。** 打开「仅显示需关注」，保留等待确认、完成未读或中断的项目。其他页有待办时，页码会高亮。

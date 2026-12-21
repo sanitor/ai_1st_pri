@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.6.1 Beta" src="https://img.shields.io/badge/v0.6.1-Beta-E88B38">
+  <img alt="v0.6.2 Beta" src="https://img.shields.io/badge/v0.6.2-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
@@ -26,12 +26,14 @@
 
 ## Download
 
-**AI First Pri v0.6.1 Beta** · [Release notes](docs/releases/v0.6.1.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.6.2 Beta** · [Release notes](docs/releases/v0.6.2.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
+
+**Recommended update for Mac users.** This release fixes a buildup of zombie processes during polling. Quit the previous version before opening the new one.
 
 | Platform | Download | Verify |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-Windows-x64.zip.sha256) |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip.sha256) |
 
 Both packages include Godot and Node.js. Verify the matching SHA-256 before installing.
 
@@ -75,7 +77,7 @@ Watch the three **Kite** students change together while **Atlas** and **Bloom** 
 | :---: | :---: | :---: | :---: | :---: |
 | ![Writing](apps/desktop/desktop.webp) | ![Resting a cheek on a hand](apps/desktop/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](apps/desktop/done-desktop.webp) | ![Looking around](apps/desktop/idle-desktop.webp) | ![A tangled scribble appears](apps/desktop/error-desktop.webp) |
 
-- **Hover for context.** See the state, agent, workspace and pending count. Turn on **Task excerpts on hover** to read a short question or reply when available.
+- **Hover for context.** See the state, agent, workspace and pending count. Turn on **Task excerpts on hover** to read the question or latest reply when available. The bubble expands for longer messages. Zooming out keeps bubble and desk label text at the same size.
 - **Click to return.** Click a student to return to the linked desktop session. The wooden nameplate expands the project to the left. Click it again to fold the row.
 - **Keep your workspace clear.** The classroom stays in one column until you expand a project. Transparent areas pass clicks through. Scroll to resize. Pages appear only when the column runs out of room.
 - **Find the next decision.** Enable **Needs attention only** to show projects with waiting agents, unread results or interruptions. The page indicator highlights activity on other pages.
