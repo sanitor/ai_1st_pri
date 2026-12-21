@@ -26,11 +26,14 @@ codesign --verify --deep --strict "$app"
 for binary in "$app/Contents/MacOS/"*; do
   lipo "$binary" -verify_arch arm64
 done
-"$app/Contents/MacOS/AI First Pri" --check > "$tmp/check.log" 2>&1
+# Exercise the installation path and keep crash diagnostics in the CI log.
+ditto "$app" "$tmp/AI First Pri.app"
+hdiutil detach "$tmp/mount"
+codesign --verify --deep --strict "$tmp/AI First Pri.app"
+"$tmp/AI First Pri.app/Contents/MacOS/AI First Pri" --check 2>&1 | tee "$tmp/check.log"
 grep -F 'PASS 144 poses' "$tmp/check.log"
 grep -F 'PASS LOD:' "$tmp/check.log"
 if grep -F 'ERROR:' "$tmp/check.log"; then exit 1; fi
-hdiutil detach "$tmp/mount"
 mv "$tmp/$name" dist/
 cd dist
 shasum -a 256 "$name" > "$name.sha256"

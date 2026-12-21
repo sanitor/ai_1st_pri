@@ -15,14 +15,14 @@ Get-FileHash "dist/AI-First-Pri-v$version-Windows-x64.zip"
 
 打包脚本校验版本、模型、动画和插件，解压后运行 `AI First Pri.exe --check`。本机完整回归另在 `apps/desktop` 下运行 `python verify_classroom.py`。
 
-在 Apple Silicon 上按 [macOS 开发说明](../apps/desktop/README.md#macos)安装依赖。在仓库根目录构建 DMG。
+在 Apple Silicon 上按 [macOS 开发说明](../apps/desktop/README.md#macos)安装依赖。如果正在运行 dist 下的教室，请先退出该副本，再在仓库根目录构建 DMG。
 
 ```sh
 apps/desktop/.venv/bin/python scripts/package-3d-macos.py
 bash scripts/package-3d-dmg.sh "v$(cat VERSION)"
 ```
 
-macOS 构建会核对 Godot 和 Node 运行时摘要，检查插件、动画和签名。DMG 挂载后再次核对架构、版本、签名并运行模型检查。应用使用 ad hoc 签名，未做 Apple 公证。
+macOS 构建会核对 Godot 和 Node 运行时摘要，检查插件、动画和签名。DMG 挂载后再次核对架构、版本、签名，再将应用复制到临时目录，卸载镜像并运行模型检查。应用使用 ad hoc 签名，未做 Apple 公证。
 
 ## GitHub Actions
 

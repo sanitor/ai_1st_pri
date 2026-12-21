@@ -55,9 +55,21 @@ def fetch(name, url, sha, template=False):
     return target
 
 
+def check_destination(target):
+    # Godot keeps its cwd inside the bundle. Removing that directory breaks
+    # the running session bridge even though the old window stays visible.
+    engine = target / "Contents/MacOS/Godot"
+    if engine.is_file():
+        result = subprocess.run(["/usr/sbin/lsof", "-t", engine], capture_output=True)
+        if result.stdout or result.returncode != 1:
+            sys.exit(f"Cannot replace an active app. Quit {target} before rebuilding.")
+
+
 def main():
     if sys.platform != "darwin":
         sys.exit("Run on macOS with Xcode command line tools")
+    target = DIST / "AI First Pri.app"
+    check_destination(target)
     CACHE.mkdir(parents=True, exist_ok=True)
     DIST.mkdir(exist_ok=True)
     version = (ROOT / "VERSION").read_text().strip()
@@ -121,7 +133,7 @@ boot_splash/bg_color=Color(0,0,0,0)""")
              "for(const source of require('./sources/catalog.json')) plugin(source.id);"
              "require('fs').accessSync(require('./sources/macos.cjs').helper, 1)"], runtime)
         run([launcher, "--check"], ROOT, ("PASS LOD:", "PASS 144 poses", "PASS wardrobe:", "PASS neck:"))
-        target = DIST / bundle.name
+        check_destination(target)
         if target.exists():
             target.rename(Path(tmp) / "old.app")
         bundle.rename(target)
