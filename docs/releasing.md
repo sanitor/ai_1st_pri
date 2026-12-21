@@ -2,6 +2,8 @@
 
 版本号由仓库根目录的 [VERSION](../VERSION) 提供，格式为 `MAJOR.MINOR.PATCH`。修改版本时同步更新中英文 README 的下载链接和 `docs/releases/v<版本>.md`。保留旧版源码和历史发行包。
 
+Mac App Store 的发行渠道、资格评估和待办事项见[发行调研与 SPI 申请记录](mac-app-store.md)。
+
 ## 本地构建
 
 按[开发说明](../apps/desktop/README.md#从源码运行)准备 Windows x64 环境。在仓库根目录运行以下 PowerShell 命令。
