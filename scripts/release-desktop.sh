@@ -1,5 +1,5 @@
 #!/bin/bash
-# Called only on a version tag after the Windows package passes its checks.
+# Called only on a version tag after both desktop packages pass their checks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tag=${1:?version tag required}
@@ -17,14 +17,16 @@ cd dist
 unzip -tq "$desktop"
 unzip -Z1 "$desktop" | grep -Fx 'AI First Pri.exe' >/dev/null
 [[ "v$(unzip -p "$desktop" VERSION | tr -d '\r\n')" == "$tag" ]]
-assets=("$desktop" "$desktop.sha256")
+mac="AI-First-Pri-$tag-macOS-arm64.dmg"
+[[ "$(sha256sum "$mac")" == "$(tr -d '\r' < "$mac.sha256")" ]]
+assets=("$desktop" "$desktop.sha256" "$mac" "$mac.sha256")
 
 marker="<!-- ai-first-pri:$sha -->"
 if [[ -z "$draft" ]]; then
   # Use the creation response directly. Listing releases immediately after
   # creation may return an older page without the draft.
   draft=$(gh api --method POST "$api" -f tag_name="$tag" -f target_commitish="$sha" \
-    -F draft=true -F prerelease=true -f name="AI First Pri $tag · Windows x64 Alpha" -f body="$marker")
+    -F draft=true -F prerelease=true -f name="AI First Pri $tag · Beta · Windows x64 + macOS arm64" -f body="$marker")
 fi
 if ! jq -e --arg sha "$sha" --arg tag "$tag" \
     '.draft and .prerelease and .target_commitish == $sha and .tag_name == $tag' <<< "$draft" >/dev/null; then
@@ -34,16 +36,16 @@ fi
 release="$api/$(jq -er .id <<< "$draft")"
 jq -e --arg marker "$marker" '(.body // "") | startswith($marker)' <<< "$draft" >/dev/null
 keep_draft=true
-if [[ "${PUBLISH_ALPHA:-false}" == true ]]; then keep_draft=false; fi
+if [[ "${PUBLISH_BETA:-false}" == true ]]; then keep_draft=false; fi
 gh release upload "$tag" "${assets[@]}" --clobber
 for attempt in 1 2 3 4; do
   snapshot=$(gh api "$release")
-  if jq -e '(.assets | length)==2 and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then
+  if jq -e '(.assets | length)==4 and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then
     break
   fi
   sleep "$attempt"
 done
-jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==2' <<< "$snapshot" >/dev/null
+jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==4' <<< "$snapshot" >/dev/null
 for asset in "${assets[@]}"; do
   digest=$(sha256sum "$asset" | cut -d' ' -f1)
   jq -e --arg name "$asset" --arg hash "sha256:$digest" \
@@ -57,5 +59,5 @@ updated=$(gh api --method PATCH "$release" -f tag_name="$tag" -f target_commitis
 jq -er --arg tag "$tag" --argjson draft "$keep_draft" \
   'select(.tag_name==$tag and .draft==$draft and .prerelease) | .html_url' <<< "$updated"
 if [[ "$keep_draft" == true ]]; then
-  echo "Draft ready. To publish this Alpha, run the workflow on $tag with publish_alpha enabled." >> "$GITHUB_STEP_SUMMARY"
+  echo "Draft ready. To publish this Beta, run the workflow on $tag with publish_beta enabled." >> "$GITHUB_STEP_SUMMARY"
 fi

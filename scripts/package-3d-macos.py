@@ -67,6 +67,8 @@ def main():
     template = fetch("macos.zip", GODOT, TEMPLATE, True)
     editor = engine_path()
     run([editor, "--version"], markers=["4.5.1.stable"])
+    run([editor, "--headless", "--quit-after", "12", "-s", "tests/desktop_unit.gd"],
+        markers=["PASS desktop unit:"])
     if not MODEL.exists() or any((APP / name).stat().st_mtime_ns > MODEL.stat().st_mtime_ns for name in SOURCES):
         run([sys.executable, "build.py", "128"])
     run(["node", "lod.mjs"])

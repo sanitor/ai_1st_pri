@@ -8,8 +8,8 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      publish_alpha:
-        description: 'Publish the verified Windows Alpha for this tag'
+      publish_beta:
+        description: 'Publish the verified Windows and macOS Beta for this tag'
         type: boolean
         default: false
 
@@ -22,8 +22,18 @@ concurrency:
 
 jobs:
   desktop:
-    name: AI First Pri · Windows x64
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            platform: windows-x64
+            extension: zip
+          - runner: macos-15
+            platform: macos-arm64
+            extension: dmg
+    name: AI First Pri · ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -38,12 +48,25 @@ jobs:
       - name: Test session plugins without connecting to a real session
         run: node --test apps/desktop/sources.test.cjs apps/desktop/orca_bridge.test.cjs experiments/orca_live/test.cjs
       - name: Install model build tools
+        run: python -m pip install --only-binary=:all: -r apps/desktop/requirements.txt
+      - run: npm ci --ignore-scripts
         working-directory: apps/desktop
+      - name: Test and package the Apple Silicon app
+        if: runner.os == 'macOS'
+        shell: bash
         run: |
-          python -m pip install --only-binary=:all: -r requirements.txt
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npm ci --ignore-scripts
+          test "$(uname -m)" = arm64
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_macos.universal.zip -o "$RUNNER_TEMP/editor.zip"
+          echo "65c27959d02aaacfc131ec7ecb90179ba8045200cb02982bf2be96d117010b8a  $RUNNER_TEMP/editor.zip" | shasum -a 256 -c -
+          ditto -x -k "$RUNNER_TEMP/editor.zip" "$RUNNER_TEMP/editor"
+          export GODOT="$RUNNER_TEMP/editor/Godot.app/Contents/MacOS/Godot"
+          python scripts/package-3d-macos.py
+          tag=""
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          bash scripts/package-3d-dmg.sh "$tag"
+          cat dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
       - name: Run desktop unit tests, bake models, test animation and check the extracted package
+        if: runner.os == 'Windows'
         run: |
           $options = @('--rebuild')
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $options += @('--tag', $env:GITHUB_REF_NAME) }
@@ -52,8 +75,8 @@ jobs:
           Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ai-first-pri-windows-x64
-          path: dist/AI-First-Pri-*.zip*
+          name: ai-first-pri-${{ matrix.platform }}
+          path: dist/AI-First-Pri-*.${{ matrix.extension }}*
           if-no-files-found: error
           retention-days: 7
 
@@ -70,10 +93,11 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: ai-first-pri-windows-x64
+          pattern: ai-first-pri-*
+          merge-multiple: true
           path: dist
-      - name: Verify the Windows package and prepare the Alpha
+      - name: Verify Windows and macOS artifacts and prepare the Beta
         env:
-          PUBLISH_ALPHA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_alpha }}
+          PUBLISH_BETA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_beta }}
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release-desktop.sh "$GITHUB_REF_NAME"
