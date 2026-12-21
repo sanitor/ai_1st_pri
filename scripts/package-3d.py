@@ -87,19 +87,11 @@ def brand_runtime(exe, icon):
 
 def stage(folder, template, node_zip, version, editor):
     runtime = folder / "runtime"
-    runtime.mkdir(parents=True)
-    for pattern in ("*.gd", "*.gdshader", "*.gdshaderinc"):
-        for src in APP.glob(pattern):
-            shutil.copy2(src, runtime)
-    for name in ("project.godot", "classroom.svg", "lod5000.bin", "lod15000.bin",
-                 "seat_summary.cjs"):
-        shutil.copy2(APP / name, runtime)
-    shutil.copytree(APP / "sources", runtime / "sources", ignore=shutil.ignore_patterns("*.cs"))
+    from desktop_runtime import copy_runtime, notices_for
+    copy_runtime(runtime)
     sys.path.insert(0, str(APP))
     from run import build_reveal
     build_reveal(runtime / ".godot")
-    # No global class_name scripts. The release template expects this cache.
-    (runtime / ".godot/global_script_class_cache.cfg").write_text("list=[]\n", encoding="utf8")
     icon = folder.parent / "classroom.ico"
     run([editor, "--headless", "--quit-after", "12", "-s", "tests/build_icon.gd", "--", icon],
         APP, ("PASS Windows icon",))
@@ -112,25 +104,7 @@ def stage(folder, template, node_zip, version, editor):
     (folder / "README.txt").write_text(
         (APP / "WINDOWS.txt").read_text(encoding="utf8").replace("@VERSION@", version), encoding="utf-8-sig")
     shutil.copy2(ROOT / "VERSION", folder / "VERSION")
-    notices = runtime / "notices.gd"
-    notices.write_text("""extends SceneTree
-func _initialize():
-    var out := FileAccess.open("res://../LICENSE-Godot.txt", FileAccess.WRITE)
-    out.store_line(Engine.get_license_text())
-    for item in Engine.get_copyright_info():
-        out.store_line(item.name)
-        for part in item.parts:
-            out.store_line(str(part.copyright)+" "+str(part.license))
-    var licenses := Engine.get_license_info()
-    for key in licenses:
-        out.store_line(key+"\\n"+licenses[key])
-    out.close()
-    quit()
-""", encoding="utf8")
-    run([runtime / "godot.exe", "--headless", "-s", notices.name], runtime)
-    notices.unlink()
-    if not (folder / "LICENSE-Godot.txt").is_file():
-        sys.exit("Missing Godot license information")
+    notices_for(runtime, runtime / "godot.exe", run)
     csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     metadata = folder / "version.cs"
     metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{version}.0")]\n'

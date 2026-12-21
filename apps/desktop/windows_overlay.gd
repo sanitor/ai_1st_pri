@@ -37,15 +37,29 @@ var row_step := 180
 var project_view := false
 var header := 0
 
+func panel_scale(limit: float) -> float:
+	return last_dpi/96. if OS.get_name() == "macOS" else clampf(last_dpi/96.,1.,limit)
+
+func aligned(value: float) -> int:
+	var step := DisplayServer.screen_get_max_scale() if OS.get_name() == "macOS" else 1.
+	return roundi(roundf(value/step)*step)
+
 func desk_width() -> int:
-	return maxi(1,roundi(seat_height*136./180.))
+	return maxi(1,aligned(seat_height*136./180.))
 
 func row_capacity() -> int:
 	return 1+floori(maxi(0,last_area.size.y-header-seat_height)/float(row_step))
 
+# Godot uses one backing scale across all macOS screens. Physical DPI
+# would change the logical seat size on external and scaled displays.
+func layout_dpi(screen: int) -> int:
+	if OS.get_name() == "macOS":
+		return roundi(96. * DisplayServer.screen_get_max_scale())
+	return DisplayServer.screen_get_dpi(screen)
+
 func setup(root: Window, args: PackedStringArray) -> bool:
-	if OS.get_name() != "Windows":
-		push_error("This window probe requires Windows")
+	if OS.get_name() not in ["Windows","macOS"]:
+		push_error("This window requires Windows or macOS")
 		return false
 	window = root
 	layered = args.has("--layered")
@@ -101,17 +115,17 @@ func layout() -> void:
 	if screen < 0 or screen >= DisplayServer.get_screen_count():
 		screen = DisplayServer.get_primary_screen()
 	last_area = DisplayServer.screen_get_usable_rect(screen)
-	last_dpi = DisplayServer.screen_get_dpi(screen)
+	last_dpi = layout_dpi(screen)
 	var scale := last_dpi/96. if last_dpi > 0 else 1.
 	seat_height = clampi(roundi(logical_height*scale),1,maxi(1,last_area.size.y))
 	if project_view:
 		# Even at maximum zoom, leave space for one additional project member.
 		seat_height = mini(seat_height,maxi(1,floori(floori(last_area.size.x*.5)*180./136.)))
 		seat_height = mini(seat_height,maxi(1,floori(last_area.size.y/1.16)))
-		header = roundi(seat_height*.16)
+		header = aligned(seat_height*.16)
 	# Match the visible head-to-shoe overlap in the Flutter classroom,
 	# accounting for transparent padding in the 3D viewport.
-	row_step = maxi(1,roundi(seat_height*.72)) if reflow.is_valid() else seat_height
+	row_step = maxi(1,aligned(seat_height*.72)) if reflow.is_valid() else seat_height
 	if reflow.is_valid():
 		reflow.call()
 	else:
@@ -124,7 +138,7 @@ func place() -> void:
 	if reflow.is_valid():
 		height = seat_height
 		total = header+height+(rows-1)*row_step
-	var width := desk_width() if reflow.is_valid() else roundi(height*136./180.)
+	var width := desk_width() if reflow.is_valid() else aligned(height*136./180.)
 	window.size = Vector2i(width*columns,total)
 	window.position = Vector2i(last_area.end.x-window.size.x,
 		last_area.position.y+floori((last_area.size.y-window.size.y)*.5))
@@ -182,7 +196,7 @@ func update_region() -> void:
 		var screen := monitor
 		if screen < 0 or screen >= DisplayServer.get_screen_count():
 			screen = DisplayServer.get_primary_screen()
-		if DisplayServer.screen_get_usable_rect(screen) != last_area or DisplayServer.screen_get_dpi(screen) != last_dpi:
+		if DisplayServer.screen_get_usable_rect(screen) != last_area or layout_dpi(screen) != last_dpi:
 			layout()
 		next_layout = Time.get_ticks_msec()+750
 	if layered:

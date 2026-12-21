@@ -190,3 +190,30 @@ test('ThinkRail confirms the full desktop route and refuses ambiguous destinatio
   await focus()
   assert.equal(actions.at(-1),'show')
 })
+
+test('Finder resolves app bundles with spaces and ignores relative CLI paths',{skip:process.platform!=='darwin'},()=>{
+  const mac = require('./sources/macos.cjs')
+  const home = '/Users/Example User'
+  const env = {PATH:'.:relative:/usr/bin'}
+  const cli = home+'/Applications/Orca.app/Contents/Resources/bin/orca'
+  assert.equal(mac.orcaCli(env,home,file=>file===cli),cli)
+  assert.throws(()=>mac.orcaCli(env,home,file=>!file.startsWith('/')),{code:'ORCA_CLI_MISSING'})
+  const bundle = home+'/Applications/T3 Code (Beta).app/Contents'
+  const resolved = mac.t3Bundle(env,home,file=>file.startsWith(bundle+'/'))
+  assert.equal(resolved.file,bundle+'/MacOS/T3 Code (Beta)')
+  assert.deepEqual(resolved.args,[bundle+'/Resources/app.asar/apps/server/dist/bin.mjs'])
+  assert.equal(resolved.env.ELECTRON_RUN_AS_NODE,'1')
+  assert.equal(env.ELECTRON_RUN_AS_NODE,undefined)
+  assert.equal(mac.t3Bundle(env,home,file=>file===resolved.file),undefined)
+})
+
+test('macOS verifies the exact IPv4 loopback listener and PID',{skip:process.platform!=='darwin'},async t=>{
+  const {verifyPort} = require('./sources/macos.cjs')
+  const server = require('node:net').createServer()
+  t.after(()=>server.close())
+  server.listen(0,'127.0.0.1')
+  await require('node:events').once(server,'listening')
+  const {port} = server.address()
+  await verifyPort(process.pid,port)
+  await assert.rejects(verifyPort(process.ppid,port))
+})

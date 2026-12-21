@@ -4,7 +4,20 @@ extends SceneTree
 func _initialize() -> void:
 	var sizes := [16,20,24,32,40,48,64,96,128,256]
 	var svg := FileAccess.get_file_as_string("res://classroom.svg")
-	var icon := FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
+	var target := OS.get_cmdline_user_args()[0]
+	if target.ends_with(".iconset"):
+		var source := Image.new()
+		assert(source.load_svg_from_string(svg,4.) == OK)
+		for width in [16,32,128,256,512]:
+			for scale in [1,2]:
+				var frame := source.duplicate() as Image
+				frame.resize(width*scale,width*scale,Image.INTERPOLATE_LANCZOS)
+				var name := "icon_%dx%d%s.png"%[width,width,"@2x" if scale == 2 else ""]
+				assert(frame.save_png(target.path_join(name)) == OK)
+		print("PASS macOS icon")
+		quit()
+		return
+	var icon := FileAccess.open(target,FileAccess.WRITE)
 	icon.store_16(0)
 	icon.store_16(1)
 	icon.store_16(sizes.size())

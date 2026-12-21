@@ -15,8 +15,8 @@ def check(*args):
 
 
 def main():
-    if sys.platform != "win32":
-        sys.exit("The desktop classroom requires Windows")
+    if sys.platform not in ("win32","darwin"):
+        sys.exit("The desktop classroom requires Windows or macOS")
     check("node", "--test", "sources.test.cjs", "orca_bridge.test.cjs", "../../experiments/orca_live/test.cjs")
     units = subprocess.run([engine_path(), "--headless", "--quit-after", "12", "-s", "tests/desktop_unit.gd"],
                            cwd=HERE, encoding="utf8", errors="replace", stdout=subprocess.PIPE,

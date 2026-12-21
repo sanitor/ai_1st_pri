@@ -22,13 +22,15 @@ function parseStarts(text) {
 }
 
 async function desktop(action,{pid,port},signal,fields) {
-  const helper = path.join(__dirname,'../../.godot/ThinkRailDesktop.exe')
-  const process = exec(helper,[action,String(pid),String(port)],{windowsHide:true,timeout:3500,signal})
+  const mac = process.platform==='darwin' ? require('../macos.cjs') : null
+  if (mac && action==='verify') await mac.verifyPort(pid,port,signal)
+  const helper = mac ? mac.helper : path.join(__dirname,'../../.godot/ThinkRailDesktop.exe')
+  const task = exec(helper,[action,String(pid),String(port)],{windowsHide:true,timeout:3500,signal})
   if (fields) {
-    process.child.stdin.on('error',()=>{})
-    process.child.stdin.end(Buffer.from(fields.join('\0')).toString('base64')+'\n')
+    task.child.stdin.on('error',()=>{})
+    task.child.stdin.end(Buffer.from(fields.join('\0')).toString('base64')+'\n')
   }
-  await process
+  await task
 }
 
 async function discover(signal,dir=path.join(process.env.THINKRAIL_DATA_DIR||path.join(homedir(),'.thinkrail'),'logs'),verify=desktop) {
@@ -53,7 +55,10 @@ async function discover(signal,dir=path.join(process.env.THINKRAIL_DATA_DIR||pat
 }
 function currentRoute() {
   try {
-    const file = path.join(process.env.LOCALAPPDATA,'ai.thinkrail.app','stable','routes.json')
+    const dir = process.platform==='darwin'
+      ? process.env.THINKRAIL_DESKTOP_USER_DATA || path.join(homedir(),'Library','Application Support','ai.thinkrail.app','stable')
+      : path.join(process.env.LOCALAPPDATA,'ai.thinkrail.app','stable')
+    const file = path.join(dir,'routes.json')
     return JSON.parse(fs.readFileSync(file,'utf8')).routes['local:main'] || ''
   } catch { return '' }
 }

@@ -24,7 +24,8 @@ function windowsCli(env, isFile=file=>statSync(file,{throwIfNoEntry:false})?.isF
   throw Object.assign(Error('Orca CLI not found'),{code:'ORCA_CLI_MISSING'})
 }
 async function execute(signal,...args){
-  const cli=process.platform==='win32'?windowsCli(process.env):'orca'
+  const cli=process.platform==='win32'?windowsCli(process.env):
+    process.platform==='darwin'?require('../macos.cjs').orcaCli():'orca'
   const {stdout}=await exec(cli,[...args,'--json'],{signal,windowsHide:true,timeout:10000,maxBuffer:16*1024*1024})
   const data=JSON.parse(stdout)
   if(!data.ok||!data.result)throw Error('Orca unavailable')

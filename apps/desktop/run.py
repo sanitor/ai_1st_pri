@@ -13,6 +13,13 @@ SOURCES = ("build.py", "export.py", "shirt.py", "requirements.txt")
 
 
 def build_reveal(folder):
+    if sys.platform == "darwin":
+        folder.mkdir(exist_ok=True, parents=True)
+        helper = folder / "Desktop"
+        source = HERE / "macos/Desktop.swift"
+        if not helper.exists() or helper.stat().st_mtime_ns < source.stat().st_mtime_ns:
+            subprocess.run(["swiftc", "-O", source, "-o", helper], check=True)
+        return
     build_window_helper(folder / "RevealOrca.exe", HERE / "RevealOrca.cs")
     build_window_helper(folder / "ThinkRailDesktop.exe", HERE / "sources/thinkrail/Desktop.cs")
 
@@ -115,10 +122,10 @@ def main():
     parser.add_argument("--orca-replay",type=Path,help="test synthetic seats and save a transparent PNG")
     parser.add_argument("--review-dir",type=Path,help="save extra review images during project replay or demo checks")
     parser.add_argument("--orca-integration",action="store_true",help="run isolated Godot-to-Node focus checks without Orca")
-    parser.add_argument("--orca", action="store_true", help="live Windows preview with Orca sessions")
+    parser.add_argument("--orca", action="store_true", help="live desktop preview with Orca sessions")
     parser.add_argument("--orca-frames",type=int,help="frame count for --orca-check (default 300)")
     parser.add_argument("--orca-check", action="store_true", help="check live polling without switching terminals")
-    parser.add_argument("--overlay", action="store_true", help="Windows desktop probe, right click to exit")
+    parser.add_argument("--overlay", action="store_true", help="desktop probe, right click to exit")
     parser.add_argument("--driver",choices=("vulkan","d3d12"),default="vulkan")
     parser.add_argument("--gpu-index", type=int, help="override automatic Windows display GPU selection")
     hit = parser.add_mutually_exclusive_group()
@@ -142,6 +149,8 @@ def main():
         actions.add_argument(f"--export-{mode}", dest="export", action="store_const", const=mode,
                              help=f"render {mode} previews with img2webp")
     args = parser.parse_args()
+    if sys.platform == "darwin" and (args.layered or args.gpu_index is not None or args.driver == "d3d12"):
+        parser.error("macOS uses Metal and system GPU selection")
     if args.driver == "d3d12" and args.async_hit:
         parser.error("Godot 4.5.1 D3D12 async readback failed on this machine. Use --point-hit.")
     if args.review_dir and not (args.demo_check or (args.orca_replay and args.projects)):
@@ -166,8 +175,8 @@ def main():
         args.overlay = True
     if args.orca or args.orca_check:
         args.overlay = True
-        if args.pose or not shutil.which("node") or not shutil.which("orca"):
-            parser.error("Live mode requires Node, Orca and no manual pose")
+        if args.pose or not shutil.which("node"):
+            parser.error("Live mode requires Node and no manual pose")
     if args.gpu_index is not None and args.gpu_index < 0:
         parser.error("--gpu-index must be nonnegative")
     if args.polygon and not args.overlay:
@@ -179,12 +188,12 @@ def main():
     if args.monitor is not None and not args.overlay:
         parser.error("--monitor requires --overlay")
     if args.overlay:
-        if sys.platform != "win32" or args.export or args.bench or args.check:
-            parser.error("--overlay requires interactive Windows preview")
+        if sys.platform not in ("win32","darwin") or args.export or args.bench or args.check:
+            parser.error("--overlay requires interactive Windows or macOS preview")
         args.lod = args.lod or "auto"
     if args.lod and args.export:
         parser.error("Use lod_preview.py for LOD captures to preserve the dense previews")
-    if args.orca:
+    if args.orca or args.orca_check:
         build_reveal(HERE / ".godot")
     engine = engine_path()
     if args.rebuild or not MODEL.exists() or any(
@@ -195,7 +204,7 @@ def main():
     command = [engine, "--path", str(HERE), "--rendering-method", "mobile",
                "--rendering-driver", driver, "--audio-driver", "Dummy"]
     study = ["-s", "study.gd", "--", "--perspective"]
-    if args.overlay or args.gpu_index is not None:
+    if sys.platform == "win32" and (args.overlay or args.gpu_index is not None):
         from display_gpu import gpu_args
         command += gpu_args(engine,args.gpu_index,args.driver)
     if args.lod:
@@ -279,6 +288,8 @@ def main():
                 markers = ["PASS narrow layouts:", "PASS projects:", "PASS controls:", "PASS local excerpt:"]
             if args.demo_check:
                 markers = ["PASS offline classroom:", "PASS portrait editor:"]
+                if sys.platform == "darwin":
+                    markers.append("PASS macOS overlay:")
             if args.orca_integration:
                 markers = ["PASS cold start:", "PASS isolated Orca:"]
             result = subprocess.run(command + ["--quit-after", "900" if args.orca_integration else "450"] + study,

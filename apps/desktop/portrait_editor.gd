@@ -68,7 +68,7 @@ func open(study, seat: Dictionary, value: Dictionary, skin: bool, controls) -> v
 	accessory = 0
 	hover = ""
 	var area: Rect2i = study.overlay.last_area
-	var scale_factor := minf(clampf(study.overlay.last_dpi/96.,1.,1.4),minf((area.size.x-20.)/CANVAS.x,(area.size.y-20.)/CANVAS.y))
+	var scale_factor := minf(study.overlay.panel_scale(1.4),minf((area.size.x-20.)/CANVAS.x,(area.size.y-20.)/CANVAS.y))
 	controls.page.hide()
 	show()
 	controls.show_page(CANVAS,Vector2i((Vector2(CANVAS)*scale_factor).round()),study.root)

@@ -10,6 +10,7 @@ function seat({projectId,projectName,view:{id,workspace,agent,state,attention,li
 async function revealOrca(){
   const helper=require('node:path').join(__dirname,'../../.godot','RevealOrca.exe')
   const exec=require('node:util').promisify(require('node:child_process').execFile)
+  if(process.platform==='darwin')return exec(require('../macos.cjs').helper,['orca'],{timeout:3000})
   await exec(helper,[],{windowsHide:true,timeout:3000})
 }
 

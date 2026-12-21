@@ -10,6 +10,7 @@ const {SourceError,required,linkedSession,browserPlugin} = require('../shared.cj
 function executable(env=process.env,home=homedir(),isFile=file=>statSync(file,{throwIfNoEntry:false})?.isFile()) {
   const dirs = [...(env.PATH || '').split(path.delimiter),
     path.join(home,'.local','bin'),path.join(home,'.t3','bin')]
+  if (process.platform==='darwin') dirs.push('/opt/homebrew/bin','/usr/local/bin')
   if (env.APPDATA) dirs.push(path.join(env.APPDATA,'npm'))
   for (const value of dirs) {
     const dir = value.replace(/^"(.*)"$/,'$1')
@@ -27,6 +28,10 @@ function executable(env=process.env,home=homedir(),isFile=file=>statSync(file,{t
       }
       return {file:process.execPath,args:[entry]}
     }
+  }
+  if (process.platform==='darwin') {
+    const bundle = require('../macos.cjs').t3Bundle(env,home,isFile)
+    if (bundle) return bundle
   }
   if (env.LOCALAPPDATA) {
     const root = path.join(env.LOCALAPPDATA,'Programs','t3code')

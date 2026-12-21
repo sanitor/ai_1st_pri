@@ -1,6 +1,10 @@
 # AI 一小技术方案
 
-[3D 主应用](../apps/desktop/)使用 Godot，发布 Windows x64 版，接入 Orca。[Legacy 2D](../apps/legacy/)使用 Flutter Desktop，保留 Windows x64 与 macOS 通用版、Orca 和实验性 ThinkRail、T3 Code 适配器。两套应用共用[版本和发布流程](releasing-macos.md)。下文第 1 至 8 节记录原有 2D 设计，M7 记录 3D 的实现与验证。
+[3D 主应用](../apps/desktop/)使用 Godot，Windows 和 macOS 共享教室、角色、交互、设置和四个数据源。[Legacy 2D](../apps/legacy/)使用 Flutter Desktop，保留 Windows x64 与 macOS 通用版、Orca 和实验性 ThinkRail、T3 Code 适配器。两套应用共用[版本和发布流程](releasing-macos.md)。下文第 1 至 8 节记录原有 2D 设计，M7 记录 3D 的实现与验证。
+
+## 3D 桌面平台边界
+
+macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO、自动 LOD 和透明像素命中。macOS 用 Metal，布局按 Godot 桌面坐标的 backing scale 换算，主屏可用区排除菜单栏和 Dock。设置与外观编辑使用独立原生窗口。应用包携带 Godot 和 Node，Finder 启动无需 shell 环境。平台适配只负责定位 CLI、验证本地桌面进程、前置窗口与协议处理。无法确认会话时沿用手动定位提示。保留 Legacy 和 Windows 发布链路。
 
 ## 1. 主屏教室
 

@@ -52,6 +52,8 @@ func check(study,live) -> void:
 		await RenderingServer.frame_post_draw
 	assert(live.projects.path.is_empty() and live.feed.node_path.is_empty() and not live.feed.worker.is_started())
 	assert(live.projects.groups.size() == PROJECTS.size() and study.overlay.columns == 1)
+	if OS.get_name() == "macOS":
+		await check_overlay(study,live)
 	var press := InputEventMouseButton.new()
 	press.pressed = true
 	press.button_index = MOUSE_BUTTON_LEFT
@@ -75,6 +77,25 @@ func check(study,live) -> void:
 	await check_editor(study,live,press)
 	print("PASS offline classroom: expansion, five states, local excerpts, no preferences or terminal calls")
 	study.quit()
+
+# Exercise the production Metal readback without moving the desktop cursor.
+func check_overlay(study,live) -> void:
+	var overlay = study.overlay
+	var root: Window = study.root
+	assert(root.transparent and root.transparent_bg and root.always_on_top and root.unfocusable)
+	assert(root.position.x+root.size.x == overlay.last_area.end.x)
+	assert(absi(root.position.y+root.size.y/2-overlay.last_area.get_center().y) <= 1)
+	var gear: Vector2 = live.controls.gear.get_center()
+	var student := Vector2(root.size.x*.65,overlay.header+overlay.seat_height*.32)
+	for point in [Vector2(3,3),gear,student,Vector2(3,3)]:
+		overlay.test_point = point/Vector2(root.size)
+		await settle()
+		await settle()
+		var through: bool = point == Vector2(3,3)
+		assert(root.mouse_passthrough == through)
+		assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH) == through)
+	overlay.test_point = Vector2(-1,-1)
+	print("PASS macOS overlay: aligned, gear, student and transparent padding, cache hits=",overlay.cache_hits)
 
 func settle() -> void:
 	for i in 4:

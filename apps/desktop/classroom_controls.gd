@@ -250,7 +250,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	if show_empty:
 		empty = Rect2(root.size.x*.06,overlay.header+overlay.seat_height*.61,root.size.x*.88,roundf(unit*29.))
 	queue_redraw()
-	var s := minf(clampf(overlay.last_dpi/96.,1.,1.5),minf(overlay.last_area.size.x/float(SIZE.x),overlay.last_area.size.y/float(SIZE.y)))
+	var s := minf(overlay.panel_scale(1.5),minf(overlay.last_area.size.x/float(SIZE.x),overlay.last_area.size.y/float(SIZE.y)))
 	desired = Vector2i((Vector2(SIZE)*s).round())
 	if not page.visible:
 		return
