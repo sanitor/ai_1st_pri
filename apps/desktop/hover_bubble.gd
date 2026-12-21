@@ -19,19 +19,9 @@ func _init() -> void:
 	var bold := SystemFont.new()
 	bold.font_names = PackedStringArray(["Arial Rounded MT Bold","Arial","Segoe UI"])
 	bold.font_weight = 700
-	# Some macOS images list PingFang without installing its font data.
-	# Let Godot select the fallback when the collection is unavailable.
-	var families := PackedStringArray(["Microsoft YaHei UI","YouYuan","幼圆"])
-	if OS.get_name() == "macOS":
-		var path := OS.get_system_font_path("PingFang SC",700)
-		var file := FileAccess.open(path,FileAccess.READ) if not path.is_empty() else null
-		if file and file.get_buffer(4).get_string_from_ascii() == "ttcf":
-			families.insert(0,"PingFang SC")
-	var chinese := SystemFont.new()
-	chinese.font_weight = 700
-	chinese.font_names = families
-	bold.fallbacks = [chinese]
-
+	# Let Godot resolve CJK glyphs. Some macOS font collections are
+	# readable on disk but cannot be opened directly by FreeType.
+	heading.add_theme_color_override("font_outline_color",Color("542c1da8"))
 	# Other windows borrow the original classroom typeface from this control.
 	var classroom := SystemFont.new()
 	classroom.font_weight = 700
@@ -59,6 +49,7 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 	var target := maxi(10,roundi(13.*scale_factor))
 	if pixels != target:
 		pixels = target
+		heading.add_theme_constant_override("outline_size",maxi(1,roundi(pixels*.045)))
 		measured_width = 0
 		for part in [heading,body]:
 			part.add_theme_font_size_override("font_size",pixels)

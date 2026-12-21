@@ -45,7 +45,8 @@ func setup(font: Font) -> void:
 	material_override = wood
 	caption.font = font
 	caption.font_size = 72
-	caption.outline_size = 0
+	caption.outline_size = 2
+	caption.outline_modulate = Color("633414")
 	caption.modulate = Color("633414")
 	caption.position.z = HALF.z+.008
 	caption.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
