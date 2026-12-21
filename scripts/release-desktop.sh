@@ -23,6 +23,7 @@ assets=("$desktop" "$desktop.sha256" "$mac" "$mac.sha256")
 
 marker="<!-- ai-first-pri:$sha -->"
 if [[ -z "$draft" ]]; then
+  [[ "${PUBLISH_BETA:-false}" != true ]]
   # Use the creation response directly. Listing releases immediately after
   # creation may return an older page without the draft.
   draft=$(gh api --method POST "$api" -f tag_name="$tag" -f target_commitish="$sha" \
@@ -36,8 +37,11 @@ fi
 release="$api/$(jq -er .id <<< "$draft")"
 jq -e --arg marker "$marker" '(.body // "") | startswith($marker)' <<< "$draft" >/dev/null
 keep_draft=true
-if [[ "${PUBLISH_BETA:-false}" == true ]]; then keep_draft=false; fi
-gh release upload "$tag" "${assets[@]}" --clobber
+if [[ "${PUBLISH_BETA:-false}" == true ]]; then
+  keep_draft=false
+else
+  gh release upload "$tag" "${assets[@]}" --clobber
+fi
 for attempt in 1 2 3 4; do
   snapshot=$(gh api "$release")
   if jq -e '(.assets | length)==4 and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then

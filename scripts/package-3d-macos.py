@@ -117,7 +117,7 @@ boot_splash/bg_color=Color(0,0,0,0)""")
         notices_for(runtime, engine, run)
         build_reveal(binary)
         launcher = binary / "AI First Pri"
-        run(["swiftc", "-O", APP / "macos/Launcher.swift", "-o", launcher])
+        run(["clang", "-mmacosx-version-min=14.0", "-framework", "Foundation", APP / "macos/Launcher.m", "-o", launcher])
         icon = Path(tmp) / "classroom.iconset"
         icon.mkdir()
         run([editor, "--headless", "-s", "tests/build_icon.gd", "--", icon], markers=["PASS macOS icon"])

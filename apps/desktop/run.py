@@ -1,6 +1,7 @@
 """Launch the 3D desktop app, demo, or model tests from a source checkout."""
 import argparse
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,7 +19,7 @@ def build_reveal(folder):
         helper = folder / "Desktop"
         source = HERE / "macos/Desktop.swift"
         if not helper.exists() or helper.stat().st_mtime_ns < source.stat().st_mtime_ns:
-            subprocess.run(["swiftc", "-O", source, "-o", helper], check=True)
+            subprocess.run(["swiftc", "-Onone", "-target", platform.machine()+"-apple-macosx14.0", source, "-o", helper], check=True)
         return
     build_window_helper(folder / "RevealOrca.exe", HERE / "RevealOrca.cs")
     build_window_helper(folder / "ThinkRailDesktop.exe", HERE / "sources/thinkrail/Desktop.cs")

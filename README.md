@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.6.0 Beta" src="https://img.shields.io/badge/v0.6.0-Beta-E88B38">
+  <img alt="v0.6.1 Beta" src="https://img.shields.io/badge/v0.6.1-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
@@ -26,12 +26,12 @@
 
 ## Download
 
-**AI First Pri v0.6.0 Beta** · [Release notes](docs/releases/v0.6.0.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.6.1 Beta** · [Release notes](docs/releases/v0.6.1.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
 
 | Platform | Download | Verify |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-Windows-x64.zip.sha256) |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.1/AI-First-Pri-v0.6.1-Windows-x64.zip.sha256) |
 
 Both packages include Godot and Node.js. Verify the matching SHA-256 before installing.
 

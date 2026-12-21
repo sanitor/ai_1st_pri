@@ -166,7 +166,7 @@ def main():
         run([extracted / "AI First Pri.exe", "--check"], ROOT)
         archive.replace(DIST / name)
     line = f"{digest(DIST / name)}  {name}"
-    (DIST / (name + ".sha256")).write_text(line + "\n", encoding="ascii")
+    (DIST / (name + ".sha256")).write_bytes((line + "\n").encode("ascii"))
     print("PASS extracted Windows package", line)
 
 

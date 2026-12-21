@@ -34,4 +34,4 @@ macOS 构建会核对 Godot 和 Node 运行时摘要，检查插件、动画和�
 gh workflow run desktop.yml --ref "v$(cat VERSION)" -f publish_beta=true
 ```
 
-工作流重新构建两个平台，发布脚本核对标签提交、草稿归属和全部四个上传文件的摘要。已发布版本或其他来源的草稿不会被覆盖。发布后用 GitHub Release 页面核对下载链接。
+发布时直接下载已验收的草稿文件，不重新构建。发布脚本核对标签提交、草稿归属和全部四个上传文件的摘要。已发布版本或其他来源的草稿不会被覆盖。发布后用 GitHub Release 页面核对下载链接。
