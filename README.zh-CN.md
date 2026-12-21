@@ -75,7 +75,7 @@
 
 | 工作中 | 等你确认 | 完成未读 | 空闲 | 中断或失败 |
 | :---: | :---: | :---: | :---: | :---: |
-| ![低头写字](apps/desktop/desktop.webp) | ![停笔托腮](apps/desktop/waiting-desktop.webp) | ![举笔亮灯](apps/desktop/done-desktop.webp) | ![左右张望](apps/desktop/idle-desktop.webp) | ![冒出乱线气泡](apps/desktop/error-desktop.webp) |
+| ![低头写字](docs/screenshots/states/desktop.webp) | ![停笔托腮](docs/screenshots/states/waiting-desktop.webp) | ![举笔亮灯](docs/screenshots/states/done-desktop.webp) | ![左右张望](docs/screenshots/states/idle-desktop.webp) | ![冒出乱线气泡](docs/screenshots/states/error-desktop.webp) |
 
 - **悬停看问题。** 气泡显示状态、Agent、工作区和待关注人数。打开「悬停任务摘录」，还可查看来源提供的问题或最近回复。气泡会随内容增高，缩小小人时气泡和桌牌文字仍保持原有字号。
 - **点击回会话。** 点小人可唤起对应的桌面应用，尝试定位会话。点木质桌牌向左展开同项目成员，再点一次收起。
@@ -89,6 +89,6 @@
 
 使用 Godot 4.5.1、Python 3.11 和 Node.js 24。按 [macOS](apps/desktop/README.md#macos) 或 [Windows](apps/desktop/README.md#从源码运行) 准备开发环境后，在 `apps/desktop` 运行 `python verify_classroom.py`。
 
-[录制演示](apps/desktop/README.md#readme) · [插件接口](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [打包与发布](docs/releasing.md) · [Apache 2.0](LICENSE)
+[软件架构](docs/architecture.md) · [录制演示](apps/desktop/README.md#readme) · [插件接口](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [打包与发布](docs/releasing.md) · [Apache 2.0](LICENSE)
 
 [提交问题或建议](https://github.com/sanitor/ai_1st_pri/issues)时请注明应用版本、系统版本、显示缩放和会话来源。截图请隐去项目名、路径和对话内容。

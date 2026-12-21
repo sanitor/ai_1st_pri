@@ -24,7 +24,7 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca){
     }
     return {ok}
   }
-  const describe=summaries?require('../../seat_summary.cjs').hoverDetails:undefined
+  const describe=summaries?require('../seat_summary.cjs').hoverDetails:undefined
   const rows=await snapshot(run,describe)
   return {ok:true,seats:Array.from(rows.values(),row=>{
     const result=seat(row)

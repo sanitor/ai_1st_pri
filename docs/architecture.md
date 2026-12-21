@@ -1,0 +1,123 @@
+# AI First Pri 桌面软件架构
+
+本文描述 [apps/desktop](../apps/desktop/) 的 3D 桌面应用。运行方式见[开发说明](../apps/desktop/README.md)，设计演进和旧版 Flutter 方案见[技术方案](technical-design.md)。文中的源码路径以 `apps/desktop/` 为基准。
+
+## 系统边界
+
+用户选择一个会话来源。应用定期读取该来源的本地状态，按项目把会话排成一列学生。悬停查看信息，点击学生返回对应的外部应用。实际 Agent 的执行、授权和会话生命周期由来源应用管理。AI First Pri 不发送提示词，也不需要常驻的本地 HTTP 服务。
+
+```mermaid
+flowchart LR
+    W["Windows 启动器"] --> G
+    M["macOS 启动器"] --> G
+    subgraph Godot["Godot 进程"]
+        G["study.gd 场景入口"] --> L["classroom_live.gd 教室控制器"]
+        L <--> F["session_feed.gd 后台请求"]
+        L --> P["project_rows.gd 项目与座位"]
+        P <--> C[("用户偏好")]
+        P --> R["角色、桌牌、动作"]
+        L --> R
+        L <--> O["桌面窗口、气泡、设置"]
+    end
+    F <-->|"标准输入输出 JSON"| N["Node.js 单次请求"]
+    N <--> A["当前来源插件"]
+    A <-->|"CLI、本地服务或索引"| S["外部应用与本地会话"]
+    A --> H["平台窗口助手"]
+    H --> S
+    L -->|"用户点击后打开链接"| S
+    B[("随包模型与材质")] --> R
+```
+
+### 软件栈
+
+| 层次 | 技术和职责 |
+| --- | --- |
+| 桌面运行时 | Godot 4.5.1 Standard、GDScript、Mobile 渲染管线和自定义着色器。Windows x64 使用 Vulkan，macOS 14+ Apple Silicon 使用 Metal |
+| 启动与系统集成 | Windows 用 C# 启动器和窗口助手，macOS 用 Objective-C 启动器与 Swift 助手。两端共用 Godot 场景和插件协议 |
+| 数据接入 | 随包 Node.js 24 运行 CommonJS 插件。按来源使用子进程、回环 WebSocket 或内置 SQLite |
+| 离线构建 | Python、NumPy、Embreex 生成几何与遮蔽数据。Node.js 和 meshoptimizer 生成不同精度的模型。预览动画使用 img2webp |
+| 测试与交付 | Node 内置测试框架、Godot 无界面检查及真实窗口回放。GitHub Actions 分别构建 Windows ZIP 和 macOS DMG |
+
+## 从启动到第一帧
+
+1. [Windows 启动器](../apps/desktop/windows/Launcher.cs)从解压目录寻找 `runtime`，选择显示适配器后启动 Godot。[macOS 启动器](../apps/desktop/macos/Launcher.m)定位应用包内的引擎和资源，用 `execl` 进入 Godot。两端都把内置 Node 路径传给实时模式。源码运行由 [run.py](../apps/desktop/run.py) 准备模型和启动参数。
+2. [study.gd](../apps/desktop/study.gd) 是 `SceneTree` 入口。它加载模型与材质，创建相机、灯光和透明窗口，驱动每帧姿势和渲染。发布版使用项目模式、透视相机、实时 SSAO、自动 LOD 和异步命中测试。
+3. [classroom_live.gd](../apps/desktop/classroom/classroom_live.gd) 创建控制器，恢复来源、缩放、语言和筛选，安排首次轮询。源码参数 `--orca` 是历史沿用的实时入口名，实际来源取决于设置。离线演示从 [classroom_demo.gd](../apps/desktop/classroom/classroom_demo.gd) 生成虚构会话，跳过真实来源和用户配置写入。
+
+## 会话、交互和异常
+
+### 一次轮询
+
+```mermaid
+sequenceDiagram
+    participant UI as 教室主线程
+    participant F as SessionFeed 工作线程
+    participant N as Node 宿主
+    participant S as 当前来源
+    UI->>F: 请求快照并记录当前代次
+    F->>N: 启动子进程，写入一行 JSON
+    N->>S: snapshot，按设置选择是否取摘录
+    S-->>N: 座位及状态
+    N-->>F: 一行结果，随后退出
+    F->>F: 回收子进程
+    F-->>UI: 返回结果
+    alt 代次已变化
+        UI->>UI: 丢弃过期结果
+    else 快照有效
+        UI->>UI: 重排座位，2.5 秒后再轮询
+    else 请求失败
+        UI->>UI: 保留旧座位，标离线，5 秒后重试
+    end
+```
+
+[SessionFeed](../apps/desktop/classroom/session_feed.gd) 同时只运行一个工作线程。每个快照或定位请求单独启动一次 [host.cjs](../apps/desktop/sources/host.cjs)。主线程逐帧检查完成情况，工作线程负责管道读写。请求上限为 25 秒，响应上限为 16 MiB。收到完整回复后仍须等待并回收 Node。取消、超时或超限时，若进程仍存活则发送取消行，宿主通过 AbortController 通知插件。等待退出的宽限期为 250 毫秒，超时则强制终止。退出应用时会使旧代次失效并等待线程结束。
+
+切换来源会清空旧座位、动画缓存、摘录和待定位目标，重新加载所选来源。旧请求即使稍后返回也不能覆盖新画面。这与同一来源暂时断线时保留座位的行为不同。
+
+### 插件与座位协议
+
+[来源清单](../apps/desktop/sources/catalog.json)限定可加载的随包插件。宿主只向 Godot 提交视图需要的字段，校验必填标识、模式和重复会话。来源版本规则与完整接口见[插件文档](orchestrators.md)。
+
+| 来源 | 快照输入 | 点击后的定位路径 |
+| --- | --- | --- |
+| [Orca](../apps/desktop/sources/orca/) | CLI 工作区和终端列表 | 重新解析终端，校验切换回执，调用平台助手前置窗口 |
+| [T3 Code](../apps/desktop/sources/t3code/) | 在已添加目录调用 CLI | 校验线程链接，交由系统打开 `t3code://` |
+| [ThinkRail](../apps/desktop/sources/thinkrail/) | 从运行日志发现桌面进程，核实端口归属后连接本机 WebSocket | 前置窗口并尝试选中聊天，无法精确定位时提示手动选择 |
+| [本地 Codex](../apps/desktop/sources/codex/) | 本地 SQLite 会话索引 | 打开桌面线程，缺少协议处理程序时复制恢复命令 |
+
+- **身份与分组**由 `projectId` 和 `id` 决定，显示用的 `projectName`、`workspace`、`agent` 可以重名。共享适配器用来源和稳定标识派生键，Orca 保留旧键以兼容已有造型。
+- **动作与交互**分别由 `mode` 和 `linked`、`attention`、`canFocus` 表达。写字、托腮、举笔、发呆、出错对应 `write / wait / done / idle / error`。有已读信息时区分未读完成和已读空闲。能显示状态的会话不一定能精确跳转。
+- **摘录**默认关闭。开启后，[摘录提取器](../apps/desktop/sources/seat_summary.cjs)优先选最近回复，缺失时回退到任务摘要。关闭后清除显示内容，回复正文不写入偏好文件。
+
+### 从座位到点击
+
+[project_rows.gd](../apps/desktop/classroom/project_rows.gd) 按项目分组，依次优先展示需要关注、工作中、其他已连接和未连接的成员。点桌牌向左展开，固定主列代表。项目和成员分别分页。缩放、显示器工作区或成员变化会触发布局更新。
+
+[透明窗口控制器](../apps/desktop/overlay/windows_overlay.gd) 由两端共用。它管理主屏右侧的窗口位置、DPI、缩放和透明区域穿透。教室控制器在渲染后记录座位身份，点击按最近显示的画面命中。悬停气泡和桌牌字号跟随系统缩放，独立于小人缩放。
+
+点击学生会排队一次 `focus` 请求。轮询器发送前重新核对会话 ID、连接状态、定位能力和 `revision`。插件负责复核外部目标。需要打开链接或写剪贴板时，主线程处理返回值。失效目标不会自动改为同一位置的新成员。
+
+## 状态保存与隐私
+
+项目模式使用 Godot `ConfigFile` 保存到 `user://orca-appearance.cfg`。文件名沿用早期 Orca 版本，四个来源共用。首次遇到未配置的项目和成员时，随机生成并保存项目制服和个人初始造型。手工编辑优先于初始值。
+
+| 配置分区 | 保存内容 |
+| --- | --- |
+| `classroom` | 当前来源、语言、逻辑高度、关注筛选和悬停摘录开关 |
+| 来源 ID | 该来源所需的目录列表，例如 T3 Code 的本地路径 |
+| `uniforms`、`projects` | 项目统一配色及兼容旧版的预设 |
+| `portraits`、`initial_portraits`、`seats` | 手工造型、随机初始造型及旧版预设 |
+
+配置可能包含本地目录。分享问题样例时使用模拟数据，避免上传真实配置、会话索引或带任务摘录的桌面截图。
+
+## 素材与发布
+
+[建模工具](../apps/desktop/tools/README.md)生成高精度 `dense.bin` 和带法线、遮蔽数据的图集。减面脚本保留 UV，生成三档网格。发布版只带 `lod5000.bin` 和 `lod15000.bin`。Godot 从 `generated/models/` 读取 CLAY 格式，复用首个模型的图集。座位高度降至 135 像素或以下切到低档，升至 155 或以上切回高档，中间维持原档，避免反复切换。
+
+[角色骨架](../apps/desktop/render/student_rig.gd)提供关节变换，场景入口驱动姿势和动作混合。[角色材质](../apps/desktop/render/clay.gdshader)结合造型参数、图集与光照，[SSAO](../apps/desktop/render/ssao.gdshader)补充当前姿势的遮蔽。设置与造型编辑窗口由 [overlay](../apps/desktop/overlay/) 下的独立控件实现。
+
+[共享打包清单](../scripts/desktop_runtime.py)保留运行时目录结构。平台脚本另加启动器、系统助手、引擎、Node 和许可证。测试回放、建模脚本、历史渲染及高精度模型不随包发布。改动资源路径时同时验证源码启动和解包后的运行时。CI 与发布步骤见[打包与发布](releasing.md)。
+
+## 修改后如何验证
+
+在 `apps/desktop` 执行 `python verify_classroom.py`。它覆盖 Node 插件、Godot 单元测试、离线窗口回放、模拟来源联调及角色检查。macOS 另检查连续请求和取消后的子进程回收。演示和回放覆盖可重复的模拟场景，跨应用跳转与平台权限仍需要对应客户端实测。

@@ -21,7 +21,7 @@ py -3.11 -m venv apps/desktop/.venv
 $python = "apps/desktop/.venv/Scripts/python.exe"
 & $python -m pip install --only-binary=:all: -r apps/desktop/requirements.txt
 npm ci --prefix apps/desktop --ignore-scripts
-node --test apps/desktop/orca_bridge.test.cjs experiments/orca_live/test.cjs
+node --test apps/desktop/tests/orca_bridge.test.cjs experiments/orca_live/test.cjs
 & $python scripts/package-3d.py --rebuild
 ```
 

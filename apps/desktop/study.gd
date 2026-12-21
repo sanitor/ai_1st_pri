@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Ui := preload("res://language.gd")
+const Ui := preload("res://classroom/language.gd")
 
 const PERIOD := 4.8
 const PAGE_BASE := 2.948
@@ -13,7 +13,7 @@ var live: RefCounted
 var overlay: RefCounted
 var profile_overlay := false
 var classmates := []
-const Rig := preload("res://student_rig.gd")
+const Rig := preload("res://render/student_rig.gd")
 var rig := Rig.new()
 var blue := false
 var hair_material: ShaderMaterial
@@ -31,7 +31,7 @@ var neck_material: ShaderMaterial
 var collar_material: ShaderMaterial
 var target_mode := Mode.WRITE
 var raised_mode := Mode.WAIT
-var bubble := preload("res://status_bubble.gd").new()
+var bubble := preload("res://render/status_bubble.gd").new()
 const SHAFT := Vector3(-.689,.91,-.45)
 var blend := 0.
 var write_time := 0.
@@ -67,15 +67,15 @@ func _initialize() -> void:
 	call_deferred("start")
 
 func load_model(model: String) -> bool:
-	var path := "res://"+model+".bin"
+	var path := "res://generated/models/"+model+".bin"
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file or file.get_buffer(4).get_string_from_ascii() != "CLAY":
-		push_error("Run build.py to generate the mesh and atlas")
+		push_error("Run python run.py --rebuild --lod auto --check to regenerate models")
 		return false
 	var groups := file.get_32()
 	if levels.is_empty():
 		var image := Image.create_from_data(1024,1024,false,Image.FORMAT_RGBA8,file.get_buffer(4194304))
-		clay.shader = load("res://clay.gdshader")
+		clay.shader = load("res://render/clay.gdshader")
 		clay.set_shader_parameter("surface_data",ImageTexture.create_from_image(image))
 	else:
 		# Both simplifications use the original UVs and the same atlas.
@@ -190,7 +190,7 @@ func start() -> void:
 			DisplayServer.set_icon(icon)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--overlay"):
-		overlay = preload("res://windows_overlay.gd").new()
+		overlay = preload("res://overlay/windows_overlay.gd").new()
 		if not overlay.setup(root,args):
 			quit(1)
 			return
@@ -365,10 +365,10 @@ func start() -> void:
 		if levels.size() > 1:
 			resize_lod()
 		if args.has("--orca-node") or args.has("--orca-replay") or args.has("--classroom-demo"):
-			live = preload("res://classroom_live.gd").new()
+			live = preload("res://classroom/classroom_live.gd").new()
 			live.setup(self,args)
 			if live.replay:
-				var replay = preload("res://project_replay.gd") if live.projects else preload("res://orca_replay.gd")
+				var replay = load("res://tests/project_replay.gd") if live.projects else load("res://tests/orca_replay.gd")
 				await replay.new().run(self,live,args[args.find("--orca-replay")+1])
 				return
 		root.window_input.connect(handle)
@@ -377,7 +377,7 @@ func start() -> void:
 			await live.demo.check(self,live)
 			return
 		if live and not live.feed.fixture.is_empty():
-			await preload("res://orca_integration.gd").new().run(self,live)
+			await load("res://tests/orca_integration.gd").new().run(self,live)
 			return
 		if overlay and args.has("--profile-overlay"):
 			await overlay.profile(self)
@@ -1146,7 +1146,7 @@ func add_ssao() -> void:
 	pass_node.mesh = quad
 	pass_node.extra_cull_margin = 64.
 	ao_material = ShaderMaterial.new()
-	ao_material.shader = load("res://ssao.gdshader")
+	ao_material.shader = load("res://render/ssao.gdshader")
 	ao_material.render_priority = 100
 	pass_node.material_override = ao_material
 	root.add_child(pass_node)

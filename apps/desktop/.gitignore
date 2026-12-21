@@ -1,9 +1,13 @@
 .godot/
-study.bin
 *.uid
 .venv/
-dense.bin
-portrait-*-review.png
 __pycache__/
 node_modules/
-lod*.bin
+/generated/
+
+# Local captures and model caches from earlier checkouts.
+/*.png
+/*.webp
+/dense.bin
+/study.bin
+/lod*.bin

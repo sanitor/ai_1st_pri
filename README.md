@@ -75,7 +75,7 @@ Watch the three **Kite** students change together while **Atlas** and **Bloom** 
 
 | Working | Waiting for you | Unread result | Idle | Interrupted |
 | :---: | :---: | :---: | :---: | :---: |
-| ![Writing](apps/desktop/desktop.webp) | ![Resting a cheek on a hand](apps/desktop/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](apps/desktop/done-desktop.webp) | ![Looking around](apps/desktop/idle-desktop.webp) | ![A tangled scribble appears](apps/desktop/error-desktop.webp) |
+| ![Writing](docs/screenshots/states/desktop.webp) | ![Resting a cheek on a hand](docs/screenshots/states/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](docs/screenshots/states/done-desktop.webp) | ![Looking around](docs/screenshots/states/idle-desktop.webp) | ![A tangled scribble appears](docs/screenshots/states/error-desktop.webp) |
 
 - **Hover for context.** See the state, agent, workspace and pending count. Turn on **Task excerpts on hover** to read the question or latest reply when available. The bubble expands for longer messages. Zooming out keeps bubble and desk label text at the same size.
 - **Click to return.** Click a student to return to the linked desktop session. The wooden nameplate expands the project to the left. Click it again to fold the row.
@@ -89,6 +89,6 @@ Watch the three **Kite** students change together while **Atlas** and **Bloom** 
 
 Use Godot 4.5.1, Python 3.11 and Node.js 24. Follow the [macOS](apps/desktop/README.md#macos) or [Windows](apps/desktop/README.md#从源码运行) setup guide, then run `python verify_classroom.py` in `apps/desktop`.
 
-[Record demos](apps/desktop/README.md#readme) · [Plugin interface](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [Packaging and releases](docs/releasing.md) · [Apache 2.0](LICENSE)
+[Architecture](docs/architecture.md) · [Record demos](apps/desktop/README.md#readme) · [Plugin interface](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [Packaging and releases](docs/releasing.md) · [Apache 2.0](LICENSE)
 
 [Report a bug or suggest a feature](https://github.com/sanitor/ai_1st_pri/issues). Include the app version, OS build, display scaling and session source. Remove private names, paths and conversations from screenshots.

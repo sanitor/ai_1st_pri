@@ -1,17 +1,23 @@
 """Shared files for the desktop release templates."""
 from pathlib import Path
 import shutil
+import sys
 
 APP = Path(__file__).resolve().parents[1] / "apps/desktop"
 
 
 def copy_runtime(runtime):
     runtime.mkdir(parents=True)
-    for pattern in ("*.gd", "*.gdshader", "*.gdshaderinc"):
-        for src in APP.glob(pattern):
-            shutil.copy2(src, runtime)
-    for name in ("project.godot", "classroom.svg", "lod5000.bin", "lod15000.bin",
-                 "seat_summary.cjs"):
+    for folder in ("classroom", "overlay", "render"):
+        (runtime / folder).mkdir()
+        for src in (APP / folder).iterdir():
+            if src.suffix in (".gd", ".gdshader", ".gdshaderinc"):
+                shutil.copy2(src, runtime / folder)
+    models = Path("generated/models")
+    (runtime / models).mkdir(parents=True)
+    for name in ("lod5000.bin", "lod15000.bin"):
+        shutil.copy2(APP / models / name, runtime / models)
+    for name in ("project.godot", "classroom.svg", "study.gd"):
         shutil.copy2(APP / name, runtime)
     shutil.copytree(APP / "sources", runtime / "sources", ignore=shutil.ignore_patterns("*.cs"))
     # No global class_name scripts. The release template expects this cache.

@@ -14,6 +14,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "apps/desktop"
+sys.path.insert(0, str(APP))
+from run import build_reveal, prepare_models
 CACHE = ROOT / ".tools/desktop-build"
 DIST = ROOT / "dist"
 GODOT = "https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_"
@@ -89,8 +91,7 @@ def stage(folder, template, node_zip, version, editor):
     runtime = folder / "runtime"
     from desktop_runtime import copy_runtime, notices_for
     copy_runtime(runtime)
-    sys.path.insert(0, str(APP))
-    from run import build_reveal
+    shutil.copy2(APP / "windows/gpu_probe.gd", runtime / "gpu_probe.gd")
     build_reveal(runtime / ".godot")
     icon = folder.parent / "classroom.ico"
     run([editor, "--headless", "--quit-after", "12", "-s", "tests/build_icon.gd", "--", icon],
@@ -112,7 +113,7 @@ def stage(folder, template, node_zip, version, editor):
                         '[assembly: System.Reflection.AssemblyTitle("AI First Pri")]\n'
                         '[assembly: System.Reflection.AssemblyProduct("AI First Pri")]\n', encoding="utf8")
     run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:AI First Pri.exe", f"/win32icon:{icon}",
-         APP / "Launcher.cs", metadata], folder)
+         APP / "windows/Launcher.cs", metadata], folder)
     metadata.unlink()
 
 
@@ -139,9 +140,7 @@ def main():
                         TEMPLATE, 1321800783)
     node_zip = download(f"https://nodejs.org/dist/v24.13.0/{NODE}.zip", CACHE / (NODE + ".zip"),
                         "ca2742695be8de44027d71b3f53a4bdb36009b95575fe1ae6f7f0b5ce091cb88")
-    if args.rebuild or not (APP / "dense.bin").exists():
-        subprocess.run([sys.executable, "build.py", "128"], cwd=APP, check=True)
-    run(["node", "lod.mjs"], APP)
+    prepare_models("auto", rebuild=args.rebuild, release=True)
     markers = ("PASS LOD:", "PASS 144 poses", "PASS wardrobe:", "PASS neck:")
     run([editor, *CHECK], APP, markers)
     name = f"AI-First-Pri-v{version}-Windows-x64.zip"

@@ -1,9 +1,9 @@
 extends SceneTree
 
-const Projects := preload("res://project_rows.gd")
-const Controls := preload("res://classroom_controls.gd")
-const Live := preload("res://classroom_live.gd")
-const Board := preload("res://desk_sign.gd")
+const Projects := preload("res://classroom/project_rows.gd")
+const Controls := preload("res://classroom/classroom_controls.gd")
+const Live := preload("res://classroom/classroom_live.gd")
+const Board := preload("res://render/desk_sign.gd")
 
 class TestApp:
 	var quit_calls := 0
@@ -19,12 +19,12 @@ func seat(id: String, project: String) -> Dictionary:
 		"linked":true,"attention":false,"agent":"demo","workspace":id}
 
 func run() -> void:
-	const Ui := preload("res://language.gd")
+	const Ui := preload("res://classroom/language.gd")
 	assert(Ui.resolve("en","zh_CN") == "en" and Ui.resolve("zh","en_US") == "zh")
 	assert(Ui.resolve(null,"zh_TW") == "zh" and Ui.resolve(42,"fr") == "en")
 	Ui.locale = "en"
 	assert(Ui.text("等待") == "Waiting" and Ui.text("自定义名称") == "自定义名称")
-	for labels in [Projects.PARTS,preload("res://portrait_editor.gd").TABS,preload("res://portrait_editor.gd").ACCESSORIES]:
+	for labels in [Projects.PARTS,preload("res://overlay/portrait_editor.gd").TABS,preload("res://overlay/portrait_editor.gd").ACCESSORIES]:
 		for label in labels:
 			assert(Ui.text(label) != label)
 	Ui.locale = "zh"
@@ -82,7 +82,7 @@ func run() -> void:
 	assert(projects.selected().id == "c" and projects.page == 0)
 	projects.update([a,b])
 	assert(projects.selected().id == "a")
-	var editor := preload("res://portrait_editor.gd").new()
+	var editor := preload("res://overlay/portrait_editor.gd").new()
 	for preview in [editor.main,editor.grid]:
 		editor.add_child(preview)
 		preview.add_child(preview.camera)
@@ -133,7 +133,7 @@ func run() -> void:
 
 
 func test_initial_styles() -> void:
-	const Portrait := preload("res://portrait.gd")
+	const Portrait := preload("res://render/portrait.gd")
 	var p := Projects.new()
 	p.rng.seed = 123
 	p.path = "user://test-initial-%d.cfg"%OS.get_process_id()

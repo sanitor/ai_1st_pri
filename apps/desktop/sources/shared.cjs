@@ -1,5 +1,5 @@
 const {createHash} = require('node:crypto')
-const {hoverDetails} = require('../seat_summary.cjs')
+const {hoverDetails} = require('./seat_summary.cjs')
 
 class SourceError extends Error {
   constructor(code) { super(code); this.code = code }

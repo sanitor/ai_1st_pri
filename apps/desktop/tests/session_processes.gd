@@ -2,9 +2,9 @@ extends SceneTree
 
 # Inspect the live parent. Exiting Godot first would hide unreaped children.
 func _initialize() -> void:
-	var feed := preload("res://session_feed.gd").new()
+	var feed := preload("res://classroom/session_feed.gd").new()
 	feed.node_path = OS.get_cmdline_user_args()[0]
-	feed.bridge = ProjectSettings.globalize_path("res://orca_fixture.cjs")
+	feed.bridge = ProjectSettings.globalize_path("res://tests/orca_fixture.cjs")
 	for i in 12:
 		var scenario := "initial" if i % 2 == 0 else "offline"
 		var reply := feed.request(feed.generation, JSON.stringify({"fixture":scenario}))

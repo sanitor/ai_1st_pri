@@ -6,46 +6,46 @@
 
 ## 换机接续 · M7.15 图形化学生造型
 
-右键点击项目模式或演示里的小人，打开[造型编辑器](../../apps/desktop/portrait-1.png)。可拖动旋转、试选发型和五官、添加眼镜、撤销和保存。[五人同排效果](../../apps/desktop/portrait-class.png) · [使用说明](../../apps/desktop/README.md#m715-造型编辑)。点齿轮里的「退出」或 Ctrl + 右键关闭教室。
+右键点击项目模式或演示里的小人，打开[造型编辑器](../../docs/screenshots/classroom/portrait-1.png)。可拖动旋转、试选发型和五官、添加眼镜、撤销和保存。[五人同排效果](../../docs/screenshots/classroom/portrait-class.png) · [使用说明](../../apps/desktop/README.md#m715-造型编辑)。点齿轮里的「退出」或 Ctrl + 右键关闭教室。
 
-已配置环境可双击 [Windows 离线演示](../../apps/desktop/classroom-demo.cmd)。[设置](../../apps/desktop/orca-settings.png)和[任务摘录](../../apps/desktop/orca-summary.png)可在模拟教室中试用。演示不使用真实会话。真实项目模式在 apps/desktop 下运行 `python run.py --orca --blue --projects`，摘录每次启动默认关闭。离线回归入口为 `python verify_classroom.py`。
+已配置环境可双击 [Windows 离线演示](../../apps/desktop/classroom-demo.cmd)。[设置](../../docs/screenshots/classroom/orca-settings.png)和[任务摘录](../../docs/screenshots/classroom/orca-summary.png)可在模拟教室中试用。演示不使用真实会话。真实项目模式在 apps/desktop 下运行 `python run.py --orca --blue --projects`，摘录默认关闭，开启后保存偏好。离线回归入口为 `python verify_classroom.py`。
 
-[单列 11 人回放图](../../apps/desktop/orca-fit.png)与[操作说明](../../apps/desktop/README.md)。默认单列，桌面可用高度不够时才翻页。可选 `--projects` 按项目分组，支持主动展开和保存外观。Windows 实时窗口偶发长帧已记入技术设计，暂缓排查。
+[单列 11 人回放图](../../docs/screenshots/classroom/orca-fit.png)与[操作说明](../../apps/desktop/README.md)。默认单列，桌面可用高度不够时才翻页。可选 `--projects` 按项目分组，支持主动展开和保存外观。Windows 实时窗口偶发长帧已记入技术设计，暂缓排查。
 
 ### M7.10 Orca 实时角色
 
-在 apps/desktop 下运行 `python run.py --orca --blue`。查看[接入与验证说明](../../apps/desktop/README.md#m710-orca-实时角色)和[五种动作回放](../../apps/desktop/orca-replay.png)。真实状态已读通，点击定位已用隔离的模拟终端验证。实时轮询仍偶发 GPU 同步长帧，详见[验证记录](../../apps/desktop/README.md#验证)。
+在 apps/desktop 下运行 `python run.py --orca --blue`。查看[接入与验证说明](../../apps/desktop/README.md#m710-orca-实时角色)和[五种动作回放](../../docs/screenshots/classroom/orca-replay.png)。真实状态已读通，点击定位已用隔离的模拟终端验证。实时轮询仍偶发 GPU 同步长帧，详见[验证记录](../../apps/desktop/README.md#验证)。
 
 ### M7.9 Windows 桌面窗口
 
-[运行与验证范围](../../apps/desktop/README.md#m79-windows-桌面窗口预研)。在 apps/desktop 目录运行 `python run.py --overlay --blue` 预览右侧透明置顶角色，左键托腮、滚轮缩放、右键退出。默认匹配屏幕显卡并使用异步指针采样。[逐帧诊断](../../apps/desktop/README.md#30-帧目标与逐帧诊断)定位了混合显卡呈现等待，20 人切换指针 60 秒实测 30.000 FPS。另有[指针采样与多人透明窗口实验](../../apps/desktop/README.md#指针采样与多人透明窗口)和[20 人视口原图](../../apps/desktop/overlay-20.png)。[窗口短测](../../apps/desktop/README.md#桌面窗口开销)记录了两种情况下的 CPU、GPU 和帧率。Windows 原生区域与透明掩码已在单屏 150% 缩放下核对。[Windows 原生分层窗口](../../apps/desktop/README.md#windows-原生分层窗口)已完成独立编译、位图核对和单人、20 人短测。系统全屏窗口覆盖了测试位置，桌面点击路由和混合 DPI 多屏待复测。
+[运行与验证范围](desktop/README.md#m79-windows-桌面窗口预研)。在 apps/desktop 目录运行 `python run.py --overlay --blue` 预览右侧透明置顶角色，左键托腮、滚轮缩放、右键退出。默认匹配屏幕显卡并使用异步指针采样。[逐帧诊断](desktop/README.md#30-帧目标与逐帧诊断)定位了混合显卡呈现等待，20 人切换指针 60 秒实测 30.000 FPS。另有[指针采样与多人透明窗口实验](desktop/README.md#指针采样与多人透明窗口)和[20 人视口原图](desktop/renders/overlay-20.png)。[窗口短测](desktop/README.md#桌面窗口开销)记录了两种情况下的 CPU、GPU 和帧率。Windows 原生区域与透明掩码已在单屏 150% 缩放下核对。[Windows 原生分层窗口](desktop/README.md#windows-原生分层窗口)已完成独立编译、位图核对和单人、20 人短测。系统全屏窗口覆盖了测试位置，桌面点击路由和混合 DPI 多屏待复测。
 
 ### M7.8 减面与同屏短测
 
-[三档减面与高精度对照](../../apps/desktop/lod/index.html) · [20 人实机画面](../../apps/desktop/lod/class.png) · [复现说明](../../apps/desktop/README.md#m78-减面与同屏短测)
+[三档减面与高精度对照](desktop/lod/index.html) · [20 人实机画面](desktop/lod/class.png) · [复现说明](desktop/README.md#m78-减面与同屏短测)
 
 蓝衣含桌椅从 726,708 面降至 14,795 面后，本机 20 人连续写字的帧间隔中位数从 7.472 ms 降至 1.914 ms。自动 LOD 采用 1.5 万面与 5 千面，高精度和 5 万面用于手动对照。5 千面在托腮时有可见缝隙。当前是独立 Godot 进程的渲染短测，尚未验证真实透明桌面窗口的常驻开销。
 
 ### M7.7 骨骼与换装
 
-[两套造型动作对照](art/index.html#wardrobe) · [蓝衣三视图](../../apps/desktop/blue.png) · [操作与检查](../../apps/desktop/README.md)。在 apps/desktop 目录运行 `python run.py --blue`，按 C 整套换装，数字键 1 至 4 分别切换发型、服装、肤色和发夹。头颈和执笔侧接入局部骨架，颈部、翻领、圆领、肩部和袖身用顶点着色器控制变形。托腮时颈根保持稳定，手掌跟随脸颊。左臂和下半身仍为固定坐姿。
+[两套造型动作对照](art/index.html#wardrobe) · [蓝衣三视图](desktop/renders/blue.png) · [操作与检查](../../apps/desktop/README.md)。在 apps/desktop 目录运行 `python run.py --blue`，按 C 整套换装，数字键 1 至 4 分别切换发型、服装、肤色和发夹。头颈和执笔侧接入局部骨架，颈部、翻领、圆领、肩部和袖身用顶点着色器控制变形。托腮时颈根保持稳定，手掌跟随脸颊。左臂和下半身仍为固定坐姿。
 
 ### M7.6 状态动画
 
-[空闲与出错对照](art/index.html#rest) · [空闲三视图](../../apps/desktop/idle.png) · [出错三视图](../../apps/desktop/error.png)。在 apps/desktop 目录运行 `python run.py`，按 I 空闲、E 出错、W 托腮、D 成功。再按相同的键恢复写字。这里的按键用于验证动作，未修改发布端状态映射。
+[空闲与出错对照](art/index.html#rest) · [空闲三视图](desktop/renders/idle.png) · [出错三视图](desktop/renders/error.png)。在 apps/desktop 目录运行 `python run.py`，按 I 空闲、E 出错、W 托腮、D 成功。再按相同的键恢复写字。这里的按键用于验证动作，未修改发布端状态映射。
 
-[成功与出错气泡对照](art/index.html#signals) · [成功三视图](../../apps/desktop/done.png)。在 apps/desktop 目录执行 `python run.py --done`，按 D 切换成功和写字。成功时举笔，头旁的灯泡闪光。出错时垂头，气泡内的乱线持续扭动。
+[成功与出错气泡对照](art/index.html#signals) · [成功三视图](desktop/renders/done.png)。在 apps/desktop 目录执行 `python run.py --done`，按 D 切换成功和写字。成功时举笔，头旁的灯泡闪光。出错时垂头，气泡内的乱线持续扭动。
 
-[写字与托腮切换](art/index.html#waiting) · [透明桌面动画](../../apps/desktop/waiting-desktop.webp) · [托腮三视图](../../apps/desktop/waiting.png)。在 apps/desktop 目录执行 `python run.py --waiting` 从等待状态开始，按 W 切换。使用下方 Windows 虚拟环境时将 python 换成 `.\.venv\Scripts\python.exe`。
+[写字与托腮切换](art/index.html#waiting) · [透明桌面动画](../../docs/screenshots/states/waiting-desktop.webp) · [托腮三视图](desktop/renders/waiting.png)。在 apps/desktop 目录执行 `python run.py --waiting` 从等待状态开始，按 W 切换。使用下方 Windows 虚拟环境时将 python 换成 `.\.venv\Scripts\python.exe`。
 
 M7.6 已加入空闲动作与成功、出错气泡。M7.7 以高精度模型为基线。见[M7 后续计划](../../docs/technical-design.md#m7-后续计划)。
 
 ### M7.5 第十四轮写字基线
 
-直接用浏览器打开 [art/index.html](art/index.html)，离线即可看原图、叠图、左右分割、剪影差异与三种 AO 对照。原始[造型板](art/styles.png)选中间一列 B，按[原始三视图](art/turnaround.png)校准。[实时三视图](../../apps/desktop/perspective.png)和[写字动画](../../apps/desktop/realtime.webp)已更新至第十四轮，`views.png` 和 `write.webp` 是早期正交烘焙对照。
+直接用浏览器打开 [art/index.html](art/index.html)，离线即可看原图、叠图、左右分割、剪影差异与三种 AO 对照。原始[造型板](art/styles.png)选中间一列 B，按[原始三视图](art/turnaround.png)校准。[实时三视图](desktop/renders/perspective.png)和[写字动画](desktop/renders/realtime.webp)已更新至第十四轮，`views.png` 和 `write.webp` 是早期正交烘焙对照。
 
-- 当前方案采用长焦透视、Godot Mobile 和自定义实时 SSAO。使用高精度网格，保留写字定姿，三套相机参数见[第九轮记录](../../apps/desktop/README.md#第九轮透视校准)。机位已对齐头顶和落地点，造型尚未锁定。优先复查正面的手和书、侧面的眼睛和握笔、背面的发束及椅背。造型确认后再减面，PS2 时代 RPG 的面数只作参考。
-- [build.py](../../apps/desktop/build.py) 生成角色、衣领、双手和桌椅，[shirt.py](../../apps/desktop/shirt.py) 生成连续肩袖，[export.py](../../apps/desktop/export.py) 写网格与图集。[study.gd](../../apps/desktop/study.gd) 控制相机和动作，[clay.gdshader](../../apps/desktop/clay.gdshader) 负责材质和袖子变形，[ssao.gdshader](../../apps/desktop/ssao.gdshader) 读取当前帧深度。
+- 当前方案采用长焦透视、Godot Mobile 和自定义实时 SSAO。使用高精度网格，保留写字定姿，三套相机参数见[第九轮记录](desktop/README.md#第九轮透视校准)。机位已对齐头顶和落地点，造型尚未锁定。优先复查正面的手和书、侧面的眼睛和握笔、背面的发束及椅背。造型确认后再减面，PS2 时代 RPG 的面数只作参考。
+- [build.py](../../apps/desktop/tools/model/build.py) 生成角色、衣领、双手和桌椅，[shirt.py](../../apps/desktop/tools/model/shirt.py) 生成连续肩袖，[export.py](../../apps/desktop/tools/model/export.py) 写网格与图集。[study.gd](../../apps/desktop/study.gd) 控制相机和动作，[clay.gdshader](../../apps/desktop/render/clay.gdshader) 负责材质和袖子变形，[ssao.gdshader](../../apps/desktop/render/ssao.gdshader) 读取当前帧深度。
 - 高精度角色支持单人写字、托腮、举笔庆祝、空闲与出错。早期双人换装、窗口与十人短测用简化模型。3D 仍独立于 2D 发布。[完整决策记录](../../docs/technical-design.md#m7-godot-技术预研)按时间排列。
 
 ### 第十四轮 · 桌面写字动作
@@ -79,7 +79,7 @@ py -3.11 -m venv .venv
 
 启动脚本首次生成 `dense.bin`，建模代码更新后自动重建。强制重建用 `run.py --rebuild`。拖动旋转，空格暂停，Esc 退出。模型和预览无需 Flutter、Configura 或编排器。Git 不包含 Godot、虚拟环境、生成的模型和缓存。
 
-也可把解压后的两个 exe 放在仓库根目录的 `.tools` 下。启动器依次检查 GODOT、PATH 和本地工具目录。[macOS 使用方法](../../apps/desktop/README.md#运行)。
+也可把解压后的两个 exe 放在仓库根目录的 `.tools` 下。启动器依次检查 GODOT、PATH 和本地工具目录。[macOS 使用方法](desktop/README.md#运行)。
 
 ### Windows 单人写字实测
 
@@ -168,4 +168,4 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot bash experiments/godot_m7/run
 
 [Godot 实际渲染与旋转预览方法](../../apps/desktop/README.md) · [参考与实机叠加对比](art/index.html) · [建模三视图参考](art/turnaround.png)
 
-[写字循环](../../apps/desktop/realtime.webp)和三视图共用高精度模型。先按参考图确认脸宽、侧面坐姿和后颈，再考虑减面。头、眼睛和执笔前臂按部件运动。完整骨架、Configura 换装和十人性能仍需验证。
+[写字循环](desktop/renders/realtime.webp)和三视图共用高精度模型。先按参考图确认脸宽、侧面坐姿和后颈，再考虑减面。头、眼睛和执笔前臂按部件运动。完整骨架、Configura 换装和十人性能仍需验证。

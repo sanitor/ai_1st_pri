@@ -31,12 +31,12 @@ Apple Silicon 验证覆盖 Orca 真实轮询和窗口前置、T3 Code 0.1.17 的
 
 ## 插件接口
 
-[设置](../apps/desktop/classroom_controls.gd)和[轮询器](../apps/desktop/session_feed.gd)共用[来源清单](../apps/desktop/sources/catalog.json)。一个来源对应一个随包发布的受信任插件。配置文件只保存来源 ID 和目录，不能指定脚本或命令。演示模式不会运行插件。
+[设置](../apps/desktop/classroom/classroom_controls.gd)和[轮询器](../apps/desktop/classroom/session_feed.gd)共用[来源清单](../apps/desktop/sources/catalog.json)。一个来源对应一个随包发布的受信任插件。配置文件只保存来源 ID 和目录，不能指定脚本或命令。演示模式不会运行插件。
 
 1. 在清单登记稳定的 id、label、协议参考版本 version 和 help。可选 experimental 和 folders 分别控制实验标识与目录选择。补充 help 的英文翻译。
 2. 在 `apps/desktop/sources/<id>/index.cjs` 导出 `create({spec, options, signal, checkVersion})`。实现异步 `snapshot(summaries)` 和 `focus(id, revision)`，可选 `close()`。读取前校验版本，支持 AbortSignal，出错时抛异常。无会话返回空数组。
 3. 使用[共享转换](../apps/desktop/sources/shared.cjs)隔离项目和成员身份。Orca 沿用旧键。每行包含 id、projectId、projectName、workspace、agent、mode、linked、attention、canFocus、revision。mode 限 idle、write、wait、done、error。只有用户打开摘录时才传最近回复 reply，缺少回复时改传任务摘要 summary。Orca 使用 lastAssistantMessage，T3 Code 和 ThinkRail 仅在列表提供该字段时显示回复。点击后重新读取并核对目标，再返回已验证的链接或原生定位结果。
-4. 在[插件测试](../apps/desktop/sources.test.cjs)中覆盖协议错误、取消、目标变化和隐私边界。执行 `python verify_classroom.py`。打包脚本自动复制插件目录，并在解压后逐个检查入口。
+4. 在[插件测试](../apps/desktop/tests/sources.test.cjs)中覆盖协议错误、取消、目标变化和隐私边界。执行 `python verify_classroom.py`。打包脚本自动复制插件目录，并在解压后逐个检查入口。
 
 [宿主](../apps/desktop/sources/host.cjs)每个请求运行一个 Node 子进程，通过标准输入输出交换一行 JSON。成功后 2.5 秒刷新，离线后 5 秒重试。切换会取消旧请求、作废排队点击并清空旧画面。桌面链接只在点击复核后交给主线程。T3 Code 多目录查询有任一失败时保留上次完整快照并禁止跳转。
 

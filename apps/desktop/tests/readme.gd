@@ -2,7 +2,7 @@ extends "res://study.gd"
 
 # Render only the demo viewports. Never read pixels from the user's desktop.
 const Desktop := preload("res://tests/readme_desktop.gd")
-const Portrait := preload("res://portrait.gd")
+const Portrait := preload("res://render/portrait.gd")
 const OUTPUT := "res://.godot/readme/"
 var samples := []
 var cursor := Image.new()

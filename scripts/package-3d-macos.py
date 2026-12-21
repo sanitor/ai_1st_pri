@@ -23,7 +23,7 @@ NODE = {
     "x64": "6f03c1b48ddbe1b129a6f8038be08e0899f05f17185b4d3e4350180ab669a7f3",
 }
 sys.path.insert(0, str(APP))
-from run import MODEL, SOURCES, build_reveal, engine_path
+from run import build_reveal, engine_path, prepare_models
 
 
 def run(args, cwd=APP, markers=()):
@@ -81,9 +81,7 @@ def main():
     run([editor, "--version"], markers=["4.5.1.stable"])
     run([editor, "--headless", "--quit-after", "12", "-s", "tests/desktop_unit.gd"],
         markers=["PASS desktop unit:"])
-    if not MODEL.exists() or any((APP / name).stat().st_mtime_ns > MODEL.stat().st_mtime_ns for name in SOURCES):
-        run([sys.executable, "build.py", "128"])
-    run(["node", "lod.mjs"])
+    prepare_models("auto", release=True)
     with tempfile.TemporaryDirectory(dir=DIST) as tmp:
         bundle = Path(tmp) / "AI First Pri.app"
         contents = bundle / "Contents"

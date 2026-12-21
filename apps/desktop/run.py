@@ -9,8 +9,8 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-MODEL = HERE / "dense.bin"
-SOURCES = ("build.py", "export.py", "shirt.py", "requirements.txt")
+MODEL = HERE / "generated/models/dense.bin"
+SOURCES = ("tools/model/build.py", "tools/model/export.py", "tools/model/shirt.py", "requirements.txt")
 
 
 def build_reveal(folder):
@@ -21,7 +21,7 @@ def build_reveal(folder):
         if not helper.exists() or helper.stat().st_mtime_ns < source.stat().st_mtime_ns:
             subprocess.run(["swiftc", "-Onone", "-target", platform.machine()+"-apple-macosx14.0", source, "-o", helper], check=True)
         return
-    build_window_helper(folder / "RevealOrca.exe", HERE / "RevealOrca.cs")
+    build_window_helper(folder / "RevealOrca.exe", HERE / "windows/RevealOrca.cs")
     build_window_helper(folder / "ThinkRailDesktop.exe", HERE / "sources/thinkrail/Desktop.cs")
 
 
@@ -55,59 +55,22 @@ def engine_path():
     sys.exit("Install Godot 4.5.1 Standard and set GODOT to its executable path")
 
 
-def export_previews(command, study, mode):
-    encoder = shutil.which(os.environ.get("IMG2WEBP", "img2webp"))
-    if not encoder:
-        sys.exit("Install img2webp or set IMG2WEBP to its executable path")
-    with tempfile.TemporaryDirectory() as temp:
-        root = Path(temp)
-
-        def capture(size, *flags):
-            result = subprocess.run(command + ["--resolution", size, "--quit-after", "650"]
-                                    + study + list(flags), capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", timeout=240)
-            print(result.stdout, end="")
-            if result.returncode or "ERROR:" in result.stdout + result.stderr:
-                sys.exit(result.stderr or "Godot capture failed")
-
-        sheet = root / f"{mode}.png"
-        pose = f"--{mode}"
-        cycle = f"--{mode}-cycle"
-        capture("668x888", pose, "--sheet", str(sheet))
-        outputs = [sheet]
-        if mode == "done":
-            oblique = root / "done-oblique.png"
-            capture("668x888", pose, "--angle", "-32", "--save", str(oblique))
-            outputs.append(oblique)
-        clips = (
-            (f"{mode}-cycle", "408x540", 288, [cycle]),
-            (f"{mode}-side", "408x540", 288, [cycle, "--angle", "90"]),
-            (f"{mode}-desktop", "136x180", 144, [pose, "--desktop", "--clear"]),
-        )
-        if mode == "blue":
-            clips = (
-                ("blue-reel", "408x540", 576, ["--blue", "--reel"]),
-                ("green-reel", "408x540", 576, ["--reel"]),
-                ("blue-desktop", "136x180", 576, ["--blue", "--reel", "--desktop", "--clear"]),
-                ("blue-turntable", "408x540", 144, ["--blue", "--turntable"]),
-            )
-        for name, size, count, flags in clips:
-            folder = root / name
-            folder.mkdir()
-            capture(size, *flags, "--frames", str(folder))
-            if name.endswith("-reel"):
-                for frame in (16, 89, 230, 361, 528):
-                    still = root / f"{name[:-5]}-{frame:03d}.png"
-                    shutil.copyfile(folder / f"{frame:03d}.png", still)
-                    outputs.append(still)
-            target = root / (name + ".webp")
-            args = [encoder, "-loop", "0", "-lossy", "-q", "91"]
-            for i in range(count):
-                args.extend(["-d", str(34 if i % 3 == 2 else 33), f"{i:03d}.png"])
-            subprocess.run(args + ["-o", str(target)], cwd=folder, check=True)
-            outputs.append(target)
-        for path in outputs:
-            shutil.copyfile(path, HERE / path.name)
+def prepare_models(lod=None, *, rebuild=False, release=False):
+    """Share the same model inputs and outputs across previews and both packagers."""
+    if rebuild or not MODEL.exists() or any(
+        (HERE / name).stat().st_mtime_ns > MODEL.stat().st_mtime_ns for name in SOURCES
+    ):
+        subprocess.run([sys.executable, "tools/model/build.py", "128"], cwd=HERE, check=True)
+    if not lod:
+        return
+    levels = ("15000", "5000") if lod == "auto" else (lod,)
+    inputs = (MODEL, HERE / "tools/model/lod.mjs", HERE / "package-lock.json")
+    changed = max(src.stat().st_mtime_ns for src in inputs)
+    paths = [MODEL.parent / f"lod{level}.bin" for level in levels]
+    if release or any(not path.exists() or changed > path.stat().st_mtime_ns for path in paths):
+        if not (HERE / "node_modules/meshoptimizer").is_dir():
+            sys.exit("Run npm ci --ignore-scripts in apps/desktop to install the mesh simplifier")
+        subprocess.run(["node", "tools/model/lod.mjs"], cwd=HERE, check=True)
 
 
 def main():
@@ -131,7 +94,7 @@ def main():
     parser.add_argument("--gpu-index", type=int, help="override automatic Windows display GPU selection")
     hit = parser.add_mutually_exclusive_group()
     hit.add_argument("--polygon", action="store_true", help="legacy region clipping when the cursor is near")
-    hit.add_argument("--layered", action="store_true", help="Windows UpdateLayeredWindow experiment (build_layered.py)")
+    hit.add_argument("--layered", action="store_true", help="Windows UpdateLayeredWindow experiment (python -m windows.build_layered)")
     hit.add_argument("--async-hit", action="store_true", help="experimental asynchronous pointer alpha for --overlay")
     hit.add_argument("--point-hit", action="store_true", help="experimental pointer alpha sampling for --overlay")
     parser.add_argument("--always-precise", action="store_true", help="keep per-frame overlay masks even far from pointer")
@@ -193,30 +156,19 @@ def main():
             parser.error("--overlay requires interactive Windows or macOS preview")
         args.lod = args.lod or "auto"
     if args.lod and args.export:
-        parser.error("Use lod_preview.py for LOD captures to preserve the dense previews")
+        parser.error("Use python -m tools.preview.lod_preview for LOD captures to preserve the dense previews")
     if args.orca or args.orca_check:
         build_reveal(HERE / ".godot")
     engine = engine_path()
-    if args.rebuild or not MODEL.exists() or any(
-        (HERE / name).stat().st_mtime_ns > MODEL.stat().st_mtime_ns for name in SOURCES
-    ):
-        subprocess.run([sys.executable, "build.py", "128"], cwd=HERE, check=True)
+    prepare_models(args.lod, rebuild=args.rebuild)
     driver = "metal" if sys.platform == "darwin" else args.driver
     command = [engine, "--path", str(HERE), "--rendering-method", "mobile",
                "--rendering-driver", driver, "--audio-driver", "Dummy"]
     study = ["-s", "study.gd", "--", "--perspective"]
     if sys.platform == "win32" and (args.overlay or args.gpu_index is not None):
-        from display_gpu import gpu_args
+        from windows.display_gpu import gpu_args
         command += gpu_args(engine,args.gpu_index,args.driver)
     if args.lod:
-        levels = ("15000","5000") if args.lod == "auto" else (args.lod,)
-        inputs = (MODEL, HERE / "lod.mjs", HERE / "package-lock.json")
-        changed = max(src.stat().st_mtime_ns for src in inputs)
-        paths = [HERE / f"lod{level}.bin" for level in levels]
-        if any(not path.exists() or changed > path.stat().st_mtime_ns for path in paths):
-            if not (HERE / "node_modules/meshoptimizer").is_dir():
-                sys.exit("Run npm ci --ignore-scripts in apps/desktop to install the mesh simplifier")
-            subprocess.run(["node", "lod.mjs"], cwd=HERE, check=True)
         study.extend(["--lod", args.lod])
     if args.bench:
         for trial in range(3):
@@ -236,7 +188,8 @@ def main():
 
     study.append("--ssao")
     if args.export:
-        export_previews(command, study, args.export)
+        from tools.preview.animations import export_previews
+        export_previews(command, study, args.export, HERE / "generated/previews")
         return 0
     if args.blue:
         study.append("--blue")
