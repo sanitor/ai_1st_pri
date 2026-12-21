@@ -40,6 +40,27 @@ Apple Silicon 验证覆盖 Orca 真实轮询和窗口前置、T3 Code 0.1.17 的
 
 [宿主](../apps/desktop/sources/host.cjs)每个请求运行一个 Node 子进程，通过标准输入输出交换一行 JSON。成功后 2.5 秒刷新，离线后 5 秒重试。切换会取消旧请求、作废排队点击并清空旧画面。桌面链接只在点击复核后交给主线程。T3 Code 多目录查询有任一失败时保留上次完整快照并禁止跳转。
 
+## Microsoft Copilot 桌面版预研
+
+**低优先级 · 2026-12-21 · 仅完成文档调研，尚未实机验证或接入。** 范围为 [Microsoft Copilot 独立桌面应用](https://copilot.com/zh-hans/download)中的 Cowork 任务，不包括 GitHub Copilot、CLI 或编辑器扩展。
+
+[微软 Cowork 常见问题](https://learn.microsoft.com/en-us/copilot/cowork/cowork-faq)列出了「最近」任务列表的四种筛选状态。初步设想每个任务对应一个小人。
+
+| Cowork 状态 | 拟用动作 |
+| --- | --- |
+| In progress | 写作业 |
+| Needs your input | 托腮等待 |
+| Completed | 举笔亮灯 |
+| Failed | 烦恼 |
+
+界面能按状态筛选，但尚未找到供第三方实时列举这些任务的公开接口。[企业交互历史导出 API](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/api/ai-services/interaction-export/aiinteractionhistory-getallenterpriseinteractions)要求应用权限 `AiEnterpriseInteraction.Read.All`，不支持用户委托授权，不适合作为默认接入方式。
+
+后续实机预研按以下顺序进行。
+
+1. 确认目标账号和客户端版本能使用 Cowork。优先核对官方接口，再评估用户授权的本地只读数据能否提供任务标识、项目归属和状态变化。
+2. 验证能否区分已读和未读。没有可靠标记时只显示完成。仅在用户开启摘录后尝试读取最近回复。
+3. 验证点击能否回到原任务，以及窗口最小化后的恢复行为。若依赖辅助功能，单独评估权限和 [Mac App Store 沙盒限制](mac-app-store.md)。
+
 ## 2026-12-20 Windows x64 · 桌面验证
 
 - Windows 解压包连接 Orca 1.4.314。在移除 Orca 终端专用环境变量后，首次读取模拟离线，恢复插件后自动重新读取。重新运行也取得两次快照。
