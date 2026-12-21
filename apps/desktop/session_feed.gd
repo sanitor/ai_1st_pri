@@ -63,6 +63,7 @@ func request(epoch: int, job: String) -> Dictionary:
 	io.store_line(job)
 	var bytes := PackedByteArray()
 	var exited := false
+	var complete := false
 	var deadline := Time.get_ticks_msec()+25000
 	while Time.get_ticks_msec() < deadline and not cancelled(epoch):
 		var chunk := io.get_buffer(65536)
@@ -76,16 +77,23 @@ func request(epoch: int, job: String) -> Dictionary:
 		if bytes.size() > 16777216:
 			break
 		if bytes[-1] == 10:
-			var data = JSON.parse_string(bytes.get_string_from_utf8())
-			return data if data is Dictionary else {}
-	if OS.is_process_running(process.pid):
-		io.store_line("cancel")
-		for i in 25:
-			if not OS.is_process_running(process.pid):
-				return {}
+			complete = true
+			break
+	# On Unix, checking the child through exit also reaps it. A complete
+	# reply can arrive before Node has exited, even for an offline result.
+	if not exited and OS.is_process_running(process.pid):
+		if not complete:
+			io.store_line("cancel")
+		var grace := Time.get_ticks_msec() + 250
+		while OS.is_process_running(process.pid):
+			if Time.get_ticks_msec() >= grace:
+				OS.kill(process.pid)
+				break
 			OS.delay_msec(10)
-		OS.kill(process.pid)
-	return {}
+	if not complete:
+		return {}
+	var data = JSON.parse_string(bytes.get_string_from_utf8())
+	return data if data is Dictionary else {}
 
 func offline_text() -> String:
 	if reason == "cliMissing":

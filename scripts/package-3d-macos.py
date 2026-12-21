@@ -132,6 +132,8 @@ boot_splash/bg_color=Color(0,0,0,0)""")
         run([binary / "node", "-e", "const {plugin}=require('./sources/host.cjs');"
              "for(const source of require('./sources/catalog.json')) plugin(source.id);"
              "require('fs').accessSync(require('./sources/macos.cjs').helper, 1)"], runtime)
+        run([editor, "--headless", "-s", "tests/session_processes.gd", "--", binary / "node"],
+            markers=["PASS session bridge:"])
         run([launcher, "--check"], ROOT, ("PASS LOD:", "PASS 144 poses", "PASS wardrobe:", "PASS neck:"))
         check_destination(target)
         if target.exists():
