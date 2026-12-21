@@ -1,6 +1,6 @@
 # AI 一小技术方案
 
-[3D 主应用](../apps/desktop/)使用 Godot，Windows 和 macOS 共享教室、角色、交互、设置和四个数据源。[Legacy 2D](../apps/legacy/)使用 Flutter Desktop，保留 Windows x64 与 macOS 通用版、Orca 和实验性 ThinkRail、T3 Code 适配器。两套应用共用[版本和发布流程](releasing-macos.md)。下文第 1 至 8 节记录原有 2D 设计，M7 记录 3D 的实现与验证。
+[3D 主应用](../apps/desktop/)使用 Godot，Windows 和 macOS 共享教室、角色、交互、设置和四个数据源。[Legacy 2D](../apps/legacy/)使用 Flutter Desktop，保留 Windows x64 与 macOS 通用版、Orca 和实验性 ThinkRail、T3 Code 适配器。当前[版本和发布流程](releasing.md)只打包 3D 主应用。下文第 1 至 8 节记录原有 2D 设计，M7 记录 3D 的实现与验证。
 
 ## 3D 桌面平台边界
 

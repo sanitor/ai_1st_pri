@@ -1,4 +1,4 @@
-# AI First Pri · Windows 发布
+# AI First Pri · Windows 与 macOS Beta 发布
 
 版本号由仓库根目录的 [VERSION](../VERSION) 提供，格式为 `MAJOR.MINOR.PATCH`。修改版本时同步更新中英文 README 的下载链接和 `docs/releases/v<版本>.md`。保留旧版源码和历史发行包。
 
@@ -15,6 +15,23 @@ Get-FileHash "dist/AI-First-Pri-v$version-Windows-x64.zip"
 
 打包脚本校验版本、模型、动画和插件，解压后运行 `AI First Pri.exe --check`。本机完整回归另在 `apps/desktop` 下运行 `python verify_classroom.py`。
 
+在 Apple Silicon 上按 [macOS 开发说明](../apps/desktop/README.md#macos)安装依赖。在仓库根目录构建 DMG。
+
+```sh
+apps/desktop/.venv/bin/python scripts/package-3d-macos.py
+bash scripts/package-3d-dmg.sh "v$(cat VERSION)"
+```
+
+macOS 构建会核对 Godot 和 Node 运行时摘要，检查插件、动画和签名。DMG 挂载后再次核对架构、版本、签名并运行模型检查。应用使用 ad hoc 签名，未做 Apple 公证。
+
 ## GitHub Actions
 
-推送匹配 VERSION 的版本标签会构建 Windows x64 ZIP 和 SHA-256 文件，并创建 Alpha 草稿。检查草稿后，在该标签上手动运行 Desktop CI and release，勾选 `publish_alpha` 以发布。发布脚本检查标签提交、文件名、压缩包内版本和上传后的两个文件摘要，拒绝覆盖已发布版本和其他来源的草稿。
+主线推送和拉取请求会并行检查 Windows x64 与 macOS arm64。推送匹配 VERSION 的标签时，两端都通过后才创建 GitHub Beta 预发布草稿。产物为 Windows ZIP、macOS DMG 和两份 SHA-256 文件。
+
+核对草稿后在对应标签运行 Desktop CI and release，启用 `publish_beta`。也可执行以下命令。
+
+```sh
+gh workflow run desktop.yml --ref "v$(cat VERSION)" -f publish_beta=true
+```
+
+工作流重新构建两个平台，发布脚本核对标签提交、草稿归属和全部四个上传文件的摘要。已发布版本或其他来源的草稿不会被覆盖。发布后用 GitHub Release 页面核对下载链接。

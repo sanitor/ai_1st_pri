@@ -5,6 +5,8 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
+  <img alt="v0.6.0 Beta" src="https://img.shields.io/badge/v0.6.0-Beta-E88B38">
+  <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-147D72"></a>
@@ -24,19 +26,23 @@
 
 ## 下载
 
-**[AI First Pri v0.5.0 Alpha · Windows x64 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.5.0/AI-First-Pri-v0.5.0-Windows-x64.zip)** · [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.5.0/AI-First-Pri-v0.5.0-Windows-x64.zip.sha256) · [更新说明](docs/releases/v0.5.0.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.6.0 Beta** · [更新说明](docs/releases/v0.6.0.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
 
-完整解压，保留 `runtime` 目录，双击 **`AI First Pri.exe`**。程序内置 Godot 和 Node.js，无需单独安装。Windows 包尚未签名，建议先核对 SHA-256。
+| 平台 | 下载 | 校验 |
+| --- | --- | --- |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-Windows-x64.zip.sha256) |
 
-**想先看看教室？** 在解压目录打开 PowerShell，运行下面的命令。演示使用虚构项目，不读取真实会话或个人设置。
+两个版本均内置 Godot 和 Node.js。安装前请核对 SHA-256。
 
-```powershell
-& ".\AI First Pri.exe" --demo
-```
+- **Mac** 打开 DMG，把 AI First Pri 拖到「应用程序」。此版本采用 ad hoc 签名，未经 Apple 公证，首次打开可能被系统拦截。
+- **Windows** 完整解压，保留 `runtime` 目录，双击 `AI First Pri.exe`。Windows 包未签名。
+
+**先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，或在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`。演示不读取真实会话或个人设置。
 
 ## 支持的系统和应用
 
-当前提供 **Windows x64** 便携版，需要支持 Vulkan 的显卡和驱动。实测系统为 Windows 11 家庭中文版（内部版本 26300）。暂不提供 macOS、Ubuntu 或 Windows ARM64 原生包。
+实测 Apple Silicon Mac 和 Windows 11 x64。Mac 上部分会话跳转和最小化恢复仍待验证。ThinkRail 没有辅助功能权限时可能需要手动选择聊天。
 
 打开齿轮，用「来源」左右箭头切换应用。默认连接 Orca，一次显示一个来源，下次启动沿用上次选择。以下是实测版本，最低兼容版本尚未确定。
 
@@ -44,7 +50,7 @@
 | --- | --- | --- |
 | Orca | 1.4.314 | 启用 Orca CLI。点击学生切换到对应终端。先启动教室也会自动重连。 |
 | T3 Code（实验） | 0.1.17 | 在设置里添加已在 T3 Code 打开的项目目录，点击学生打开桌面线程。 |
-| ThinkRail（实验） | 0.5.0 | 启动 Windows 桌面稳定版。教室通过客户端内置接口读取状态，重名或无法确认目标时提示手动选择。 |
+| ThinkRail（实验） | 0.5.0 | 启动桌面稳定版。教室通过客户端内置接口读取状态，重名或无法确认目标时提示手动选择。 |
 | ChatGPT 中的 Codex（实验） | ChatGPT 26.1215.5372.0 | 读取本机 Codex 会话索引，点击打开对应线程。系统未注册桌面协议时复制恢复命令。 |
 
 无需单独启动浏览器服务。Codex 只显示本地会话，部分运行中的任务可能正在等待确认。[连接设置和状态说明](docs/orchestrators.md)
@@ -79,7 +85,7 @@
 
 ## 开发与测试
 
-使用 Godot 4.5.1、Python 3.11 和 Node.js 24。[准备开发环境](apps/desktop/README.md#从源码运行)后，在 `apps/desktop` 运行 `python verify_classroom.py`。
+使用 Godot 4.5.1、Python 3.11 和 Node.js 24。按 [macOS](apps/desktop/README.md#macos) 或 [Windows](apps/desktop/README.md#从源码运行) 准备开发环境后，在 `apps/desktop` 运行 `python verify_classroom.py`。
 
 [录制演示](apps/desktop/README.md#readme) · [插件接口](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [打包与发布](docs/releasing.md) · [Apache 2.0](LICENSE)
 

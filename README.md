@@ -5,6 +5,8 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
+  <img alt="v0.6.0 Beta" src="https://img.shields.io/badge/v0.6.0-Beta-E88B38">
+  <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-147D72"></a>
@@ -24,19 +26,23 @@
 
 ## Download
 
-**[AI First Pri v0.5.0 Alpha · Windows x64 ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.5.0/AI-First-Pri-v0.5.0-Windows-x64.zip)** · [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.5.0/AI-First-Pri-v0.5.0-Windows-x64.zip.sha256) · [Release notes](docs/releases/v0.5.0.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.6.0 Beta** · [Release notes](docs/releases/v0.6.0.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
 
-Extract the entire archive, keep the `runtime` folder and double-click **`AI First Pri.exe`**. Godot and Node.js are bundled. The Windows package is unsigned. Check the SHA-256 before opening it.
+| Platform | Download | Verify |
+| --- | --- | --- |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.0/AI-First-Pri-v0.6.0-Windows-x64.zip.sha256) |
 
-**Try the classroom first.** Open PowerShell in the extracted folder and run the command below. The demo uses fictional projects and leaves your sessions and preferences untouched.
+Both packages include Godot and Node.js. Verify the matching SHA-256 before installing.
 
-```powershell
-& ".\AI First Pri.exe" --demo
-```
+- **Mac** — Open the DMG and drag AI First Pri to Applications. This build is ad hoc signed and has no Apple notarization. macOS may block the first launch.
+- **Windows** — Extract the whole archive, keep the `runtime` folder and double-click `AI First Pri.exe`. The Windows build is unsigned.
+
+**Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell from the extracted folder. The demo leaves your sessions and preferences untouched.
 
 ## Supported systems and apps
 
-The portable **Windows x64** app requires a Vulkan-capable GPU and driver. We tested Windows 11 Home China, build 26300. Native packages for macOS, Ubuntu and Windows ARM64 are currently unavailable.
+Tested on Apple Silicon and Windows 11 x64. Some Mac session jumps and minimized-window restores still need validation. ThinkRail may require manual chat selection without Accessibility permission.
 
 Open Settings and use the arrows beside **Source**. The classroom displays one source at a time, starts with Orca and remembers your last choice. The table lists tested versions. Minimum compatible versions have yet to be established.
 
@@ -44,7 +50,7 @@ Open Settings and use the arrows beside **Source**. The classroom displays one s
 | --- | --- | --- |
 | Orca | 1.4.314 | Enable the Orca CLI. Click a student to focus the matching terminal. The classroom reconnects if you start Orca later. |
 | T3 Code (experimental) | 0.1.17 | Add folders already opened in T3 Code. Click a student to open the desktop thread. |
-| ThinkRail (experimental) | 0.5.0 | Start the stable Windows desktop app. The classroom reads its built-in interface and prompts you to select a chat if it cannot verify a unique match. |
+| ThinkRail (experimental) | 0.5.0 | Start the stable desktop app. The classroom reads its built-in interface and prompts you to select a chat if it cannot verify a unique match. |
 | Codex in ChatGPT (experimental) | ChatGPT 26.1215.5372.0 | Reads local Codex sessions. Click to open the thread or copy a resume command when the desktop protocol is unavailable. |
 
 No separate browser service is required. Codex only shows local sessions. A running task may be waiting for confirmation. [Connection details and status mapping](docs/orchestrators.md)
@@ -79,7 +85,7 @@ Watch the three **Kite** students change together while **Atlas** and **Bloom** 
 
 ## Development
 
-Use Godot 4.5.1, Python 3.11 and Node.js 24. Follow the [setup guide](apps/desktop/README.md#从源码运行), then run `python verify_classroom.py` in `apps/desktop`.
+Use Godot 4.5.1, Python 3.11 and Node.js 24. Follow the [macOS](apps/desktop/README.md#macos) or [Windows](apps/desktop/README.md#从源码运行) setup guide, then run `python verify_classroom.py` in `apps/desktop`.
 
 [Record demos](apps/desktop/README.md#readme) · [Plugin interface](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [Packaging and releases](docs/releasing.md) · [Apache 2.0](LICENSE)
 

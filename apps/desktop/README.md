@@ -1,6 +1,6 @@
 # AI First Pri · AI 一小 · Windows 与 macOS
 
-发布包内置 Godot 4.5.1 运行时、Node.js 24 和 15,000 / 5,000 两档模型。完整解压后运行 `AI First Pri.exe`。需要支持 Vulkan 的显卡。默认连接 Orca，也可在设置中切换至 T3 Code、ThinkRail 或本地 Codex。详见[来源设置和插件接口](../../docs/orchestrators.md)。使用 `& ".\AI First Pri.exe" --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing.md)。
+发布包内置 Godot 4.5.1 运行时、Node.js 24 和 15,000 / 5,000 两档模型。Mac 版打开 DMG 后拖入「应用程序」，需要 macOS 14 以上的 Apple Silicon 设备。Windows 版完整解压后运行 `AI First Pri.exe`。需要支持 Vulkan 的显卡。默认连接 Orca，也可在设置中切换至 T3 Code、ThinkRail 或本地 Codex。详见[来源设置和插件接口](../../docs/orchestrators.md)。使用 `& ".\AI First Pri.exe" --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing.md)。
 
 源码版可以先开 AI 一小，稍后再启动 Orca。每次连接失败后等待 5 秒重试。Windows 先查找进程 PATH，再查找当前用户和系统的常规安装目录。若显示「未找到 Orca CLI」，检查安装目录下的 `resources\bin\orca.exe`。自定义安装可以将该目录加入用户 PATH 后重新启动 AI 一小。仅在 Orca 内置终端运行 `orca` 成功，无法证明从资源管理器启动的程序也能找到它。
 
@@ -24,7 +24,7 @@ npm ci --ignore-scripts
 open "../../dist/AI First Pri.app"
 ```
 
-也可以在 Finder 双击应用。退出后用 `open "../../dist/AI First Pri.app" --args --demo` 打开离线教室。用 `"../../dist/AI First Pri.app/Contents/MacOS/AI First Pri" --orca-check` 测试真实 Orca 刷新，完成后自动退出，不切换终端。设置保存在 `~/Library/Application Support/Godot/app_userdata/AI 1st Pri Clay Study/orca-appearance.cfg`。本地构建使用 ad hoc 签名，未公证，未接入发布流程。Intel Mac 尚未验证。
+也可以在 Finder 双击应用。退出后用 `open "../../dist/AI First Pri.app" --args --demo` 打开离线教室。用 `"../../dist/AI First Pri.app/Contents/MacOS/AI First Pri" --orca-check` 测试真实 Orca 刷新，完成后自动退出，不切换终端。设置保存在 `~/Library/Application Support/Godot/app_userdata/AI 1st Pri Clay Study/orca-appearance.cfg`。本地和 CI 构建均使用 ad hoc 签名，未公证。GitHub 发布 Apple Silicon DMG。Intel Mac 尚未验证。
 
 ## 从源码运行
 
