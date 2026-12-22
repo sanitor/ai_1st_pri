@@ -30,7 +30,7 @@ jobs:
           - runner: windows-2022
             platform: windows-x64
             extension: zip
-          - runner: macos-15
+          - runner: macos-26
             platform: macos-arm64
             extension: dmg
     name: AI First Pri · ${{ matrix.platform }}
@@ -61,7 +61,8 @@ jobs:
           echo "65c27959d02aaacfc131ec7ecb90179ba8045200cb02982bf2be96d117010b8a  $RUNNER_TEMP/editor.zip" | shasum -a 256 -c -
           ditto -x -k "$RUNNER_TEMP/editor.zip" "$RUNNER_TEMP/editor"
           export GODOT="$RUNNER_TEMP/editor/Godot.app/Contents/MacOS/Godot"
-          DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer python scripts/package-3d-macos.py
+          xcodebuild -version
+          python scripts/package-3d-macos.py
           tag=""
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
           bash scripts/package-3d-dmg.sh "$tag"
