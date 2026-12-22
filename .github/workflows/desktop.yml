@@ -61,7 +61,7 @@ jobs:
           echo "65c27959d02aaacfc131ec7ecb90179ba8045200cb02982bf2be96d117010b8a  $RUNNER_TEMP/editor.zip" | shasum -a 256 -c -
           ditto -x -k "$RUNNER_TEMP/editor.zip" "$RUNNER_TEMP/editor"
           export GODOT="$RUNNER_TEMP/editor/Godot.app/Contents/MacOS/Godot"
-          python scripts/package-3d-macos.py
+          DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer python scripts/package-3d-macos.py
           tag=""
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
           bash scripts/package-3d-dmg.sh "$tag"

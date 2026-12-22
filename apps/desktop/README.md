@@ -20,6 +20,8 @@
 
 ## macOS
 
+打包需要完整的 Xcode 26 或更高版本。构建脚本将共享 SVG 背景还原为无圆角的方形图层，按 [Apple 图标设计指引](https://developer.apple.com/design/human-interface-guidelines/app-icons/) 交给 `actool` 编译，生成 `Assets.car` 和兼容旧系统的 `.icns`。Windows 保留原始 SVG 的圆角和尺寸。
+
 已在 Apple Silicon 上验证 Metal 渲染。源码运行需要 Godot 4.5.1 Standard、Node.js 24、Python 3.11 和 Xcode 命令行工具。将 Godot.app 放在 /Applications 或仓库的 .tools 目录，也可把 GODOT 指向包内可执行文件。在仓库根目录执行以下命令。
 
 ```sh

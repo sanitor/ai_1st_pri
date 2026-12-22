@@ -184,7 +184,8 @@ func resize_lod() -> void:
 		("自动 " if lod_override.is_empty() else "固定 ")+current_lod.trim_prefix("lod")]
 
 func start() -> void:
-	if DisplayServer.get_name() != "headless":
+	# macOS already loads the padded, multi-resolution icon from the app bundle.
+	if DisplayServer.get_name() != "headless" and not OS.has_feature("macos"):
 		var icon := Image.new()
 		if icon.load_svg_from_string(FileAccess.get_file_as_string("res://classroom.svg")) == OK:
 			DisplayServer.set_icon(icon)

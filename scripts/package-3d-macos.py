@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 import zlib
 from pathlib import Path
+from xml.dom import minidom
 from zipfile import ZipFile
 
 from desktop_runtime import APP, copy_runtime, notices_for
@@ -53,6 +54,33 @@ def fetch(name, url, sha, template=False):
             sys.exit(f"Invalid SHA-256 for {name}")
         part.replace(target)
     return target
+
+
+def compile_icon(work, resources):
+    # Apple HIG: supply square, unmasked artwork. Let Xcode generate both
+    # the system appearance variants and the backwards-compatible ICNS.
+    icon = work / "classroom.icon"
+    assets = icon / "Assets"
+    assets.mkdir(parents=True)
+    shutil.copy2(APP / "macos/icon.json", icon)
+    svg = minidom.parse(str(APP / "classroom.svg")).documentElement
+    background = next(rect for rect in svg.getElementsByTagName("rect")
+                      if rect.getAttribute("fill") == "url(#jade)")
+    for attr in ("rx", "ry"):
+        if background.hasAttribute(attr):
+            background.removeAttribute(attr)
+    svg.setAttribute("width", "1024")
+    svg.setAttribute("height", "1024")
+    (assets / "art.svg").write_text(svg.toxml(), encoding="utf8")
+    metadata = work / "icon.plist"
+    run(["xcrun", "actool", "--compile", resources, "--platform", "macosx",
+         "--minimum-deployment-target", "14.0", "--app-icon", icon.stem,
+         "--output-partial-info-plist", metadata, icon])
+    info = plistlib.loads(metadata.read_bytes())
+    for name in ("Assets.car", "classroom.icns"):
+        if not (resources / name).is_file():
+            sys.exit(f"Missing {name}. Select Xcode 26 or later to compile the app icon.")
+    return info
 
 
 def check_destination(target):
@@ -116,12 +144,9 @@ boot_splash/bg_color=Color(0,0,0,0)""")
         build_reveal(binary)
         launcher = binary / "AI First Pri"
         run(["clang", "-mmacosx-version-min=14.0", "-framework", "Foundation", APP / "macos/Launcher.m", "-o", launcher])
-        icon = Path(tmp) / "classroom.iconset"
-        icon.mkdir()
-        run([editor, "--headless", "-s", "tests/build_icon.gd", "--", icon], markers=["PASS macOS icon"])
-        run(["iconutil", "-c", "icns", icon, "-o", resources / "classroom.icns"])
+        icon_info = compile_icon(Path(tmp), resources)
         info = dict(CFBundleExecutable=launcher.name, CFBundleIdentifier="app.aifirstpri.desktop",
-                    CFBundleName=launcher.name, CFBundlePackageType="APPL", CFBundleIconFile="classroom.icns",
+                    CFBundleName=launcher.name, CFBundlePackageType="APPL", **icon_info,
                     CFBundleVersion=version, CFBundleShortVersionString=version, NSHighResolutionCapable=True,
                     LSUIElement=True, LSMinimumSystemVersion="14.0")
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))

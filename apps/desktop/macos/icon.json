@@ -1,0 +1,12 @@
+{
+  "groups" : [
+    {
+      "layers" : [
+        { "image-name" : "art.svg", "name" : "Classroom" }
+      ],
+      "name" : "Art",
+      "specular" : false
+    }
+  ],
+  "supported-platforms" : { "squares" : "shared" }
+}
