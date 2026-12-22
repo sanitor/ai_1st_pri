@@ -127,6 +127,17 @@ func navigate(_ action: String, _ app: NSRunningApplication) {
 let args = CommandLine.arguments
 guard args.count > 1 else { exit(1) }
 switch args[1] {
+case "locate":
+    let identifiers = ["orca": "com.stablyai.orca", "thinkrail": "ai.thinkrail.app",
+                       "t3code": "com.t3tools.t3code", "codex": "com.openai.codex"]
+    guard args.count == 3, let id = identifiers[args[2]] else { exit(1) }
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: id).compactMap { $0.bundleURL }
+        + NSWorkspace.shared.urlsForApplications(withBundleIdentifier: id)
+    for url in apps where url.isFileURL {
+        if url.path.hasPrefix("/Volumes/"),
+           (try? url.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true { continue }
+        print(url.path)
+    }
 case "codex":
     let url = URL(string: "codex://threads/")!
     exit(NSWorkspace.shared.urlForApplication(toOpen: url) == nil ? 1 : 0)

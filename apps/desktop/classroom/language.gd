@@ -12,6 +12,12 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"显示位置":"Show location", "重新检测":"Check again", "检测中…":"Checking…", "下载桌面版":"Get desktop", "修复安装":"Repair app",
+	"未检测到 %s":"%s not detected", "无法确认安装状态":"Unable to verify installation",
+	"内置 Node.js 或连接脚本缺失":"Bundled Node.js or bridge missing",
+	"内置辅助程序缺失":"App helper missing", "ThinkRail 缺少内置 Bun":"ThinkRail’s bundled Bun is missing",
+	"请启动 Orca 并启用 CLI":"Start Orca and enable its CLI",
+	"演示模式无需安装其他应用":"No other apps needed for the demo",
 	"请查看应用窗口":"Check the app window", "已定位，请查看应用窗口":"Located. Check the app window.",
 	"请启动桌面应用":"Start the desktop app", "已打开应用，请选择会话":"App opened. Select a chat.",
 	"本地会话 · 无桌面端时点击复制恢复命令。":"Local · Click to open or copy a resume command.",

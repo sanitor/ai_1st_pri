@@ -27,11 +27,11 @@ function present(row, summaries) {
   return view
 }
 
-async function dispatch(input, signal = new AbortController().signal) {
+async function dispatch(input, signal = new AbortController().signal, overrides={}) {
   const {spec,create} = plugin(input.source)
   let warning = ''
   const checkVersion = actual => { warning = versionWarning(actual,spec.version) }
-  const options = {folders:spec.folders ? input.folders : []}
+  const options = {...overrides,folders:spec.folders ? input.folders : []}
   const source = create({spec,options,signal,checkVersion})
   try {
     if (input.focus) {
@@ -47,6 +47,19 @@ async function dispatch(input, signal = new AbortController().signal) {
   }
 }
 
+function failure(error) {
+  const reason = error instanceof SourceError ? error.code :
+    error.code === 'ORCA_CLI_MISSING' ? 'cliMissing' : 'offline'
+  return {ok:false,reason}
+}
+
+async function handle(input,signal = new AbortController().signal) {
+  plugin(input.source)
+  const {installation,options} = await require('./install.cjs').inspect(input.source,signal,input.lookup)
+  const reply = await dispatch(input,signal,options).catch(failure)
+  return {...reply,installation}
+}
+
 function serve(handler) {
   const controller = new AbortController()
   const lines = createInterface({input:process.stdin})
@@ -60,12 +73,10 @@ function serve(handler) {
     try {
       reply = await handler(JSON.parse(line),controller.signal)
     } catch(error) {
-      const reason = error instanceof SourceError ? error.code :
-        error.code === 'ORCA_CLI_MISSING' ? 'cliMissing' : 'offline'
-      reply = {ok:false,reason}
+      reply = failure(error)
     }
     process.stdout.write(JSON.stringify(reply)+'\n',()=>process.exit(0))
   })
 }
-if (require.main === module) serve(dispatch)
-module.exports = {dispatch,serve,plugin,versionWarning}
+if (require.main === module) serve(handle)
+module.exports = {handle,dispatch,serve,plugin,versionWarning}

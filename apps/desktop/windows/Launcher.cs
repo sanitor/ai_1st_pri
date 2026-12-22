@@ -61,7 +61,7 @@ static class Launcher {
         bool check = args.Length == 1 && args[0] == "--check";
         try {
             string node = Path.Combine(Home,"node.exe");
-            if (!File.Exists(node)) throw new FileNotFoundException("Extract the entire ZIP before starting AI First Pri.");
+            if (check && !File.Exists(node)) throw new FileNotFoundException("Extract the entire ZIP before starting AI First Pri.");
             string options = check ? "--headless --quit-after 240 " : Render + Adapter() + "--resolution 136x180 ";
             options += "-s study.gd -- --perspective --lod auto --blue ";
             if (check) options += "--check";

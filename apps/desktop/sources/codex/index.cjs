@@ -7,12 +7,17 @@ const {SourceError,linkedSession} = require('../shared.cjs')
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
-function database(home,base) {
+function databasePath(home,base) {
   const versions = readdirSync(home).filter(name=>new RegExp('^'+base+'_[0-9]+\\.sqlite$').test(name))
   const name = versions.sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))[0]
-  if (!name) return
+  return name && path.join(home,name)
+}
+
+function database(home,base) {
+  const file = databasePath(home,base)
+  if (!file) return
   const {DatabaseSync} = require('node:sqlite')
-  const db = new DatabaseSync(path.join(home,name),{readOnly:true})
+  const db = new DatabaseSync(file,{readOnly:true})
   db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=500')
   return db
 }
@@ -115,4 +120,4 @@ function create({signal},home=process.env.CODEX_HOME||path.join(homedir(),'.code
     }
   }
 }
-module.exports = {create}
+module.exports = {create,databasePath}

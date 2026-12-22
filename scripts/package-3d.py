@@ -160,6 +160,8 @@ def main():
             sys.exit("Missing ThinkRail desktop helper")
         if not (runtime / ".godot/RevealOrca.exe").is_file():
             sys.exit("Missing Orca window helper")
+        run([runtime / "node.exe", "-e", "const {registered}=require('./sources/install.cjs');"
+             "registered('orca',new AbortController().signal).then(r=>{if(!Array.isArray(r.paths))process.exit(1)})"], runtime)
         run([runtime / "node.exe", "-e", "const {plugin}=require('./sources/host.cjs');for(const s of require('./sources/catalog.json'))if(typeof plugin(s.id).create!=='function')process.exit(1)"], runtime)
         run([runtime / "godot.exe", *CHECK], runtime, markers)
         run([extracted / "AI First Pri.exe", "--check"], ROOT)

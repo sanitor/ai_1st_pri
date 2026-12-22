@@ -22,18 +22,18 @@ def build_reveal(folder):
             subprocess.run(["swiftc", "-Onone", "-target", platform.machine()+"-apple-macosx14.0", source, "-o", helper], check=True)
         return
     build_window_helper(folder / "RevealOrca.exe", HERE / "windows/RevealOrca.cs")
-    build_window_helper(folder / "ThinkRailDesktop.exe", HERE / "sources/thinkrail/Desktop.cs")
+    build_window_helper(folder / "ThinkRailDesktop.exe", HERE / "sources/thinkrail/Desktop.cs", HERE / "windows/AppLocator.cs")
 
 
-def build_window_helper(helper, source):
-    if not helper.exists() or helper.stat().st_mtime_ns < source.stat().st_mtime_ns:
+def build_window_helper(helper, *sources):
+    if not helper.exists() or any(helper.stat().st_mtime_ns < src.stat().st_mtime_ns for src in sources):
         helper.parent.mkdir(exist_ok=True, parents=True)
         csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
         refs = []
         if helper.name == "ThinkRailDesktop.exe":
             refs = [f"/reference:{csc.parent / 'WPF' / (lib + '.dll')}"
                     for lib in ("UIAutomationTypes", "UIAutomationClient", "WindowsBase")]
-        subprocess.run([csc, "/nologo", "/target:winexe", "/optimize+", *refs, f"/out:{helper}", source], check=True)
+        subprocess.run([csc, "/nologo", "/target:winexe", "/optimize+", *refs, f"/out:{helper}", *sources], check=True)
 
 
 def engine_path():

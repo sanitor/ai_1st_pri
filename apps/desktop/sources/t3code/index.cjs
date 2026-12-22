@@ -7,7 +7,7 @@ const {SourceError,required,linkedSession,browserPlugin} = require('../shared.cj
 
 // Windows installers create .cmd launchers. Invoke their actual entry points
 // directly, so a project path is never interpreted by cmd.exe.
-function executable(env=process.env,home=homedir(),isFile=file=>statSync(file,{throwIfNoEntry:false})?.isFile()) {
+function executable(env=process.env,home=homedir(),isFile=file=>statSync(file,{throwIfNoEntry:false})?.isFile(),runtime) {
   const dirs = [...(env.PATH || '').split(path.delimiter),
     path.join(home,'.local','bin'),path.join(home,'.t3','bin')]
   if (process.platform==='darwin') dirs.push('/opt/homebrew/bin','/usr/local/bin')
@@ -21,13 +21,20 @@ function executable(env=process.env,home=homedir(),isFile=file=>statSync(file,{t
     const npm = path.join(dir,'node_modules','t3')
     const entry = path.join(npm,'bin','t3.mjs')
     if (isFile(entry)) {
-      const {version} = JSON.parse(readFileSync(path.join(npm,'package.json'),'utf8'))
+      let version
+      try { version = JSON.parse(readFileSync(path.join(npm,'package.json'),'utf8')).version }
+      catch { continue }
       if (/^\d+\.\d+\.\d+$/.test(version)) {
         const cached = path.join(env.T3CODE_HOME||path.join(home,'.t3'),'runtime','versions',version,'t3.exe')
         if (isFile(cached)) return {file:cached,args:[]}
       }
       return {file:process.execPath,args:[entry]}
     }
+  }
+  if (runtime) {
+    const archive = process.platform==='darwin' ? '../Resources/app.asar' : 'resources/server.asar'
+    return {file:runtime,args:[path.join(path.dirname(runtime),archive,'apps/server/dist/bin.mjs')],
+      env:{...env,ELECTRON_RUN_AS_NODE:'1',T3CODE_DESKTOP_CLI_LAUNCHER:'1'}}
   }
   if (process.platform==='darwin') {
     const bundle = require('../macos.cjs').t3Bundle(env,home,isFile)
@@ -74,7 +81,7 @@ function create({options,signal,checkVersion},run) {
   async function snapshot(summaries) {
     if (!Array.isArray(options.folders) || !options.folders.length) throw new SourceError('folders')
     if (!run) {
-      const binary = executable()
+      const binary = options.binary || executable()
       run = async args => (await promisify(execFile)(binary.file,[...binary.args,...args],{env:binary.env,
         signal,windowsHide:true,timeout:8000,maxBuffer:16*1024*1024})).stdout
     }

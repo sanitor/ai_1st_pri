@@ -46,6 +46,8 @@ Both packages include Godot and Node.js. Verify the matching SHA-256 before inst
 
 Tested on Apple Silicon and Windows 11 x64. Some Mac session jumps and minimized-window restores still need validation. ThinkRail may require manual chat selection without Accessibility permission.
 
+Settings checks the selected app and its dependencies. Hover over **Show location** to see paths, or click it to reveal the installation in Finder or File Explorer. If the app is missing, open its official download page and choose **Check again** after installing.
+
 Open Settings and use the arrows beside **Source**. The classroom displays one source at a time, starts with Orca and remembers your last choice. The table lists tested versions. Minimum compatible versions have yet to be established.
 
 | AI desktop app | Tested version | Connection and navigation |

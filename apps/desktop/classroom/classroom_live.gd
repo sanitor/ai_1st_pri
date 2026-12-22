@@ -163,6 +163,14 @@ func folder_chosen(ok: bool, paths: PackedStringArray, _filter: int, study, epoc
 func control_action(key: String,study) -> void:
 	if audit or close_from > 0.:
 		return
+	if not demo and key in ["location","download","recheck"]:
+		if key == "location" and not feed.location().is_empty():
+			OS.shell_show_in_file_manager(feed.location())
+		elif key == "download" and not feed.download().is_empty():
+			OS.shell_open(feed.download())
+		elif key == "recheck":
+			feed.recheck()
+		return
 	if key.begins_with("source_") and not demo:
 		var index := feed.catalog.find(feed.spec())
 		var direction := 1 if key == "source_next" else -1
@@ -202,6 +210,8 @@ func control_action(key: String,study) -> void:
 			if controls.panel.visible:
 				close_settings()
 			elif key == "gear":
+				if not demo and not replay:
+					feed.recheck()
 				if not visible_rows.is_empty():
 					projects.selected_id = visible_rows[0].id
 				controls.open(study.overlay)

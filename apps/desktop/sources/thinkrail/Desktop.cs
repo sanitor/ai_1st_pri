@@ -113,13 +113,21 @@ static class Desktop {
 
     [MTAThread]
     static int Main(string[] args) {
+        if (args.Length == 2 && args[0] == "locate") return AppLocator.Print(args[1]);
         int pid, port;
         if (args.Length != 3 || !int.TryParse(args[1],out pid) || !int.TryParse(args[2],out port)) return 1;
         string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             @"ai.thinkrail.app\stable\app\bin\bun.exe");
         try {
             using (var app = Process.GetProcessById(pid)) {
-                if (!String.Equals(expected,app.MainModule.FileName,StringComparison.OrdinalIgnoreCase)) return 1;
+                string actual = app.MainModule.FileName;
+                if (!String.Equals(expected,actual,StringComparison.OrdinalIgnoreCase)) {
+                    if (!actual.EndsWith(@"\app\bin\bun.exe",StringComparison.OrdinalIgnoreCase)) return 1;
+                    bool registered = false;
+                    foreach (string file in AppLocator.Find("thinkrail"))
+                        if (String.Equals(file,actual,StringComparison.OrdinalIgnoreCase)) registered = true;
+                    if (!registered) return 1;
+                }
                 IntPtr window = app.MainWindowHandle;
                 if (window == IntPtr.Zero || !OwnsListener(pid,port)) return 1;
                 if (args[0] == "verify") return 0;

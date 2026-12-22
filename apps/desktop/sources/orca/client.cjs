@@ -18,7 +18,9 @@ function windowsCli(env, isFile=file=>statSync(file,{throwIfNoEntry:false})?.isF
     try{
       if(!isFile(candidate))continue
       const bundled=win32.join(dir,'resources','bin','orca.exe')
-      return isFile(bundled)?bundled:candidate
+      if(isFile(bundled))return bundled
+      if(isFile(win32.join(dir,'resources','app.asar')))continue
+      return candidate
     }catch{ /* An inaccessible PATH entry must not block the next one. */ }
   }
   throw Object.assign(Error('Orca CLI not found'),{code:'ORCA_CLI_MISSING'})
@@ -26,6 +28,9 @@ function windowsCli(env, isFile=file=>statSync(file,{throwIfNoEntry:false})?.isF
 async function execute(signal,...args){
   const cli=process.platform==='win32'?windowsCli(process.env):
     process.platform==='darwin'?require('../macos.cjs').orcaCli():'orca'
+  return executeWith(cli,signal,...args)
+}
+async function executeWith(cli,signal,...args){
   const {stdout}=await exec(cli,[...args,'--json'],{signal,windowsHide:true,timeout:10000,maxBuffer:16*1024*1024})
   const data=JSON.parse(stdout)
   if(!data.ok||!data.result)throw Error('Orca unavailable')
@@ -84,4 +89,4 @@ async function focus(id,load=snapshot,run=orca){
   }
   return false
 }
-module.exports={combine,focus,snapshot,windowsCli,execute}
+module.exports={combine,focus,snapshot,windowsCli,execute,executeWith}

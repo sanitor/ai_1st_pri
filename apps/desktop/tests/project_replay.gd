@@ -279,11 +279,25 @@ func check_sources(study,live) -> void:
 	live.control_action("gear",study)
 	await render(study,live,2)
 	assert(controls.panel.visible and feed.source == "orca")
+	feed.installation = {"desktop":"/Applications/Orca.app","runtime":"/Applications/Orca.app/Contents/Resources/bin/orca"}
+	await render(study,live,2)
+	assert(controls.buttons.location.visible and not controls.buttons.download.visible)
+	assert(controls.buttons.location.tooltip_text.contains("bin/orca"))
 	feed.pending_focus = "stale"
 	controls.buttons.source_next.pressed.emit()
 	await render(study,live,2)
 	assert(feed.source == "t3code" and feed.pending_focus.is_empty() and not live.online)
 	assert(controls.buttons.folder_add.visible and live.projects.groups.is_empty())
+	assert(feed.installation.is_empty() and not controls.buttons.location.visible)
+	feed.installation = {"issue":"notFound"}
+	feed.reason = "folders"
+	await render(study,live,2)
+	assert(controls.buttons.download.visible and feed.download() == "https://t3.codes/download")
+	assert(controls.connection.text.contains("T3 Code"))
+	feed.next_poll = 5000
+	feed.probe_after = 60000
+	controls.buttons.recheck.pressed.emit()
+	assert(feed.next_poll == 0 and feed.probe_after == 0)
 	var old: int = feed.generation
 	live.folder_chosen(true,["C:/项目 A"],0,study,old)
 	live.folder_chosen(true,["C:/项目 A"],0,study,feed.generation)
@@ -300,6 +314,10 @@ func check_sources(study,live) -> void:
 	await render(study,live,2)
 	assert(feed.source == "codex" and feed.folders.is_empty())
 	assert(not controls.buttons.folder_add.visible and controls.source_caption.text.contains("Codex"))
+	feed.installation = {"runtime":"C:/test/state_5.sqlite"}
+	await render(study,live,2)
+	assert(controls.buttons.location.visible and controls.buttons.download.visible)
+	assert(feed.location() == "C:/test/state_5.sqlite")
 	controls.buttons.source_prev.pressed.emit()
 	controls.buttons.source_prev.pressed.emit()
 	var restored := preload("res://classroom/session_feed.gd").new()

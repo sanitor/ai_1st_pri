@@ -7,6 +7,9 @@ var folders := []
 var node_path := ""
 var bridge := ProjectSettings.globalize_path("res://sources/host.cjs")
 var fixture := ""
+var installation := {}
+var probe_after := 0
+var checking := false
 var worker := Thread.new()
 var next_poll := 0
 var pending_focus := ""
@@ -36,6 +39,9 @@ func invalidate() -> void:
 	lock.lock()
 	generation += 1
 	lock.unlock()
+	installation = {}
+	checking = false
+	probe_after = 0
 	next_poll = 0
 	pending_focus = ""
 	revision = ""
@@ -95,7 +101,47 @@ func request(epoch: int, job: String) -> Dictionary:
 	var data = JSON.parse_string(bytes.get_string_from_utf8())
 	return data if data is Dictionary else {}
 
+func recheck() -> void:
+	checking = true
+	probe_after = 0
+	next_poll = 0
+
+func location() -> String:
+	for key in ["desktop","cli","runtime"]:
+		var path: String = installation.get(key,"")
+		if path.is_absolute_path():
+			return path
+	return ""
+
+func needs_repair() -> bool:
+	return installation.get("issue","") == "helperMissing" or reason == "runtimeMissing"
+
+func download() -> String:
+	var issue: String = installation.get("issue","")
+	if needs_repair():
+		return "https://github.com/sanitor/ai_1st_pri/releases/latest"
+	if issue in ["notFound","cliMissing","bunMissing","unknown"] or reason in ["cliMissing","version"]:
+		return spec().download
+	if source in ["codex","t3code"] and not installation.is_empty() and not installation.get("lookup",{}).get("protocol",false) and installation.get("desktop","").is_empty():
+		return spec().download
+	return ""
+
 func offline_text() -> String:
+	if reason == "runtimeMissing":
+		return Ui.text("内置 Node.js 或连接脚本缺失")
+	match installation.get("issue",""):
+		"notFound":
+			return Ui.text("未检测到 %s") % spec().label
+		"unknown":
+			return Ui.text("无法确认安装状态")
+		"helperMissing":
+			return Ui.text("内置辅助程序缺失")
+		"bunMissing":
+			return Ui.text("ThinkRail 缺少内置 Bun")
+		"cliMissing":
+			return Ui.text("未找到 %s CLI，正在重试") % spec().label
+	if source == "orca" and reason == "offline" and not location().is_empty():
+		return Ui.text("请启动 Orca 并启用 CLI")
 	if reason == "cliMissing":
 		return Ui.text("未找到 %s CLI，正在重试") % spec().label
 	if reason == "folders":
@@ -116,6 +162,10 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 		var reply: Dictionary = worker.wait_to_finish()
 		if worker_epoch != generation:
 			return {}
+		if probe_after > 0:
+			checking = false
+		if reply.get("installation") is Dictionary:
+			installation = reply.installation
 		if focusing:
 			pending_focus = ""
 			focusing = false
@@ -129,21 +179,29 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 		return failed(now,reply.get("reason","offline"))
 	if now < next_poll and pending_focus.is_empty():
 		return {}
-	if spec().get("folders",false) and folders.is_empty():
+	if fixture.is_empty() and (not FileAccess.file_exists(node_path) or not FileAccess.file_exists(bridge)):
+		return failed(now,"runtimeMissing")
+	if not fixture.is_empty() and spec().get("folders",false) and folders.is_empty():
 		return failed(now,"folders")
 	focusing = not pending_focus.is_empty()
 	if focusing and not rows.any(func(s): return s.id == pending_focus and s.linked and s.get("canFocus",true) and s.get("revision","") == revision):
 		pending_focus = ""
 		focusing = false
 		return {"changed":true}
-	var job := JSON.stringify({"source":source,"folders":folders,"fixture":fixture,
-		"focus":pending_focus,"revision":revision,"summaries":summaries})
+	var payload := {"source":source,"folders":folders,"fixture":fixture,
+		"focus":pending_focus,"revision":revision,"summaries":summaries}
+	if now < probe_after and installation.has("lookup"):
+		payload.lookup = installation.lookup
+	else:
+		probe_after = now + 60000
+	var job := JSON.stringify(payload)
 	worker_epoch = generation
 	if worker.start(request.bind(generation,job)) != OK:
 		return failed(now,"offline")
 	return {}
 
 func failed(now: int, code: String) -> Dictionary:
+	checking = false
 	reason = code
 	warning = ""
 	next_poll = now+5000

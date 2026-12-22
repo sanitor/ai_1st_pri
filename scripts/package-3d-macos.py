@@ -152,6 +152,8 @@ boot_splash/bg_color=Color(0,0,0,0)""")
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         run(["codesign", "--force", "--sign", "-", bundle])
         run(["codesign", "--verify", "--deep", "--strict", bundle])
+        run([binary / "node", "-e", "const {registered}=require('./sources/install.cjs');"
+             "registered('orca',new AbortController().signal).then(r=>{if(!Array.isArray(r.paths))process.exit(1)})"], runtime)
         run([binary / "node", "-e", "const {plugin}=require('./sources/host.cjs');"
              "for(const source of require('./sources/catalog.json')) plugin(source.id);"
              "require('fs').accessSync(require('./sources/macos.cjs').helper, 1)"], runtime)

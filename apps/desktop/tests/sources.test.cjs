@@ -228,3 +228,47 @@ test('macOS verifies the exact IPv4 loopback listener and PID',{skip:process.pla
   await verifyPort(process.pid,port)
   await assert.rejects(verifyPort(process.ppid,port))
 })
+
+test('installation hints require real files and resolve custom Windows paths',()=>{
+  const {locate} = require('../sources/install.cjs')
+  const win = require('node:path').win32
+  const root = 'D:\\测试 Apps'
+  const app = win.join(root,'Orca.exe')
+  const cli = win.join(root,'resources/bin/orca.exe')
+  const t3exe = win.join(root,'T3 Code (Beta).exe')
+  const bun = win.join(root,'stable/app/bin/bun.exe')
+  const files = new Set([app,cli,t3exe,bun,win.join(root,'resources/server.asar')])
+  const find = (id,...paths)=>locate(id,{paths},'win32',{},root,p=>files.has(p))
+  assert.deepEqual(find('orca','C:\\gone\\Orca.exe',app),{desktop:app,runtime:cli})
+  assert.deepEqual(find('t3code',t3exe),{desktop:t3exe,runtime:t3exe})
+  assert.deepEqual(find('thinkrail',bun),{desktop:win.join(root,'stable'),runtime:bun})
+  assert.deepEqual(find('codex',app,'Codex.exe'),{desktop:'',runtime:''})
+  files.delete(cli)
+  assert.deepEqual(find('orca',app),{desktop:app,runtime:''})
+  files.delete(app)
+  assert.deepEqual(find('orca',app),{desktop:'',runtime:''})
+})
+
+test('macOS finds moved bundles, user apps, and missing bundled runtimes',()=>{
+  const {locate} = require('../sources/install.cjs')
+  const app = '/Other Apps/T3 Code.app'
+  const server = app+'/Contents/MacOS/T3 Code'
+  const rail = '/Applications/ThinkRail.app'
+  const chat = '/Users/test/Applications/ChatGPT.app'
+  const files = new Set([server,app+'/Contents/Resources/app.asar',rail+'/Contents/Info.plist',chat+'/Contents/MacOS/ChatGPT'])
+  const find = (id,...paths)=>locate(id,{paths},'darwin',{},'/Users/test',p=>files.has(p))
+  assert.deepEqual(find('t3code',app),{desktop:app,runtime:server})
+  assert.equal(find('codex').desktop,chat)
+  assert.deepEqual(find('thinkrail'),{desktop:rail,runtime:''})
+  files.add(rail+'/Contents/MacOS/bun')
+  assert.equal(find('thinkrail').runtime,rail+'/Contents/MacOS/bun')
+})
+
+test('host preserves install details when a source needs configuration',async()=>{
+  const {handle} = require('../sources/host.cjs')
+  const result = await handle({source:'t3code',folders:[],lookup:{paths:[]}})
+  assert.equal(result.reason,'folders')
+  assert.deepEqual(result.installation.lookup,{paths:[]})
+  assert.ok(!Object.hasOwn(result,'options'))
+  for(const spec of require('../sources/catalog.json')) assert.equal(new URL(spec.download).protocol,'https:')
+})

@@ -1,5 +1,5 @@
 // One request per child process. No HTTP listener or handles. Excerpts require explicit opt-in.
-const {snapshot,focus,execute}=require('./client.cjs')
+const {snapshot,focus,execute,executeWith}=require('./client.cjs')
 
 function seat({projectId,projectName,view:{id,workspace,agent,state,attention,linked}}){
   const mode=!linked?'wait':state==='failed'?'error':state==='working'?'write':
@@ -34,8 +34,8 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca){
   })}
 }
 
-function create({signal,checkVersion}){
-  const run=execute.bind(null,signal)
+function create({signal,checkVersion,options}){
+  const run=options?.cli?executeWith.bind(null,options.cli,signal):execute.bind(null,signal)
   async function ready(){
     const {runtime}=await run('status')
     if(!runtime?.reachable)throw Error('offline')
