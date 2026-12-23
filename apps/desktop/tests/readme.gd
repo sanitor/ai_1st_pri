@@ -52,6 +52,11 @@ func start() -> void:
 		settings.set_value("uniforms",project,[[2,2,0],[1,0,0],[1,0,0],[1,0,0],[4,1,1]][i])
 		samples.append({"id":id,"projectId":project,"projectName":project,"workspace":["maps","web","tests","api","notes"][i],
 			"agent":"Codex","mode":state,"linked":true,"attention":state=="done"})
+	if args.has("--slow-film"):
+		await slow_film()
+		print("PASS slow film")
+		quit()
+		return
 	live.accept(self,samples.duplicate(true))
 	live.reflow(self)
 	await settle(16)
@@ -162,3 +167,90 @@ func studio() -> void:
 			point.x = 177+sin(turn)*67
 		await settle(2)
 		save_frame(panel.get_texture().get_image(),"editor",i,point)
+
+# Isolated transparent Godot frames for the launch film. The host desktop and
+# the third-party conversation are drawn separately, never screen captured.
+# Project order and fixed camera marks match marketing/film/cut.js.
+func slow_film() -> void:
+	Ui.locale = "zh"
+	overlay.seat_height = 322
+	overlay.header = 54
+	overlay.row_step = 322
+	var ids := ["Atlas", "Kite", "Bloom", "Dawn", "Pico"]
+	samples = [samples[0], samples[3], samples[4], samples[2], samples[1]]
+	for i in samples.size():
+		var row: Dictionary = samples[i]
+		row.projectId = ids[i]
+		row.projectName = ids[i]
+		row.workspace = "tests" if i == 1 else "web"
+		row.mode = "write"
+		row.attention = false
+		live.projects.settings.set_value("uniforms",ids[i],[[2,2,0],[1,0,0],[4,1,1],[6,2,0],[0,1,1]][i])
+	live.accept(self,samples.duplicate(true))
+	live.reflow(self)
+	await settle(26)
+	if OS.get_cmdline_user_args().has("--dress-film"):
+		await dress_film()
+		return
+	var folder := "slow"
+	DirAccess.make_dir_recursive_absolute(OUTPUT+folder)
+	print("FILM ",root.size," ",overlay.seat_height)
+	for i in 620:
+		if i in [140,290]:
+			samples[1].mode = "done" if i == 140 else "write"
+			samples[1].attention = i == 140
+			samples[1].reply = "12 项测试全部通过"
+			live.accept(self,samples.duplicate(true))
+		overlay.test_point = Vector2(.63,.31) if i >= 193 and i < 253 else Vector2(-1,-1)
+		await settle(2)
+		var pad := 560 if i >= 193 and i < 253 else 0
+		var canvas := Image.create(root.size.x+pad,root.size.y,false,Image.FORMAT_RGBA8)
+		var at := Vector2i(pad,0)
+		paste(canvas,root,at)
+		var tip: Window = live.label.panel
+		if tip.visible and pad > 0:
+			paste(canvas,tip,at+tip.position-root.position)
+		save_frame(canvas,folder,i)
+
+# Render only the project's own character and settings viewports.
+func dress_film() -> void:
+	var folder := "outfits"
+	DirAccess.make_dir_recursive_absolute(OUTPUT+folder)
+	live.control_action("gear",self)
+	await settle(5)
+	live.controls.buttons.project_next.pressed.emit()
+	await settle(6)
+	assert(live.projects.selected().projectId == "Kite")
+	var panel: Window = live.controls.panel
+	var id: String = samples[1].id
+	var base: Dictionary = live.projects.settings.get_value("portraits",id).duplicate()
+	for i in 12:
+		var look := base.duplicate()
+		look.hair = [3,3,4,0,5,1,4,0,3,5,2,3][i]
+		look.tint = [2,2,1,3,4,0,2,0,3,2,1,2][i]
+		look.phones = [4,4,0,1,0,3,0,0,2,0,5,4][i]
+		look.glasses = [0,0,1,2,3,0,4,1,0,3,1,0][i]
+		look.flower = [0,0,3,0,2,0,3,1,0,2,0,0][i]
+		live.save_portrait(id,look)
+		var color: int = [1,2,6,4,5,2,3,1,0,4,6,1][i]
+		live.controls.buttons["uniform/0/%d"%color].pressed.emit()
+		await settle(5)
+		var target: Vector2 = live.controls.buttons["uniform/0/%d"%color].get_rect().get_center()
+		for j in 10:
+			await settle(2)
+			var shot: Image = root.get_texture().get_image()
+			save_frame(shot.get_region(Rect2i(0,350,244,322)),folder,10*i+j)
+		var panel_shot := panel.get_texture().get_image()
+		var ratio := Vector2(panel_shot.get_size()) / Vector2(panel.content_scale_size)
+		save_frame(panel_shot,folder,200+i,target*ratio)
+	live.controls.buttons.portrait.pressed.emit()
+	await settle(10)
+	var editor = live.editor
+	for i in 4:
+		var action: String = ["hair/4","hair/1","hair/2","hair/3"][i]
+		var cursor_at: Vector2 = editor.hits[action].get_center()
+		editor.select(action)
+		await settle(7)
+		var texture := panel.get_texture().get_image()
+		save_frame(texture,folder,220+i,cursor_at*Vector2(texture.get_size())/Vector2(panel.content_scale_size))
+	print("PASS wardrobe film")

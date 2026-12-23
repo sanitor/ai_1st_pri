@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 一小 · 省下来的时间，归你。</title>
+<style>
+*{box-sizing:border-box}body{background:#102b2c;color:#fff6dd;margin:auto;width:min(94%,1150px);font:16px system-ui}header,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:18px 0}h1{font-size:24px;margin:0}video{display:block;max-height:70vh;max-width:100%;margin:auto;background:#0e2027;border-radius:14px}button,a{background:#ffda93;color:#183332;padding:10px 15px;border:none;border-radius:22px;cursor:pointer;text-decoration:none;font:inherit}button[aria-pressed=false]{color:#fff6dd;background:#294848}button{margin:3px}footer a{display:inline-block;margin:4px;font-size:14px}small{color:#e3decc}
+</style>
+<header><h1>AI 一小 · 省下来的时间，归你。</h1><div><button aria-pressed="true" data-mode="16x9">横版 16:9</button><button aria-pressed="false" data-mode="9x16">竖版 9:16</button></div></header>
+<video src="AI-First-Pri-16x9.mp4" poster="AI-First-Pri-16x9-cover.jpg" controls playsinline preload="metadata"></video>
+<nav style="text-align:center;margin-top:12px">
+<button data-at="0">开场</button><button data-at="19">00:19　从任务到课桌</button><button data-at="26">00:26　换装</button><button data-at="34.5">00:35　她的时间</button><button data-at="44">00:44　亮灯</button>
+</nav>
+<footer><small>60 秒　·　1080p　·　24 fps　·　无对白</small><div><a href="AI-First-Pri-16x9.mp4" download>保存视频</a><a href="AI-First-Pri-16x9-cover.jpg" download>保存封面</a></div></footer>
+<script>
+const v=document.querySelector('video')
+for(const cue of document.querySelectorAll('[data-at]'))cue.onclick=()=>{
+ v.onloadedmetadata=null
+ v.currentTime=Number(cue.dataset.at)
+ v.play()
+}
+for(const b of document.querySelectorAll('[data-mode]')) b.onclick=()=>{
+ if(b.getAttribute('aria-pressed')==='true')return
+ const sec=v.currentTime,playing=!v.paused
+ for(const tab of document.querySelectorAll('[data-mode]'))tab.setAttribute('aria-pressed',String(tab===b))
+ const path='AI-First-Pri-'+b.dataset.mode
+ v.poster=path+'-cover.jpg';v.src=path+'.mp4'
+ v.onloadedmetadata=()=>{v.currentTime=sec;if(playing)v.play()}
+ const links=document.querySelectorAll('a');links[0].href=v.src;links[1].href=v.poster
+}
+</script></html>
