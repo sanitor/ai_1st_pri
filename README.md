@@ -16,13 +16,15 @@
   <a href="#download">Download</a> · <a href="#meet-your-agents">Customize</a> · <a href="#supported-systems-and-apps">Compatibility</a> · <a href="#development">Build</a>
 </p>
 
-<p align="center"><strong>See which coding agent needs you without leaving your editor.</strong></p>
+<h2 align="center">The time you save is yours.</h2>
 
-![Five animated students beside a code editor. Atlas pauses to ask about units. Hovering reveals the question, then the Kite team folds and expands.](docs/screenshots/hero.webp)
+**AI First Pri turns your coding agents into a tiny 3D classroom along the right edge of your screen.** A glance tells you who’s working, who needs an answer and who has a result ready. You can stop checking each project in turn.
 
-**Atlas needs a decision. Kite has a result ready.** You can tell at a glance while you work on something else. Each student is a coding agent, each desk label is a project, and clicking a student takes you back to the corresponding desktop app.
+![Five agents move from the task list to desks on the right. Kite raises a pencil while the developer shops. She checks the results and returns to the bag.](docs/screenshots/slow.webp)
 
-*Recorded in the English interface with fictional sessions and an illustrated desktop.*
+One column of desks leaves the rest of your screen free. Explore a technical idea, make weekend plans with a friend, or take your time choosing between mustard yellow and lake blue. When a light bulb comes on, hover for context and click to return to the session. Then get back to picking a color.
+
+*The film uses the app’s 3D students and hover bubble. The flight to the desks is a film transition. The sessions and surrounding windows are fictional. Approvals happen in the original app.*
 
 ## Download
 
@@ -44,6 +46,8 @@ Both packages include Godot and Node.js. Verify the matching SHA-256 before inst
 
 ## Supported systems and apps
 
+![macOS and Windows are available. Ubuntu is planned. Orca is the default. T3 Code, ThinkRail and Codex in ChatGPT are experimental. Microsoft Copilot desktop is under evaluation.](docs/screenshots/support.svg)
+
 Tested on Apple Silicon and Windows 11 x64. Some Mac session jumps and minimized-window restores still need validation. ThinkRail may require manual chat selection without Accessibility permission.
 
 Settings checks the selected app and its dependencies. Hover over **Show location** to see paths, or click it to reveal the installation in Finder or File Explorer. If the app is missing, open its official download page and choose **Check again** after installing.
@@ -59,6 +63,26 @@ Open Settings and use the arrows beside **Source**. The classroom displays one s
 
 No separate browser service is required. Codex only shows local sessions. A running task may be waiting for confirmation. [Connection details and status mapping](docs/orchestrators.md)
 
+**What’s next?** Ubuntu is our first Linux target. We’ll start with edge placement, click-through and switching back to sessions. We’re investigating access to Cowork tasks in the standalone [Microsoft Copilot desktop app](docs/orchestrators.md#microsoft-copilot-桌面版预研), a separate product from GitHub Copilot. Neither has a release date.
+
+We’re also collecting requests for Claude Code, Cursor, Gemini CLI and OpenCode. These are candidates with no scheduled work. [Tell us your OS, app and the status you most want to see.](https://github.com/sanitor/ai_1st_pri/issues/new)
+
+## Read the room
+
+| Working | Waiting for you | Unread result | Idle | Interrupted |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Writing](docs/screenshots/states/desktop.webp) | ![Resting a cheek on a hand](docs/screenshots/states/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](docs/screenshots/states/done-desktop.webp) | ![Looking around](docs/screenshots/states/idle-desktop.webp) | ![A tangled scribble appears](docs/screenshots/states/error-desktop.webp) |
+
+![Five animated students beside a code editor. Atlas pauses to ask about units. Hovering reveals the question, then the Kite team folds and expands.](docs/screenshots/hero.webp)
+
+- **Hover for context.** See the state, agent, workspace and pending count. Turn on **Task excerpts on hover** to read the question or latest reply when available. The bubble expands for longer messages. Zooming out keeps bubble and desk label text at the same size.
+- **Click to return.** Click a student to return to the linked desktop session. The wooden nameplate expands the project to the left. Click it again to fold the row.
+- **Keep your workspace clear.** The classroom stays in one column until you expand a project. Transparent areas pass clicks through. Scroll to resize. Pages appear only when the column runs out of room.
+- **Find the next decision.** Enable **Needs attention only** to show projects with waiting agents, unread results or interruptions. The page indicator highlights activity on other pages.
+- **Switch languages.** The app starts in Chinese on Chinese systems and English elsewhere. Use **中文** or **English** beside the settings title to switch instantly. The × beside the gear quits the app.
+
+> **Sharing your screen?** Task excerpts are off by default. Project labels, workspaces and agent states can still be visible. Quit the overlay if those details are sensitive.
+
 ## Meet your agents
 
 **Give each agent a face you recognize.** Right-click a student, or pick a project and member in Settings. Try a haircut, change the eyes and expression, then turn the model to check the fit of the glasses and headphones.
@@ -72,20 +96,6 @@ Choose from **6 hairstyles, 10 hair colors and 5 frame styles**. Adjust eye size
 ![Changing Kite's shirt, trousers and shoes updates its three students together. Atlas and Bloom keep their colors.](docs/screenshots/uniform.webp)
 
 Watch the three **Kite** students change together while **Atlas** and **Bloom** keep their colors. Each project gets its own shirt, pants and shoes. New students inherit the uniform and get an individual look. The app remembers those choices locally.
-
-## Read the room
-
-| Working | Waiting for you | Unread result | Idle | Interrupted |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Writing](docs/screenshots/states/desktop.webp) | ![Resting a cheek on a hand](docs/screenshots/states/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](docs/screenshots/states/done-desktop.webp) | ![Looking around](docs/screenshots/states/idle-desktop.webp) | ![A tangled scribble appears](docs/screenshots/states/error-desktop.webp) |
-
-- **Hover for context.** See the state, agent, workspace and pending count. Turn on **Task excerpts on hover** to read the question or latest reply when available. The bubble expands for longer messages. Zooming out keeps bubble and desk label text at the same size.
-- **Click to return.** Click a student to return to the linked desktop session. The wooden nameplate expands the project to the left. Click it again to fold the row.
-- **Keep your workspace clear.** The classroom stays in one column until you expand a project. Transparent areas pass clicks through. Scroll to resize. Pages appear only when the column runs out of room.
-- **Find the next decision.** Enable **Needs attention only** to show projects with waiting agents, unread results or interruptions. The page indicator highlights activity on other pages.
-- **Switch languages.** The app starts in Chinese on Chinese systems and English elsewhere. Use **中文** or **English** beside the settings title to switch instantly. The × beside the gear quits the app.
-
-> **Sharing your screen?** Task excerpts are off by default. Project labels, workspaces and agent states can still be visible. Quit the overlay if those details are sensitive.
 
 ## Development
 

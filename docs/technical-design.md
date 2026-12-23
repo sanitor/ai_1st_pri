@@ -172,6 +172,12 @@ T1 和 T2 与产品阶段并行，保留 M3–M7 编号。M3 期间先定义会�
 
 低优先级候选来源为 [Microsoft Copilot 桌面版的 Cowork 任务](orchestrators.md#microsoft-copilot-桌面版预研)，暂未排期。
 
+#### 后续平台和来源
+
+Ubuntu 是首个 Linux 适配目标。先验证透明窗口贴边、点击穿透和缩放，再检查来源发现、状态读取与会话跳转。交付安装包并完成实机验证前，下载区只列 macOS 和 Windows。Ubuntu 与 Microsoft Copilot 均未设发布日期。
+
+Claude Code、Cursor、Gemini CLI 和 OpenCode 目前仅收集用户需求。评估每个来源时记录能否稳定获取项目和会话标识、区分等待输入与运行、读取完成摘要以及返回正确的会话。仍然一次只连接一个来源。
+
 #### 编排器版本兼容
 
 每次读取快照和跳转前复核时，只检查当前来源。基准为 Orca 1.4.232、ThinkRail 0.5.0、T3 Code 0.1.16。Orca 使用运行时 appVersion，ThinkRail 使用欢迎消息的 appVersion，T3 Code 使用执行线程命令的同一 CLI 的 `--version`。主版本不同立即报错，停止本次会话读取和跳转。主版本相同但次版本不同时显示警告并允许继续。仅补丁号、预发布或构建后缀不同不提示。无法识别版本时提示校验失败并重试。切换来源清除旧提示，恢复兼容后自动清除。校验依据更新时同步更新实测记录。
