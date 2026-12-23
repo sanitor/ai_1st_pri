@@ -18,6 +18,8 @@ func start() -> void:
 	Ui.locale = "en"
 	root.window_input.disconnect(handle)
 	overlay.test_distance = 256
+	# Keep the sample framing fixed when the OS briefly resizes the menu bar.
+	overlay.next_layout = Time.get_ticks_msec()+300000
 	overlay.seat_height = 222
 	overlay.header = 36
 	overlay.row_step = 160
@@ -125,26 +127,35 @@ func studio() -> void:
 	if live.projects.expanded.is_empty():
 		sign_click()
 		await settle(26)
+	assert(live.projects.expanded == "Kite")
+	overlay.row_step = 206
+	live.reflow(self)
+	await settle(6)
 	live.control_action("gear",self)
 	await settle(4)
 	var panel: Window = live.controls.panel
+	live.control_action("tab/2",self)
+	live.control_action("scope/0",self)
+	await settle(3)
 	live.controls.buttons.project_next.pressed.emit()
 	await settle(5)
 	assert(live.projects.selected().projectId == "Kite")
 	for i in 72:
-		var keys := {9:"uniform/0/6",19:"uniform/1/2",27:"uniform/2/1",36:"member_next",46:"uniform/0/2",58:"member_next",65:"uniform/0/1"}
+		var keys := {9:"uniform/0/6",19:"uniform/1/2",27:"uniform/2/1",36:"cut/0",46:"uniform/0/2",58:"cut/1",65:"uniform/0/1"}
 		if keys.has(i):
 			live.controls.buttons[keys[i]].pressed.emit()
 		await settle(2)
-		var canvas := Image.create(896,600,false,Image.FORMAT_RGBA8)
+		var canvas := Image.create(960,688,false,Image.FORMAT_RGBA8)
 		canvas.fill(Color("fff4df"))
-		paste(canvas,panel,Vector2i(12,34))
-		paste(canvas,root,Vector2i(378,11))
+		paste(canvas,panel,Vector2i(16,112))
+		paste(canvas,root,Vector2i(434,11))
 		var target := Vector2(226,525)
 		for frame in keys:
-			var center: Vector2 = live.controls.buttons[keys[frame]].get_rect().get_center()+Vector2(12,34)
+			var center: Vector2 = live.controls.buttons[keys[frame]].get_rect().get_center()+Vector2(16,112)
 			target = target.lerp(center,smoothstep(frame-7.,frame,i))
 		save_frame(canvas,"uniform",i,target)
+	live.control_action("scope/1",self)
+	await settle(3)
 	live.controls.buttons.portrait.pressed.emit()
 	await settle(6)
 	var editor = live.editor
@@ -218,6 +229,9 @@ func dress_film() -> void:
 	DirAccess.make_dir_recursive_absolute(OUTPUT+folder)
 	live.control_action("gear",self)
 	await settle(5)
+	live.control_action("tab/2",self)
+	live.control_action("scope/0",self)
+	await settle(3)
 	live.controls.buttons.project_next.pressed.emit()
 	await settle(6)
 	assert(live.projects.selected().projectId == "Kite")
@@ -243,6 +257,8 @@ func dress_film() -> void:
 		var panel_shot := panel.get_texture().get_image()
 		var ratio := Vector2(panel_shot.get_size()) / Vector2(panel.content_scale_size)
 		save_frame(panel_shot,folder,200+i,target*ratio)
+	live.control_action("scope/1",self)
+	await settle(3)
 	live.controls.buttons.portrait.pressed.emit()
 	await settle(10)
 	var editor = live.editor

@@ -85,17 +85,17 @@ We’re also collecting requests for Claude Code, Cursor, Gemini CLI and OpenCod
 
 ## Meet your agents
 
-**Give each agent a face you recognize.** Right-click a student, or pick a project and member in Settings. Try a haircut, change the eyes and expression, then turn the model to check the fit of the glasses and headphones.
+**Give each agent a face you recognize.** Right-click a student, or pick a project and member in **Settings → Appearance → Agent**. Try a haircut, change the eyes and expression, then turn the model to check the fit of the glasses and headphones.
 
 ![The English appearance editor cycles through hairstyles, eye colors, expressions, glasses, flowers and headphones, then rotates the 3D head.](docs/screenshots/editor.webp)
 
-Choose from **6 hairstyles, 10 hair colors and 5 frame styles**. Adjust eye size, spacing and tilt. Layer a flower and headphones over the glasses. Undo, redo or randomize the draft before saving. Only the selected student's look changes.
+Choose from **6 hairstyles, 10 hair colors and 5 frame styles**. Adjust eye size and spacing. The cards show individual features beside a rotating preview. Layer a flower and headphones over the glasses. Undo, redo or randomize the draft before saving. Only the selected student's look changes.
 
 ### One uniform per project
 
 ![Changing Kite's shirt, trousers and shoes updates its three students together. Atlas and Bloom keep their colors.](docs/screenshots/uniform.webp)
 
-Watch the three **Kite** students change together while **Atlas** and **Bloom** keep their colors. Each project gets its own shirt, pants and shoes. New students inherit the uniform and get an individual look. The app remembers those choices locally.
+Watch the three **Kite** students change together while **Atlas** and **Bloom** keep their colors. In **Appearance → Project**, choose a folded collar or bow collar independently of the shirt, pants and shoe colors. New students inherit the uniform and get an individual look. The app remembers those choices locally.
 
 ## Development
 

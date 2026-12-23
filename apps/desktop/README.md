@@ -66,18 +66,26 @@ npm ci --ignore-scripts
 
 ### M7.15 造型编辑
 
-在 `--projects` 和演示中，右键点击要编辑的同学。也可以在设置里切换项目、选择成员，再打开「学生造型」。按部位选择的操作参考了[任天堂介绍的 Mii 创建流程](https://www.nintendo.com/en-gb/Support/Troubleshooting/How-to-Create-a-Mii-on-Nintendo-Switch-1497985.html)，界面和人物使用本项目的造型。保留圆脸、无鼻设计和原有五种动作。
+在 `--projects` 和演示中，右键点击要编辑的同学。也可以在「设置 → 外观 → 成员造型」里切换项目、选择成员，再打开「学生造型」。按部位选择的操作参考了[任天堂介绍的 Mii 创建流程](https://www.nintendo.com/en-gb/Support/Troubleshooting/How-to-Create-a-Mii-on-Nintendo-Switch-1497985.html)，界面和人物使用本项目的造型。保留圆脸、无鼻设计和原有五种动作。
 
 | 页面 | 可选项目 |
 | --- | --- |
 | [发型](../../docs/screenshots/classroom/portrait-0.png) | 6 种轮廓，10 种发色，短发使用贴合头型的独立网格 |
-| [眼睛](../../docs/screenshots/classroom/portrait-1.png) | 原版立体眼睛和 6 种眼型，6 种瞳色，大小、间距、倾角各 5 档 |
-| [表情](../../docs/screenshots/classroom/portrait-2.png) | 5 种眉形、5 种嘴型、4 种脸颊效果、8 种肤色 |
+| [眼睛](../../docs/screenshots/classroom/portrait-1.png) | 原版立体眼睛和 6 种眼型，6 种瞳色，大小、间距各 5 档。查看[正面眼型对照](../../docs/screenshots/classroom/portrait-eyes.png) |
+| [表情](../../docs/screenshots/classroom/portrait-2.png) | 5 种眉形、5 种嘴型、4 种脸颊效果、7 种肤色 |
 | [配饰](../../docs/screenshots/classroom/portrait-3.png) | 眼镜、[小花发饰](../../docs/screenshots/classroom/portrait-flower.png)、[头戴耳机](../../docs/screenshots/classroom/portrait-phones.png)三组独立选择。5 种镜框搭配 6 种镜框颜色，花饰和耳机各有 5 种配色，都能单独摘下 |
 
-左侧可拖动旋转。随机造型、恢复默认、撤销和重做都只更新草稿，支持 Ctrl + Z、Ctrl + Y。点「‹ 设置」或 Esc 放弃草稿并返回设置，× 关闭整个对话框。点「保存造型」只更新这位同学，真实项目下次启动仍保留，演示只保留到退出。[同一项目的五位同学](../../docs/screenshots/classroom/portrait-class.png)共用制服，眉眼、发型、肤色、眼镜分别设置。首次接入时，程序为新项目随机分配制服，为新成员单独随机生成形象，并在本机保存。已有的手动选择和旧版预设都会保留。默认不戴小花和耳机，仍可在配饰页添加。[六种发型佩戴耳机的多角度对照](../../docs/screenshots/classroom/portrait-fit.png)展示前、斜、侧、背视图。[头模与短发对照](../../docs/screenshots/classroom/portrait-skull.png)可检查额角、后脑和耳下的弧线。短发与头模共用头顶曲线，其他发型使用发束和丸子组合。头箍从贴脸的一体式耳罩竖直向上延伸，在头顶起弧。戴上耳机时两侧发束略微收拢，摘下后恢复原发型。自定义眉眼和嘴型绘制在头部曲面，预览使用固定光照，桌面动作中使用实时遮蔽。镜框在环境光遮蔽之后绘制，保留深度测试，不向遮蔽深度图写入镜框。
+左侧可拖动完整头像旋转，右侧卡片单独展示正在挑选的部件。旧配置中已移除的最深肤色改用相邻色，旧倾角不再生效。随机造型、恢复默认、撤销和重做都只更新草稿，支持 Ctrl + Z、Ctrl + Y。点「‹ 设置」或 Esc 放弃草稿并返回设置，× 关闭整个对话框。点「保存造型」只更新这位同学，真实项目下次启动仍保留，演示只保留到退出。[同一项目的五位同学](../../docs/screenshots/classroom/portrait-class.png)共用制服，眉眼、发型、肤色、眼镜分别设置。首次接入时，程序为新项目随机分配制服，为新成员单独随机生成形象，并在本机保存。已有的手动选择和旧版预设都会保留。默认不戴小花和耳机，仍可在配饰页添加。[六种发型佩戴耳机的多角度对照](../../docs/screenshots/classroom/portrait-fit.png)展示前、斜、侧、背视图。[头模与短发对照](../../docs/screenshots/classroom/portrait-skull.png)可检查额角、后脑和耳下的弧线。短发与头模共用头顶曲线，其他发型使用发束和丸子组合。头箍从贴脸的一体式耳罩竖直向上延伸，在头顶起弧。戴上耳机时两侧发束略微收拢，摘下后恢复原发型。自定义眉眼和嘴型绘制在头部曲面，预览使用固定光照，桌面动作中使用实时遮蔽。镜框在环境光遮蔽之后绘制，保留深度测试，不向遮蔽深度图写入镜框。
 
 ### M7.13 设置和关注筛选
+
+| 设置页 | 内容 |
+| --- | --- |
+| [来源](../../docs/screenshots/classroom/settings-source.png) | 选择来源、检查安装、管理 T3 Code 目录 |
+| [应用设置](../../docs/screenshots/classroom/settings-app.png) | 关注筛选、悬停任务摘录、缩放和项目翻页 |
+| 外观 | [项目服装](../../docs/screenshots/classroom/settings-project.png)即时生效，[成员造型](../../docs/screenshots/classroom/settings-agent.png)可预览选中的成员，进入编辑器后需保存 |
+
+程序会记住设置页和外观子页。
 
 [教室设置](../../docs/screenshots/classroom/orca-settings.png)仅在项目模式和离线演示显示。首次启动按系统语言显示中文或英文。点击设置标题旁的「English」或「中文」立即切换，项目模式会记住选择，演示模式只在本次运行中生效。齿轮和退出按钮并排放在主列顶部靠右，翻页按钮在它们左边。教室设置和学生造型共用一个窗口，在当前显示器居中弹出，不跟随队列的大小和位置移动。按住顶部标题区域可拖动窗口，重新打开时恢复居中。点击大小百分比恢复默认，滚轮和加减按钮使用相同缩放。项目装不下一列时才出现页码，点页码可翻页，橙色表示其他页有待关注项目。
 
@@ -100,7 +108,7 @@ npm ci --ignore-scripts
 - 悬停角色时，[整排左侧的奶油色气泡](../../docs/screenshots/classroom/hover-preview.png)分两行显示状态和项目内待关注人数，以及成员序号、Agent 和工作区。中文优先用加粗幼圆，英文和数字优先用 Arial Rounded MT Bold，缺少时回退到系统字体。统计包含其他页的成员，离线时隐藏统计。气泡使用独立透明窗口，向右指向当前排，不接收焦点和鼠标点击。移开后隐藏，不改变主窗口宽度。左侧可用宽度不足 100 像素时隐藏气泡。
 - 点小人直接切换到对应的 Orca 标签页，确认目标后恢复并前置 Orca 窗口。点多人项目的木质桌牌向左展开，再点主列桌牌收起。仅主动展开的项目占用额外宽度。[成员向左滑出](../../docs/screenshots/classroom/orca-slide.png)沿用 2D 的 220 毫秒缓出动画。[收起](../../docs/screenshots/classroom/orca-close.png)用 180 毫秒，等成员滑回主列后再缩窄窗口。展开时可点桌牌从当前位置收回。状态气泡和翻页牌跟随桌椅移动，成员到位后才接受点击。展开、成员翻页和收起时，镜头中线固定在最右列，只向左扩展视野。[同一姿势的主列对比](../../docs/screenshots/classroom/orca-axis.png)左为展开前，右为展开后。
 - 项目行高度溢出时中键翻页。展开后中键切换同组的其余成员，每次最多 4 人，窄屏按工作区宽度减少同时出现的成员，保持主列靠右。Ctrl + 中键翻项目页。只有展开后成员超过一页时，代表左边的桌牌才显示页码。左键点击页码循环翻页。橙色感叹号表示其他页有成员需要关注，离线时取消提醒。
-- 设置里可按项目选择 7 种上衣配色、4 种裤子配色和 2 种鞋子配色，切换后立即生效。Ctrl + 左键切换项目服装预设，Shift + 左键切换个人基础预设。已保存的自定义外观优先。`user://orca-appearance.cfg` 保存来源、目录和外观等[本地偏好](../../docs/architecture.md#状态保存与隐私)。项目内新成员继承服装，模拟测试不修改真实偏好。
+- 在「外观 → 项目服装」里选翻领或圆领蝴蝶结，可独立选择 7 种上衣配色、4 种裤子配色和 2 种鞋子配色，切换后立即生效。Ctrl + 左键切换领型并保留配色，Shift + 左键切换个人基础预设。已保存的自定义外观优先。`user://orca-appearance.cfg` 保存来源、目录和外观等[本地偏好](../../docs/architecture.md#状态保存与隐私)。项目内新成员继承服装，模拟测试不修改真实偏好。
 
 [展开效果](../../docs/screenshots/classroom/orca-projects.png)使用模拟会话。实机回放检查同名项目隔离、代表优先级、定位目标、服装共享、个人外观和配置重新加载。
 

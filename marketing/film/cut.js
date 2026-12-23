@@ -104,9 +104,9 @@ async function wardrobe(){
  const ed=await nativeFrame(218+i,'outfits'),w=V?815:766
  shadow(()=>c.drawImage(ed,V?42:36,V?102:174,w,w*624/896))
  }else{
- const w=V?312:412
- const left=V?W/2-w/2:239,top=V?38:49
- shadow(()=>c.drawImage(panel,left,top,w,w*678/348))
+ const w=Math.min(V?534:604,(V?606:802)*panel.width/panel.height)
+ const left=V?W/2-w/2:445-w/2,top=V?38:49
+ shadow(()=>c.drawImage(panel,left,top,w,w*panel.height/panel.width))
  }
  group(x,y-13*jump,sz*(1+.038*jump),0,()=>c.drawImage(kid,-122,-161))
 }
