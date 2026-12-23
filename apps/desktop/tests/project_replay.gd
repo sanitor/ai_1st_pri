@@ -279,6 +279,7 @@ func check_sources(study,live) -> void:
 	live.control_action("gear",study)
 	await render(study,live,2)
 	assert(controls.panel.visible and feed.source == "orca")
+	controls.buttons["tab/0"].pressed.emit()
 	feed.installation = {"desktop":"/Applications/Orca.app","runtime":"/Applications/Orca.app/Contents/Resources/bin/orca"}
 	await render(study,live,2)
 	assert(controls.buttons.location.visible and not controls.buttons.download.visible)
@@ -347,10 +348,16 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(controls.hit(controls.exit_button.get_center()) == "quit")
 	assert(not controls.gear.intersects(controls.exit_button))
 	var settings_window: int = controls.panel.get_window_id()
+	assert(controls.source_caption.visible and not controls.buttons.filter.visible)
+	await visit(study,live,args,"tab/0","source")
+	await visit(study,live,args,"tab/2","project")
+	assert(controls.buttons["cut/0"].visible and not controls.buttons.portrait.visible)
 	var selected: Dictionary = projects.selected()
 	controls.buttons.project_next.pressed.emit()
 	await render(study,live,2)
 	assert(projects.selected().projectId != selected.projectId)
+	await visit(study,live,args,"scope/1","agent")
+	assert(controls.buttons.portrait.visible and not controls.buttons["cut/0"].visible)
 	controls.buttons.member_next.pressed.emit()
 	var member: Dictionary = projects.selected()
 	controls.buttons.portrait.pressed.emit()
@@ -376,6 +383,8 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	motion.position = controls.buttons.close.get_rect().get_center()
 	controls.panel.push_input(motion,true)
 	assert(controls.panel.gui_get_hovered_control() == controls.buttons.close)
+	await visit(study,live,args,"tab/1","app")
+	assert(controls.buttons.filter.visible and not controls.buttons.project_next.visible)
 	var moved := centered+Vector2i(30,18)
 	controls.panel.position = moved
 	controls.buttons.next.pressed.emit()
@@ -390,12 +399,17 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(projects.attention_only and projects.project_ids == ["p1"])
 	assert(projects.groups["p1"].size() == 5 and live.visible_rows[0].id == "10")
 	assert(projects.selected().id == "10")
+	controls.buttons["tab/2"].pressed.emit()
+	controls.buttons["scope/0"].pressed.emit()
+	await render(study,live,2)
+	controls.buttons["cut/1"].pressed.emit()
 	for key in ["uniform/0/2","uniform/1/2","uniform/2/1"]:
 		controls.buttons[key].pressed.emit()
 	await render(study,live,3)
 	assert(projects.outfit("p1",true) == [2,2,1])
 	assert(study.classmates[0][0].shirt.material_override.get_shader_parameter("shirt_color").is_equal_approx(live.Portrait.ink("c15c45")))
-	assert(not controls.pages.has_area() and controls.buttons.next.disabled)
+	assert(study.classmates[0][0].blouse.visible)
+	assert(not controls.pages.has_area())
 	assert(study.root.size.x == size.x and study.overlay.rows == 1)
 	if args.has("--settings-save"):
 		var left := controls.panel.get_texture().get_image() as Image
@@ -404,6 +418,9 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 		preview.blit_rect(left,Rect2i(Vector2i.ZERO,left.get_size()),Vector2i.ZERO)
 		preview.blit_rect(right,Rect2i(Vector2i.ZERO,right.get_size()),Vector2i(left.get_width()+6,0))
 		assert(preview.save_png(args[args.find("--settings-save")+1]) == OK)
+	controls.buttons["tab/1"].pressed.emit()
+	await render(study,live,2)
+	assert(controls.buttons.next.disabled)
 	for down in [true,false]:
 		var press := InputEventMouseButton.new()
 		press.button_index = MOUSE_BUTTON_LEFT
@@ -422,7 +439,11 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	await render(study,live,2)
 	assert(controls.heading.text == "Classroom" and controls.buttons.language.text == "中文")
 	assert(controls.buttons.filter.text == "Needs attention only     On")
-	assert(controls.project_caption.text == "Uniform · 小课堂" and projects.selected().id == current)
+	assert(saved.get_value("projects","p1") == true)
+	assert(saved.get_value("classroom","settings_tab") == 1)
+	await visit(study,live,args,"tab/2","project-en")
+	assert(controls.project_caption.text == "小课堂" and projects.selected().id == current)
+	await visit(study,live,args,"tab/1","app-en")
 	assert(saved.load(file) == OK and saved.get_value("classroom","language") == "en")
 	controls.buttons.language.pressed.emit()
 	await render(study,live,2)
@@ -578,3 +599,13 @@ func check_narrow(study,live,desk_width: int) -> void:
 	await render(study,live,2)
 	assert(projects.member_page == 1 and projects.width == 2)
 	print("PASS narrow layouts: 2, 1 and 4 members, page anchor, optical axis and desktop edge")
+
+func visit(study, live, args: PackedStringArray, key: String, name: String) -> void:
+	var controls = live.controls
+	assert(controls.buttons[key].visible)
+	controls.buttons[key].pressed.emit()
+	await render(study,live,4)
+	if args.has("--settings-save"):
+		var folder := args[args.find("--settings-save")+1].get_base_dir()
+		var image := controls.panel.get_texture().get_image() as Image
+		assert(image.save_png(folder.path_join("settings-"+name+".png")) == OK)

@@ -4,14 +4,14 @@ extends RefCounted
 const Headwear := preload("res://render/headwear.gd")
 const CANS := ["413e49","f4dfb5","e47352","5287af","51a594"]
 const HAIR := ["a45c2d","583633","30272b","7c3824","d59747","ddba74","81574a","5c485f","385160","b36570"]
-const SKIN := ["ffca91","ffd4ae","efac77","da8959","bd7449","955135","6c3928","512f24"]
+const SKIN := ["ffca91","ffd4ae","efac77","da8959","bd7449","955135","6c3928"]
 const EYES := ["512815","30212a","236069","3f557f","5b6b36","814544"]
 const FRAMES := ["512d22","272536","ac5131","c58a31","396a6c","884963"]
-const MAXIMUM := {"skin":7,"hair":5,"tint":9,"eyes":6,"size":4,"gap":4,"tilt":4,"iris":5,"brow":4,"mouth":4,"cheeks":3,"glasses":5,"frame":5,"flower":5,"phones":5}
+const MAXIMUM := {"skin":6,"hair":5,"tint":9,"eyes":6,"size":4,"gap":4,"iris":5,"brow":4,"mouth":4,"cheeks":3,"glasses":5,"frame":5,"flower":5,"phones":5}
 
 static func defaults(blue: bool) -> Dictionary:
 	return {"skin":3 if blue else 0,"hair":4 if blue else 0,"tint":1 if blue else 0,"eyes":0,"size":2,"gap":2,
-		"tilt":2,"iris":0,"brow":0,"mouth":0,"cheeks":0,"glasses":0,"frame":0,"flower":0,"phones":0}
+		"iris":0,"brow":0,"mouth":0,"cheeks":0,"glasses":0,"frame":0,"flower":0,"phones":0}
 
 static func random_student(rng: RandomNumberGenerator) -> Dictionary:
 	var look := defaults(false)
@@ -31,6 +31,8 @@ static func read(settings: ConfigFile, id: String, blue: bool) -> Dictionary:
 	if saved is Dictionary:
 		for key in MAXIMUM:
 			var v = saved.get(key)
+			if key == "skin" and v is int and v == 7:
+				v = SKIN.size()-1
 			if v is int and v >= 0 and v <= MAXIMUM[key]:
 				result[key] = v
 	return result
@@ -78,13 +80,12 @@ static func apply(parts: Dictionary, look: Dictionary) -> void:
 	if pin:
 		pin.material_override = parts.flower.material_override
 		pin.visible = cropped and look.flower > 0
-	var original: bool = look.eyes == 0 and look.size == 2 and look.gap == 2 and look.iris == 0 and look.tilt == 2
+	var original: bool = look.eyes == 0 and look.size == 2 and look.gap == 2 and look.iris == 0
 	parts.eyes.visible = original
 	face.set_shader_parameter("portrait",true)
 	face.set_shader_parameter("eyes_kind",0 if original else maxi(1,look.eyes))
 	face.set_shader_parameter("eye_scale",.72+.14*look.size)
 	face.set_shader_parameter("eye_spacing",.414+.05*look.gap)
-	face.set_shader_parameter("eye_tilt",(look.tilt-2)*.18)
 	face.set_shader_parameter("iris",ink(EYES[look.iris]))
 	face.set_shader_parameter("eyebrow",look.brow)
 	face.set_shader_parameter("smile",look.mouth)

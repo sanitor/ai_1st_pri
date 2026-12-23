@@ -12,6 +12,10 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"来源":"Source", "应用设置":"App Settings", "外观":"Appearance",
+	"选择一个桌面应用":"Choose a desktop app", "项目服装":"Project", "成员造型":"Agent",
+	"翻领":"Folded collar", "圆领蝴蝶结":"Bow collar", "棕色":"Brown",
+	"同项目的所有成员共用这套服装":"All agents in this project share this uniform.",
 	"显示位置":"Show location", "重新检测":"Check again", "检测中…":"Checking…", "下载桌面版":"Get desktop", "修复安装":"Repair app",
 	"未检测到 %s":"%s not detected", "无法确认安装状态":"Unable to verify installation",
 	"内置 Node.js 或连接脚本缺失":"Bundled Node.js or bridge missing",

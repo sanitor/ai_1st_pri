@@ -36,11 +36,25 @@ func setup(study, grid: bool) -> void:
 			root.add_child(node)
 		heads.append(parts)
 
-func display(looks: Array, warm: bool, yaw := 0.) -> void:
+func display(looks: Array, warm: bool, yaw := 0., item := "") -> void:
 	var padded := looks.any(func(look): return look.phones != 0)
 	var span := 5.65 if padded else 4.8
 	camera.size = span*2. if models.size() > 1 else (span if padded else 4.75)
 	camera.position.y = 6.03 if padded else 5.74
+	# Fit only the chosen mesh in each thumbnail. Layer 0 hides the head
+	# surface while keeping its child accessories visible.
+	camera.position.x = 0.
+	if item == "flower":
+		span = .96
+		camera.position = Vector3(1.01,6.11,11)
+	elif item == "glasses":
+		span = 3.14
+		camera.position.y = 4.73
+	elif item == "phones":
+		span = 4.72
+		camera.position.y = 6.24
+	if item:
+		camera.size = span*2.
 	for i in models.size():
 		if models.size() > 1:
 			models[i].position = Vector3((i%3-1)*span,(.5-floorf(i/3.))*span,0)
@@ -49,6 +63,13 @@ func display(looks: Array, warm: bool, yaw := 0.) -> void:
 			heads[i].head.material_override.set_shader_parameter("warm_skin",warm)
 			Portrait.apply(heads[i],looks[i])
 			models[i].rotation.y = yaw
+			if item:
+				var parts: Dictionary = heads[i]
+				parts.head.layers = 0
+				parts.eyes.hide()
+				if item != "hair":
+					parts.hair.hide()
+					parts.buns.hide()
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func rotate_preview(yaw: float) -> void:

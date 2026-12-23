@@ -240,6 +240,17 @@ func review_fit(editor,folder: String) -> void:
 			var frame := editor.panel.get_texture().get_image() as Image
 			profile.blit_rect(frame,Rect2i(27,151,332,250),Vector2i(332*col,250*row))
 	assert(profile.save_png(folder.path_join("portrait-skull.png")) == OK)
+	var eyes := Image.create(7*216,2*118,false,Image.FORMAT_RGBA8)
+	editor.yaw = 0.
+	for row in 2:
+		editor.look.skin = 6 if row else 0
+		for col in 7:
+			editor.look.eyes = col
+			editor.main.display([editor.look],false)
+			await settle()
+			var face := editor.panel.get_texture().get_image() as Image
+			eyes.blit_rect(face,Rect2i(85,259,216,118),Vector2i(col*216,row*118))
+	assert(eyes.save_png(folder.path_join("portrait-eyes.png")) == OK)
 	editor.look = saved.duplicate()
 	var sheet := Image.create(4*332,7*312,false,Image.FORMAT_RGBA8)
 	for row in 7:

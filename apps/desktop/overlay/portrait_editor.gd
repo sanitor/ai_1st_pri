@@ -83,13 +83,15 @@ func cancel() -> void:
 func refresh() -> void:
 	main.display([look],warm,yaw)
 	variants.clear()
-	if tab != 2:
+	if tab in [0,3]:
 		var key: String = ITEMS[accessory] if tab == 3 else GROUPS[tab]
 		for i in 6:
-			var sample := look.duplicate()
-			sample[key] = i+1 if tab == 1 else i
+			var sample := Portrait.defaults(false)
+			sample.tint = look.tint
+			sample.frame = look.frame
+			sample[key] = i
 			variants.append(sample)
-		grid.display(variants,warm)
+		grid.display(variants,warm,0.,key)
 	queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -160,7 +162,7 @@ func select(key: String) -> void:
 			main.rotate_preview(yaw)
 			return
 		"original":
-			for part in ["eyes","size","gap","iris","tilt"]:
+			for part in ["eyes","size","gap","iris"]:
 				look[part] = Portrait.defaults(warm)[part]
 		_:
 			var pair := key.split("/")
@@ -223,12 +225,44 @@ func cards() -> void:
 		var selected: bool = look[key] == value
 		box(rect,Color("fff0cd") if selected else Color("fffef9"),17,GOLD if selected or hover == action else RIM,3 if selected else 1)
 		var tile := Rect2((i%3)*200,floorf(i/3.)*200,200,200)
-		draw_texture_rect_region(grid.get_texture(),Rect2(rect.position+Vector2(24,0),Vector2(103,103)),tile)
+		var center := rect.position+Vector2(75,47)
+		if tab == 1:
+			eye_sample(center,value)
+		elif tab == 3 and value == 0:
+			draw_circle(center,19,MUTED,false,3.,true)
+			draw_line(center+Vector2(-13,13),center+Vector2(13,-13),MUTED,3.,true)
+		else:
+			draw_texture_rect_region(grid.get_texture(),Rect2(center-Vector2(47,47),Vector2(94,94)),tile)
 		text_at(names[value],Rect2(rect.position+Vector2(0,92),Vector2(151,24)),15,INK if selected else MUTED)
 		if selected:
 			var c := rect.position+Vector2(132,18)
 			draw_circle(c,10,GOLD,true,-1,true)
 			draw_polyline(PackedVector2Array([c+Vector2(-5,0),c+Vector2(-1,4),c+Vector2(5,-4)]),INK,2.,true)
+
+func eye_sample(center: Vector2, kind: int) -> void:
+	var ink := Color(Portrait.EYES[look.iris])
+	for side in [-1,1]:
+		var at := center+Vector2(side*25,0)
+		if kind >= 5:
+			var line := PackedVector2Array()
+			for j in range(-10,11):
+				line.append(at+Vector2(j,0 if kind == 6 else .045*j*j-2.))
+			draw_polyline(line,ink,7.,true)
+			continue
+		var radius: Vector2 = [Vector2(11,14),Vector2(8,9),Vector2(16,10),Vector2(14,16)][kind-1]
+		var curve := PackedVector2Array()
+		for j in 48:
+			var v := Vector2.from_angle(TAU*j/48.)
+			if kind == 3:
+				v.y /= 1.+.45*absf(v.x)
+			curve.append(at+v*radius)
+		draw_colored_polygon(curve,ink)
+		var light := at+Vector2(-3,-4)
+		if kind == 4:
+			draw_colored_polygon(PackedVector2Array([light+Vector2.UP*7,light+Vector2(2,-2),light+Vector2.RIGHT*7,light+Vector2(2,2),light+Vector2.DOWN*7,light+Vector2(-2,2),light+Vector2.LEFT*7,light-Vector2(2,2)]),Color.WHITE)
+			draw_circle(at+Vector2(5,6),2.,Color.WHITE,true,-1,true)
+		elif kind != 2:
+			draw_circle(light,2.7,Color.WHITE,true,-1,true)
 
 func adjust(key: String, caption: String, x: float) -> void:
 	text_at(caption,Rect2(x,460,144,26),15,MUTED)
@@ -244,9 +278,6 @@ func adjust(key: String, caption: String, x: float) -> void:
 		elif key == "gap":
 			for side in [-1,1]:
 				draw_circle(c+Vector2(side*(3.+i*1.2),0),2.4,ink,true,-1,true)
-		else:
-			var v := Vector2(7.,(2-i)*2.)
-			draw_line(c-v,c+v,ink,2.8,true)
 
 func expressions() -> void:
 	swatches("skin",Portrait.SKIN,482,"肤色")
@@ -326,9 +357,8 @@ func _draw() -> void:
 	elif tab == 1:
 		swatches("iris",Portrait.EYES,408,"瞳色")
 		button("original","原版眼睛",Rect2(745,408,119,37),false,15)
-		adjust("size","大小",389)
-		adjust("gap","间距",552)
-		adjust("tilt","角度",715)
+		adjust("size","大小",433)
+		adjust("gap","间距",667)
 	elif tab == 3:
 		for i in 3:
 			button("group/"+str(i),ACCESSORIES[i],Rect2(389+i*162,143,151,39),i == accessory,16)

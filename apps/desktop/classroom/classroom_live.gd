@@ -108,7 +108,10 @@ func setup_label(study,args) -> void:
 		feed.restore(projects.settings)
 		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",false) == true
 		controls.feed = feed
-		controls.setup(study.root,label.get_theme_font("font"))
+		var tab = projects.settings.get_value("classroom","settings_tab",0)
+		controls.tab = tab if tab is int and tab in [0,1,2] else 0
+		controls.agent = projects.settings.get_value("classroom","agent_tab",false) == true
+		controls.setup(study,label.get_theme_font("font"))
 		controls.action.connect(control_action.bind(study))
 	study.root.title = Ui.text("AI 一小")
 	label.attach(study.root)
@@ -190,6 +193,21 @@ func control_action(key: String,study) -> void:
 				change_source(study,feed.source,list)
 			else:
 				controls.folder_index = (controls.folder_index+1)%list.size()
+		return
+	if key.begins_with("tab/"):
+		controls.tab = int(key.get_slice("/",1))
+		if not projects.save_preference("settings_tab",controls.tab):
+			save_warning()
+		return
+	if key.begins_with("scope/"):
+		controls.agent = key == "scope/1"
+		if not projects.save_preference("agent_tab",controls.agent):
+			save_warning()
+		return
+	if key.begins_with("cut/"):
+		var selected: Dictionary = projects.selected()
+		if not selected.is_empty() and not projects.set_blouse(selected.projectId,key == "cut/1",default_blue):
+			save_warning()
 		return
 	if key.begins_with("uniform/"):
 		var selected: Dictionary = projects.selected()
@@ -484,6 +502,8 @@ func seat_at(study, pos: Vector2) -> int:
 func edit_portrait(study, index: int) -> void:
 	if not projects or index < 0 or index >= visible_rows.size() or not slide_targets.is_empty() or audit:
 		return
+	controls.tab = 2
+	controls.agent = true
 	open_editor(study,visible_rows[index])
 
 func close_settings() -> void:

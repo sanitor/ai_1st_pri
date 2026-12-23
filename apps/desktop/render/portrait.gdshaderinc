@@ -10,7 +10,6 @@ uniform int eyebrow = 0;
 uniform int smile = 0;
 uniform int cheeks = 0;
 uniform vec3 iris = vec3(.27,.135,.07);
-uniform float eye_tilt = 0.;
 
 float ink_mask(float d, float aa) {
 	return 1.-smoothstep(-aa,aa,d);
@@ -29,7 +28,6 @@ vec3 draw_face(vec3 c, vec2 p, float aa) {
 	}
 	if (eyes_kind != 0) {
 		vec2 e = (q-vec2(eye_spacing,4.705))/eye_scale;
-		e.y -= e.x*eye_tilt;
 		float lid = max(eyelid,.09);
 		e.y /= lid;
 		vec2 radius = vec2(.137,.164);
@@ -43,14 +41,16 @@ vec3 draw_face(vec3 c, vec2 p, float aa) {
 		if (eyes_kind == 6) {
 			d = length(vec2(max(abs(e.x)-.104,0.),e.y))-.049;
 		}
-		vec3 eye = iris*(.96-.95*e.y);
+		// Keep the pupil legible when skin and iris have similar luminance.
+		float contrast = 1.-smoothstep(.4,.7,skin_ink.r);
+		vec3 eye = iris*(.96-.95*e.y)*(1.-.55*contrast);
 		if (eyes_kind == 4) {
 			vec2 star = abs(e-vec2(-.035,.037));
 			float sparkle = sqrt(star.x)+sqrt(star.y);
 			eye = mix(eye,vec3(1.,.94,.76),ink_mask((sparkle-.303)*.35,aa));
 			eye = mix(eye,vec3(.99,.86,.69),ink_mask(length(e-vec2(.066,-.06))-.025,aa));
 		}
-		if (eyes_kind == 1 || eyes_kind == 3) {
+		if (eyes_kind == 1 || eyes_kind == 3 || (eyes_kind == 2 && contrast > .5)) {
 			eye += .55*ink_mask(length(e-vec2(-.034,.046))-.029,aa);
 		}
 		c = mix(c,eye,ink_mask(d,aa));

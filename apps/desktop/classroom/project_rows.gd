@@ -80,7 +80,7 @@ const PALETTES := [["9c8b29","4490c6","c15c45","354e83","459680","e4aa40","9974a
 	["955c36","5582aa","344264","687949"],["714429","e9cf9c"]]
 const PARTS := ["上衣","裤子","鞋子"]
 const CHOICES := [["橄榄绿","浅蓝","砖红","海军蓝","松绿","姜黄","丁香紫"],
-	["卡其","牛仔蓝","藏青","苔绿"],["棕皮鞋","帆布鞋"]]
+	["卡其","牛仔蓝","藏青","苔绿"],["棕色","米白"]]
 var selected_id := ""
 
 # Draw once per new scope, including off-page students. Sparse old choices
@@ -96,6 +96,7 @@ func initialize_styles(rows: Array) -> bool:
 			for palette in PALETTES:
 				colors.append(rng.randi_range(0,palette.size()-1))
 			settings.set_value("uniforms",project,colors)
+			settings.set_value("projects",project,rng.randi_range(0,1) == 1)
 			changed = true
 		var id: String = seat.id
 		if not settings.has_section_key("seats",id) and not settings.has_section_key("portraits",id) and not settings.has_section_key("initial_portraits",id):
@@ -113,23 +114,38 @@ func outfit(project_id: String, default_blue: bool) -> Array:
 				result[i] = saved[i]
 	return result
 
+# Old color-only uniforms selected a collar implicitly. Freeze that choice
+# before the first color edit. The existing project boolean now owns the cut.
+func blouse(project_id: String, default_blue: bool) -> bool:
+	var saved = settings.get_value("projects",project_id,0)
+	if saved is bool:
+		return saved
+	return outfit(project_id,default_blue)[0] in [1,3,5,6]
+
+func set_blouse(project_id: String, enabled: bool, default_blue: bool) -> bool:
+	if not groups.has(project_id):
+		return false
+	settings.set_value("uniforms",project_id,outfit(project_id,default_blue))
+	settings.set_value("projects",project_id,enabled)
+	return path.is_empty() or settings.save(path) == OK
+
 func set_outfit(project_id: String, part: int, choice: int, default_blue: bool) -> bool:
 	if not groups.has(project_id) or part < 0 or part >= PALETTES.size() or choice < 0 or choice >= PALETTES[part].size():
 		return false
 	var colors := outfit(project_id,default_blue)
 	colors[part] = choice
-	settings.set_value("projects",project_id,colors[0] in [1,3,5,6])
+	settings.set_value("projects",project_id,blouse(project_id,default_blue))
 	settings.set_value("uniforms",project_id,colors)
 	return path.is_empty() or settings.save(path) == OK
 
 func appearance(seat: Dictionary, default_blue: bool) -> Array:
 	var person = settings.get_value("seats",seat.id,default_blue)
-	return [outfit(seat.projectId,default_blue)[0] in [1,3,5,6],person if person is bool else default_blue]
+	return [blouse(seat.projectId,default_blue),person if person is bool else default_blue]
 
 func change(seat: Dictionary, uniform: bool, default_blue: bool) -> bool:
 	var current := appearance(seat,default_blue)
 	if uniform:
-		return set_outfit(seat.projectId,0,int(not current[0]),default_blue)
+		return set_blouse(seat.projectId,not current[0],default_blue)
 	settings.set_value("seats",seat.id,not current[1])
 	return path.is_empty() or settings.save(path) == OK
 

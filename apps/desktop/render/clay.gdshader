@@ -143,6 +143,10 @@ void fragment() {
 		if (skin_ink.r > 0.) { base = skin_ink; }
 		else if (warm_skin) { base = vec3(.854,.536,.347); }
 	}
+	// The classic eyes are a separate sculpt, outside draw_face().
+	if (skin_ink.r > 0. && skin_ink.r < .7 && distance(base,vec3(83.,48.,29.)/255.) < .01) {
+		base *= mix(.33,1.,smoothstep(.4,.7,skin_ink.r));
+	}
 	if (shirt_color.r > 0.) {
 		if (seamless_shirt || distance(base,vec3(156.,139.,41.)/255.) < .01) {
 			base = shirt_color;
