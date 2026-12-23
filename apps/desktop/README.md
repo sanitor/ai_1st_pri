@@ -58,7 +58,7 @@ npm ci --ignore-scripts
 
 ### 先试交互
 
-在已经准备好 Godot 和模型的 Windows 工作区双击 [classroom-demo.cmd](classroom-demo.cmd)，或运行 `python run.py --classroom-demo --blue`。演示提供 9 个虚构项目、14 个成员。点第一排的木质桌牌展开，点具体成员循环切换写字、等待、完成、空闲和中断。右键点人物打开造型编辑。齿轮打开设置，旁边的 × 和 Ctrl + 右键都能退出程序。演示不读取真实会话，不定位终端，也不读写真实外观或设置。
+在已经准备好 Godot 和模型的 Windows 工作区双击 [classroom-demo.cmd](classroom-demo.cmd)，或运行 `python run.py --classroom-demo --blue`。演示提供 9 个虚构项目、14 个成员。点第一排的木质桌牌展开，点具体成员循环切换写字、等待、完成、空闲、中断和掉线。右键点人物打开造型编辑。齿轮打开设置，旁边的 × 和 Ctrl + 右键都能退出程序。演示不读取真实会话，不定位终端，也不读写真实外观或设置。
 
 ## README
 
@@ -66,7 +66,7 @@ npm ci --ignore-scripts
 
 ### M7.15 造型编辑
 
-在 `--projects` 和演示中，右键点击要编辑的同学。也可以在「设置 → 外观 → 成员造型」里切换项目、选择成员，再打开「学生造型」。按部位选择的操作参考了[任天堂介绍的 Mii 创建流程](https://www.nintendo.com/en-gb/Support/Troubleshooting/How-to-Create-a-Mii-on-Nintendo-Switch-1497985.html)，界面和人物使用本项目的造型。保留圆脸、无鼻设计和原有五种动作。
+在 `--projects` 和演示中，右键点击要编辑的同学。也可以在「设置 → 外观 → 成员造型」里切换项目、选择成员，再打开「学生造型」。按部位选择的操作参考了[任天堂介绍的 Mii 创建流程](https://www.nintendo.com/en-gb/Support/Troubleshooting/How-to-Create-a-Mii-on-Nintendo-Switch-1497985.html)，界面和人物使用本项目的造型。保留圆脸、无鼻设计和六种状态动作。
 
 | 页面 | 可选项目 |
 | --- | --- |
@@ -135,7 +135,7 @@ Windows 本地实验。准备下文的 Godot、Python 和减面依赖，确保 N
 .\.venv\Scripts\python.exe run.py --orca --blue
 ```
 
-左键点角色定位终端，悬停显示序号、状态、工作区和 Agent 类型，滚轮调整大小，常规模式右键退出。项目模式右键编辑造型，Ctrl + 右键退出。布局与翻页见上表。保留原座位的相对顺序，每个角色独立维护动作进度。工作中写字，等待或阻塞时托腮，未读完成举笔亮灯，已读完成或空闲时休息，中断时出现乱线气泡。无唯一连接时托腮并禁用跳转。普通 `--overlay` 仍只播放本地动作。
+左键点角色定位终端，悬停显示序号、状态、工作区和 Agent 类型，滚轮调整大小，常规模式右键退出。项目模式右键编辑造型，Ctrl + 右键退出。布局与翻页见上表。保留原座位的相对顺序，每个角色独立维护动作进度。工作中写字，等待确认时抬头冒问号，未读完成举笔亮灯，已读完成或空闲时托腮，中断时出现乱线气泡。终端未连接或整个来源掉线时，[同学趴桌侧睡](../../docs/screenshots/states/sleep-desktop.webp)，鼻泡随呼吸起伏，跳转暂停。恢复连接后按最新状态继续。普通 `--overlay` 仍只播放本地动作。
 
 [实时控制器](classroom/classroom_live.gd)通过[后台轮询](classroom/session_feed.gd)调用[插件宿主](sources/host.cjs)，由 [Orca 插件](sources/orca/index.cjs)复用[快照与定位](sources/orca/client.cjs)，不启动 HTTP 服务。完成后间隔 2.5 秒刷新，读取失败时保留角色、显示离线、禁止跳转并在 5 秒后重试。不保存会话正文，不向 Godot 传递终端句柄。只有在项目视图手动打开摘录时才传递简短文本。仅左键触发定位，执行前重新解析原座位。新旧回执均检查导航结果和返回的标识，失败后最多重新解析并再试一次。
 
@@ -152,7 +152,7 @@ node --test tests/orca_bridge.test.cjs ../../experiments/orca_live/test.cjs
 .\.venv\Scripts\python.exe run.py --orca-check --blue
 ```
 
-[五种动作回放图](../../docs/screenshots/classroom/orca-replay.png)来自模拟数据。回放检查顺序变化、翻页、离线、无连接、空列表和点击目标，不调用 Orca。[隔离联调](tests/orca_integration.gd)通过 Godot 窗口输入信号发起点击，使用后台线程、Node 子进程和实际的座位解析及回执校验函数。[模拟终端](tests/orca_fixture.cjs)替代所有 Orca 命令，不移动系统指针。点击时校验最近绘制的座位身份、尺寸和该像素的透明度。刷新中点击会保留原会话，重复点击不覆盖目标。原会话已失效时取消跳转。测试覆盖透明角落、无连接、排序变化、旧句柄重试、回执不符、同人数换人、离线和重连。真实跨应用点击和前台窗口恢复仍需实测。
+[多状态回放图](../../docs/screenshots/classroom/orca-replay.png)来自模拟数据。回放检查顺序变化、翻页、离线、无连接、空列表和点击目标，不调用 Orca。[隔离联调](tests/orca_integration.gd)通过 Godot 窗口输入信号发起点击，使用后台线程、Node 子进程和实际的座位解析及回执校验函数。[模拟终端](tests/orca_fixture.cjs)替代所有 Orca 命令，不移动系统指针。点击时校验最近绘制的座位身份、尺寸和该像素的透明度。刷新中点击会保留原会话，重复点击不覆盖目标。原会话已失效时取消跳转。测试覆盖透明角落、无连接、排序变化、旧句柄重试、回执不符、同人数换人、离线和重连。真实跨应用点击和前台窗口恢复仍需实测。
 
 `--orca-check` 只读真实快照，不切换终端。可加 `--orca-frames 1800` 延长到约一分钟。从首份快照到达时开始，记录首帧、P99、最慢帧及超过 50 ms 的帧数。LIVE 日志中 poll 属于 tick，draw 表示 frame_pre_draw 至 frame_post_draw，tail 包含窗口处理及后续等待。监测时间单位为毫秒。
 

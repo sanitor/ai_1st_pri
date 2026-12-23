@@ -8,6 +8,9 @@ var row_step := 0.
 var column := 0.
 var column_count := 1
 var is_error := false
+var asking := false
+static var question_mark := PackedVector2Array()
+var sleeping := false
 var phase := 0.
 var reveal := 0.
 
@@ -27,7 +30,19 @@ func update_smoothing() -> void:
 					break
 		get_viewport().msaa_2d = Viewport.MSAA_4X if any_visible else Viewport.MSAA_DISABLED
 
-func present(error: bool, cycle: float, amount: float) -> void:
+func breathe(anchor: Vector2, pixels: float, breath: float, amount: float) -> void:
+	sleeping = true
+	asking = false
+	is_error = false
+	visible = true
+	reveal = amount
+	position = anchor
+	scale = Vector2.ONE*maxf(.001,pixels*(.23+.27*breath)*amount/16.)
+	queue_redraw()
+
+func present(error: bool, cycle: float, amount: float, question := false) -> void:
+	sleeping = false
+	asking = question
 	is_error = error
 	phase = TAU*fposmod(cycle,1.)
 	reveal = amount
@@ -36,6 +51,8 @@ func present(error: bool, cycle: float, amount: float) -> void:
 	queue_redraw()
 
 func layout() -> void:
+	if sleeping:
+		return
 	var size := get_viewport_rect().size
 	size.x /= column_count
 	size.y = size.y-header-row_step*(row_count-1) if row_step else size.y/row_count
@@ -50,6 +67,14 @@ func layout() -> void:
 	position = center+Vector2(13,15)*unit*(1.-pop)
 
 func _draw() -> void:
+	if sleeping:
+		var center := Vector2(16.8,-1.8)
+		draw_circle(center,16.,Color("9bdef6bd"),true,-1,true)
+		draw_circle(center,16.,Color("538ba9"),false,1.45,true)
+		draw_arc(center,14.5,2.95,5.95,32,Color("e5faff"),1.6,true)
+		draw_arc(center,11.,3.69,4.52,12,Color.WHITE,3.,true)
+		draw_circle(center+Vector2(7,8),1.9,Color("efffff"),true,-1,true)
+		return
 	var contour := PackedVector2Array()
 	for i in 96:
 		var angle := TAU*i/96.
@@ -64,7 +89,17 @@ func _draw() -> void:
 	draw_colored_polygon(contour,Color("fff9e9"))
 	contour.append(contour[0])
 	draw_polyline(contour,Color("aa7145"),1.12,false)
-	if is_error:
+	if asking:
+		if question_mark.is_empty():
+			var curve := Curve2D.new()
+			curve.bake_interval = .5
+			curve.add_point(Vector2(-6,-5),Vector2.ZERO,Vector2(0,-8))
+			curve.add_point(Vector2(6,-5),Vector2(0,-8),Vector2(0,5))
+			curve.add_point(Vector2(0,4),Vector2(0,-5))
+			question_mark = curve.get_baked_points()
+		draw_polyline(question_mark,Color("276f78"),4.4)
+		draw_circle(Vector2(0,9),2.45,Color("276f78"),true,-1,true)
+	elif is_error:
 		scribble()
 	else:
 		bulb()

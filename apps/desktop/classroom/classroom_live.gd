@@ -683,7 +683,7 @@ func tick(study, dt: float) -> void:
 		var seat = visible_rows[hovered]
 		var status := "未连接"
 		if seat.linked:
-			status = {"write":"工作中","wait":"等待","error":"中断","done":"完成","idle":"空闲"}[seat.mode]
+			status = {"write":"工作中","wait":"等待","error":"中断","done":"完成","idle":"空闲","sleep":"已离线"}[seat.mode]
 		status = Ui.text(status)
 		if projects:
 			text = projects.hover_text(seat,status)
@@ -736,7 +736,9 @@ func tick(study, dt: float) -> void:
 		study.write_time = state[2]
 		study.raised_mode = state[3]
 		study.target_mode = {"write":study.Mode.WRITE,"idle":study.Mode.IDLE,"wait":study.Mode.WAIT,
-			"done":study.Mode.DONE,"error":study.Mode.ERROR}[seat.mode]
+			"done":study.Mode.DONE,"error":study.Mode.ERROR,"sleep":study.Mode.SLEEP}[seat.mode]
+		if not online or not seat.get("linked",true):
+			study.target_mode = study.Mode.SLEEP
 		var reveal: float = study.bubble.reveal if study.bubble.visible else 0.
 		study.advance(dt)
 		if reveal != (study.bubble.reveal if study.bubble.visible else 0.):

@@ -24,8 +24,8 @@ var current_lod := ""
 var lod_override := ""
 const LOD_FINE := "lod15000"
 const LOD_SMALL := "lod5000"
-enum Mode { WRITE, WAIT, DONE, IDLE, ERROR }
-const PREVIEWS := {"waiting": Mode.WAIT, "done": Mode.DONE, "idle": Mode.IDLE, "error": Mode.ERROR}
+enum Mode { WRITE, WAIT, DONE, IDLE, ERROR, SLEEP }
+const PREVIEWS := {"waiting": Mode.WAIT, "done": Mode.DONE, "idle": Mode.IDLE, "error": Mode.ERROR, "sleep": Mode.SLEEP}
 var face_material: ShaderMaterial
 var neck_material: ShaderMaterial
 var collar_material: ShaderMaterial
@@ -229,7 +229,7 @@ func start() -> void:
 	tip = pencil_apex()
 	if levels.size() > 1:
 		# Keep the fine cheek contact point across swaps, including paused poses.
-		prepare_wait()
+		prepare_idle()
 		resize_lod()
 		root.size_changed.connect(resize_lod)
 	if args.has("--ssao") or args.has("--no-ao"):
@@ -426,7 +426,7 @@ func extreme(part: MeshInstance3D, direction: Vector3) -> Vector3:
 			best = v
 	return best
 
-func prepare_wait() -> void:
+func prepare_idle() -> void:
 	if prepared:
 		return
 	lean = around(NECK,Basis(Vector3.BACK,.262)*Basis(Vector3.RIGHT,-.175))
@@ -504,13 +504,58 @@ func rest_pose(t: float) -> void:
 	var eye := lerpf(float(clay.get_shader_parameter("eyelid")),blink,shift)
 	apply_pose(arm,pencil,head,eye,release,reach,false)
 
+# Bend from the waist, then turn the skull on the neck joint.
+const WAIST := Vector3(0,2.12,-.24)
+const NOSE := Vector3(0,4.51,1.53)
+
+func sleep_pose(t: float) -> void:
+	write_pose(write_time)
+	var w := TAU*fposmod(t,PERIOD)/PERIOD
+	var breath := .5-.5*cos(w)
+	var release := smoothstep(0.,.43,blend)
+	var reach := smoothstep(.1,.68,blend)
+	var sink := smoothstep(.10,1.,blend)
+	var flat := Basis(Quaternion(SHAFT.normalized(),Vector3.LEFT))
+	var rest := Transform3D(flat,Vector3(.045,PAGE_BASE+.174,2.139)-flat*tip)
+	var pencil := blend_at(parts.pencil.transform,rest,tip,release)
+	pencil.origin.y += .12*sin(PI*release)
+	var palm := Basis(Vector3.UP,.58)*Basis(Vector3.RIGHT,.04)
+	var wrist := Vector3(-1.05,3.27,1.28)
+	var arm := blend_at(parts.shirt.transform,Transform3D(palm,wrist-palm*CUFF),CUFF,reach)
+	arm.origin.y += .11*sin(PI*reach)
+	# The neck base follows both shoulders. The skull can turn without
+	# translating away from the upper vertebra, even mid-transition.
+	var waist := Basis(Vector3.BACK,.087*sink)*Basis(Vector3.RIGHT,(.59-.019*breath)*sink)
+	var torso := around(WAIST,waist)
+	var nod := smoothstep(.09,.94,blend)
+	var side := smoothstep(.23,.95,blend)
+	var start: Basis = parts.head.transform.basis
+	var neck_bend := start.slerp(Basis.IDENTITY,.42).slerp(Basis(Vector3.RIGHT,-.14),nod)
+	var neck := torso*around(NECK,neck_bend)
+	var gaze := Basis(Vector3.RIGHT,-.585*nod)*Basis(Vector3.UP,.255*side)*Basis(Vector3.BACK,.49*side)
+	var chin := start.slerp(Basis.IDENTITY,nod)*gaze
+	var head := neck*around(Rig.SKULL_BASE,neck_bend.inverse()*chin)
+	var close := smoothstep(.24,.72,blend)
+	var blink := lerpf(float(clay.get_shader_parameter("eyelid")),.015,close)
+	face_material.set_shader_parameter("sleeping",close)
+	apply_pose(arm,pencil,head,blink,release,reach,false,Transform3D.IDENTITY,torso,neck)
+	if blend > .71:
+		var nose: Vector3 = parts.head.to_global(NOSE)
+		var anchor := camera.unproject_position(nose)
+		var unit := anchor.distance_to(camera.unproject_position(nose+camera.basis.x*parts.head.global_basis.x.length()))
+		bubble.breathe(anchor,unit,breath,smoothstep(.71,1.,blend))
+
 func pose(t: float) -> void:
-	if raised_mode in [Mode.DONE,Mode.ERROR] and blend > .32:
-		bubble.present(raised_mode == Mode.ERROR,t/PERIOD,smoothstep(.32,.86,blend))
-	else:
+	if raised_mode in [Mode.DONE,Mode.ERROR,Mode.WAIT] and blend > .32:
+		bubble.present(raised_mode == Mode.ERROR,t/PERIOD,smoothstep(.32,.86,blend),raised_mode == Mode.WAIT)
+	elif raised_mode != Mode.SLEEP or blend <= .71:
 		bubble.visible = false
+	face_material.set_shader_parameter("sleeping",0.)
 	face_material.set_shader_parameter("worry",0.)
-	if blend > 0. and raised_mode in [Mode.IDLE,Mode.ERROR]:
+	if blend > 0. and raised_mode == Mode.SLEEP:
+		sleep_pose(t)
+		return
+	if blend > 0. and raised_mode in [Mode.WAIT,Mode.ERROR]:
 		rest_pose(t)
 		return
 	if raised_mode == Mode.DONE and blend > 0.:
@@ -519,7 +564,7 @@ func pose(t: float) -> void:
 	if blend <= 0.:
 		write_pose(t)
 		return
-	prepare_wait()
+	prepare_idle()
 	var u := fposmod(t,PERIOD)/PERIOD
 	var w := TAU*u
 	var look := Basis(Vector3.UP,.108*sin(w))*Basis(Vector3.BACK,.059*sin(2.*w))
@@ -598,13 +643,17 @@ func write_pose(t: float) -> void:
 	var blink := 1.0-.93*exp(-pow((u-.869)/.015,2))
 	apply_pose(arm,arm,head,blink,lift)
 
-func apply_pose(arm: Transform3D, pencil: Transform3D, head: Transform3D, blink: float, lift: float, opening := 0., turn_palm := true, upper := Transform3D.IDENTITY) -> void:
+func apply_pose(arm: Transform3D, pencil: Transform3D, head: Transform3D, blink: float, lift: float, opening := 0., turn_palm := true,
+		upper := Transform3D.IDENTITY, torso := Transform3D.IDENTITY, bent_neck := Transform3D.IDENTITY) -> void:
 	var holding := arm == pencil
-	var neck := rig.drive(Rig.Joint.NECK,around(NECK,Basis.IDENTITY.slerp(head.basis,.58)))
+	if bent_neck == Transform3D.IDENTITY:
+		bent_neck = around(NECK,Basis.IDENTITY.slerp(head.basis,.58))
+	var neck := rig.drive(Rig.Joint.NECK,bent_neck)
 	head = rig.drive(Rig.Joint.HEAD,head)
 	neck_material.set_shader_parameter("skull",head)
 	for material in [neck_material,collar_material,shirt_material]:
 		material.set_shader_parameter("neck_pose",neck)
+		material.set_shader_parameter("torso_pose",torso)
 	shirt_material.set_shader_parameter("upper_arm",rig.drive(Rig.Joint.UPPER,upper))
 	arm = rig.drive(Rig.Joint.FOREARM,arm)
 	var spread := smoothstep(.0,.78,opening)
@@ -703,9 +752,10 @@ func check_motion() -> void:
 	assert(start.x-finish.x > .65 and absf(start.z-finish.z) < .01)
 	assert(returned.distance_to(start) < .02)
 	print("Writer left to right: ",start," -> ",finish," return=",returned)
-	check_wait()
+	check_idle()
 	check_done()
 	check_rest()
+	check_sleep()
 	check_wardrobe()
 	check_neck()
 	if levels.size() > 1:
@@ -779,7 +829,7 @@ func check_neck() -> void:
 				if i == 0:
 					start = rim
 				motion = maxf(motion,rim.distance_to(start))
-				if mode == Mode.WAIT:
+				if mode == Mode.IDLE:
 					assert((parts.grip.transform*palm_pad).distance_to(head*cheek) < .001)
 			assert(motion > .005)
 	assert(max_drift < .0001)
@@ -850,8 +900,9 @@ func check_wrist() -> float:
 	var thumb := Basis(swing).transposed()*local.basis.x
 	return atan2(thumb.y,thumb.x)
 
-func check_wait() -> void:
-	target_mode = Mode.WAIT
+func check_idle() -> void:
+	raised_mode = Mode.IDLE
+	target_mode = Mode.IDLE
 	blend = 1.
 	pose(0.)
 	var first: Transform3D = parts.head.transform
@@ -882,7 +933,7 @@ func check_wait() -> void:
 		pose(phase)
 		var original: Transform3D = parts.pencil.transform
 		for direction in 2:
-			toggle_mode(Mode.WAIT)
+			toggle_mode(Mode.IDLE)
 			var last_roll := check_wrist()
 			for frame in 29:
 				var last: Vector3 = parts.grip.transform*palm_pad
@@ -895,7 +946,7 @@ func check_wait() -> void:
 			assert(blend == (1. if direction == 0 else 0.))
 			assert(absf(last_roll-forearm_roll*blend) < .001)
 		assert(original.is_equal_approx(parts.pencil.transform))
-	print("PASS 144 waiting poses, cheek contact, pencil rest and 232 wrist samples")
+	print("PASS 144 idle poses, cheek contact, pencil rest and 232 wrist samples")
 
 func check_raised_arm() -> void:
 	check_wrist()
@@ -930,11 +981,11 @@ func check_done() -> void:
 		pose(frame/30.)
 		check_raised_arm()
 		check_bubble(false)
-	toggle_mode(Mode.WAIT)
+	toggle_mode(Mode.IDLE)
 	for frame in 60:
 		advance(1./30.)
-	assert(blend == 1. and raised_mode == Mode.WAIT and not bubble.visible)
-	print("PASS 144 completion poses, 232 transition samples and switch to waiting")
+	assert(blend == 1. and raised_mode == Mode.IDLE and not bubble.visible)
+	print("PASS 144 completion poses, 232 transition samples and switch to idle")
 
 func check_bubble(error: bool) -> void:
 	assert(bubble.visible and bubble.is_error == error)
@@ -943,9 +994,9 @@ func check_bubble(error: bool) -> void:
 		assert(bounds.has_point(bubble.transform*corner))
 
 func check_rest() -> void:
-	toggle_mode(Mode.WAIT)
+	toggle_mode(Mode.IDLE)
 	advance(1.)
-	for mode in [Mode.IDLE,Mode.ERROR]:
+	for mode in [Mode.WAIT,Mode.ERROR]:
 		for time in [0.,1.9,3.8,4.25]:
 			phase = time
 			pose(time)
@@ -956,7 +1007,7 @@ func check_rest() -> void:
 					advance(1./30.)
 					check_wrist()
 					assert((parts.pencil.transform*tip).y >= PAGE_BASE)
-					assert(bubble.visible == (mode == Mode.ERROR and blend > .32))
+					assert(bubble.visible == (blend > .32))
 				assert(blend == (1. if direction == 0 else 0.))
 			assert(parts.grip.transform.is_equal_approx(original))
 			assert(parts.pencil.transform.is_equal_approx(original))
@@ -976,15 +1027,56 @@ func check_rest() -> void:
 			assert(is_equal_approx(parts.grip.get_blend_shape_value(0),1.))
 			assert(parts.grip.transform.basis.y.y > .98)
 			var facing: Vector3 = parts.head.transform.basis.z
-			assert(facing.y > .08 if mode == Mode.IDLE else facing.y < -.25)
+			assert(facing.y > .08 if mode == Mode.WAIT else facing.y < -.25)
 			yaw_range.x = minf(yaw_range.x,facing.x)
 			yaw_range.y = maxf(yaw_range.y,facing.x)
-		assert(yaw_range.y-yaw_range.x > (.5 if mode == Mode.IDLE else .25))
+		assert(yaw_range.y-yaw_range.x > (.5 if mode == Mode.WAIT else .25))
 		pose(PERIOD)
 		assert(parts.head.transform.is_equal_approx(first))
 		toggle_mode(mode)
 		advance(1.)
-	print("PASS idle and error: 288 poses, 464 transitions, pencil rest and loop closure")
+	print("PASS waiting and error: 288 poses, 464 transitions, pencil rest and loop closure")
+
+func check_sleep_neck() -> void:
+	var torso: Transform3D = shirt_material.get_shader_parameter("torso_pose")
+	var neck := rig.get_bone_global_pose(Rig.Joint.NECK).origin
+	var skull := rig.get_bone_global_pose(Rig.Joint.HEAD).origin
+	assert(neck.distance_to(torso*NECK) < .0001)
+	assert(absf(neck.distance_to(skull)-NECK.distance_to(Rig.SKULL_BASE)) < .0001)
+	assert(skull.distance_to(parts.head.transform*Rig.SKULL_BASE) < .0001)
+
+func check_sleep() -> void:
+	target_mode = Mode.SLEEP
+	for frame in 30:
+		advance(1./30.)
+		check_wrist()
+		check_sleep_neck()
+		assert((parts.pencil.transform*tip).y >= PAGE_BASE)
+	assert(raised_mode == Mode.SLEEP and blend == 1.)
+	pose(0.)
+	var first: Transform3D = parts.head.transform
+	var small: float = bubble.scale.x
+	var pencil: Transform3D = parts.pencil.transform
+	for i in 144:
+		pose(i/30.)
+		check_sleep_neck()
+		assert(bubble.visible and bubble.sleeping)
+		assert(parts.pencil.transform.is_equal_approx(pencil))
+		assert(parts.head.transform == parts.hair.transform)
+		assert(bubble.position.distance_to(camera.unproject_position(parts.head.to_global(NOSE))) < .01)
+		assert(face_material.get_shader_parameter("sleeping") == 1.)
+		if i == 72:
+			assert(bubble.scale.x > 1.8*small)
+			assert((parts.head.transform*NOSE).y > (first*NOSE).y)
+	pose(PERIOD)
+	assert(parts.head.transform.is_equal_approx(first))
+	assert(is_equal_approx(small,bubble.scale.x))
+	target_mode = Mode.WRITE
+	for frame in 30:
+		advance(1./30.)
+		check_sleep_neck()
+	assert(not bubble.visible and face_material.get_shader_parameter("sleeping") == 0.)
+	print("PASS sleep: closed eyes, head tracking, breath cycle and wake-up")
 
 func _process(dt: float) -> bool:
 	if playing:
@@ -1038,6 +1130,8 @@ func handle(event: InputEvent) -> void:
 			toggle_mode(Mode.DONE)
 		elif event.keycode == KEY_I:
 			toggle_mode(Mode.IDLE)
+		elif event.keycode == KEY_S:
+			toggle_mode(Mode.SLEEP)
 		elif event.keycode == KEY_E:
 			toggle_mode(Mode.ERROR)
 		elif event.keycode == KEY_C:

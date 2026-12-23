@@ -86,7 +86,7 @@ sequenceDiagram
 | [本地 Codex](../apps/desktop/sources/codex/) | 本地 SQLite 会话索引 | 打开桌面线程，缺少协议处理程序时复制恢复命令 |
 
 - **身份与分组**由 `projectId` 和 `id` 决定，显示用的 `projectName`、`workspace`、`agent` 可以重名。共享适配器用来源和稳定标识派生键，Orca 保留旧键以兼容已有造型。
-- **动作与交互**分别由 `mode` 和 `linked`、`attention`、`canFocus` 表达。写字、托腮、举笔、发呆、出错对应 `write / wait / done / idle / error`。有已读信息时区分未读完成和已读空闲。能显示状态的会话不一定能精确跳转。
+- **动作与交互**分别由 `mode` 和 `linked`、`attention`、`canFocus` 表达。写字、抬头冒问号、举笔、托腮、出错对应 `write / wait / done / idle / error`。有已读信息时区分未读完成和已读空闲。来源断开或单个座位未连接时，渲染层覆盖为趴桌睡眠，保留上次任务状态。能显示状态的会话不一定能精确跳转。
 - **摘录**默认关闭。开启后，[摘录提取器](../apps/desktop/sources/seat_summary.cjs)优先选最近回复，缺失时回退到任务摘要。关闭后清除显示内容，回复正文不写入偏好文件。
 
 ### 从座位到点击

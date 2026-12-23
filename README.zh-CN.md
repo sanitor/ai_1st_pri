@@ -67,13 +67,13 @@
 
 也在收集 Claude Code、Cursor、Gemini CLI 和 OpenCode 的需求。这些是候选方向，尚未排期。[告诉我们你用什么系统和应用，最想看到哪种状态。](https://github.com/sanitor/ai_1st_pri/issues/new)
 
-## 一眼看懂五种状态
+## 一眼看懂六种状态
 
-| 工作中 | 等你确认 | 完成未读 | 空闲 | 中断或失败 |
-| :---: | :---: | :---: | :---: | :---: |
-| ![低头写字](docs/screenshots/states/desktop.webp) | ![停笔托腮](docs/screenshots/states/waiting-desktop.webp) | ![举笔亮灯](docs/screenshots/states/done-desktop.webp) | ![左右张望](docs/screenshots/states/idle-desktop.webp) | ![冒出乱线气泡](docs/screenshots/states/error-desktop.webp) |
+| 工作中 | 等你确认 | 完成未读 | 空闲 | 中断或失败 | 掉线 |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ![低头写字](docs/screenshots/states/desktop.webp) | ![抬头冒问号](docs/screenshots/states/waiting-desktop.webp) | ![举笔亮灯](docs/screenshots/states/done-desktop.webp) | ![停笔托腮](docs/screenshots/states/idle-desktop.webp) | ![冒出乱线气泡](docs/screenshots/states/error-desktop.webp) | ![趴桌侧睡，鼻泡随呼吸起伏](docs/screenshots/states/sleep-desktop.webp) |
 
-![编辑器旁有五位小学生。Atlas 停笔托腮，悬停就看见它在问距离单位。点击 Kite 桌牌，三位同学收起后再展开。](docs/screenshots/hero.webp)
+![编辑器旁有五位小学生。Atlas 抬头冒问号，悬停就看见它在问距离单位。点击 Kite 桌牌，三位同学收起后再展开。](docs/screenshots/hero.webp)
 
 - **悬停看问题。** 气泡显示状态、Agent、工作区和待关注人数。打开「悬停任务摘录」，还可查看来源提供的问题或最近回复。气泡会随内容增高，缩小小人时气泡和桌牌文字仍保持原有字号。
 - **点击回会话。** 点小人可唤起对应的桌面应用，尝试定位会话。点木质桌牌向左展开同项目成员，再点一次收起。

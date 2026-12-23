@@ -46,7 +46,7 @@ func run(study, live, path: String) -> void:
 		await RenderingServer.frame_post_draw
 	for i in live.page_size:
 		var mode = seats[i].mode
-		assert(live.bubbles[i].visible == (mode in ["done","error"]))
+		assert(live.bubbles[i].visible == (mode in ["done","error","wait"]))
 		if live.bubbles[i].visible:
 			assert(live.bubbles[i].is_error == (mode == "error"))
 			if expanded:
@@ -61,9 +61,18 @@ func run(study, live, path: String) -> void:
 	live.accept(study,seats)
 	assert(live.poses == saved and live.visible_rows[0].id == "0")
 	live.online = false
+	for frame in 60:
+		live.tick(study,1./30.)
+		await RenderingServer.frame_post_draw
+	for i in live.page_size:
+		assert(live.bubbles[i].visible and live.bubbles[i].sleeping)
 	live.click(study,event)
 	assert(live.feed.pending_focus.is_empty())
 	live.online = true
+	for frame in 60:
+		live.tick(study,1./30.)
+		await RenderingServer.frame_post_draw
+	assert(not live.bubbles[0].visible)
 	event.button_index = MOUSE_BUTTON_MIDDLE
 	if expanded:
 		event.ctrl_pressed = true
@@ -83,8 +92,12 @@ func run(study, live, path: String) -> void:
 			if not live.visible_rows.back().linked: break
 			live.click(study,event)
 		assert(study.root.size.x == first_width and study.overlay.columns == 1)
-	live.tick(study,1./30.)
+	for frame in 31:
+		live.tick(study,1./30.)
 	await RenderingServer.frame_post_draw
+	assert(live.online and not live.visible_rows.back().linked)
+	var lost = live.bubbles[live.visible_rows.size()-1]
+	assert(lost.visible and lost.sleeping)
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.position = Vector2(study.root.size.x*.5,(live.visible_rows.size()-1)*study.overlay.row_step+study.overlay.seat_height*.32)
 	live.click(study,event)

@@ -3,6 +3,7 @@ uniform vec3 skin_ink = vec3(0.);
 uniform bool portrait = false;
 uniform vec3 hair_ink = vec3(0.);
 uniform int haircut = 0;
+uniform float sleeping = 0.;
 uniform int eyes_kind = 0;
 uniform float eye_scale = 1.;
 uniform float eye_spacing = .514;
@@ -26,7 +27,7 @@ vec3 draw_face(vec3 c, vec2 p, float aa) {
 		float specks = min(length(cheek),min(length(cheek-vec2(.105,.041)),length(cheek-vec2(-.106,.046))));
 		c = mix(c,vec3(.62,.29,.137),.84*ink_mask(specks-.032,aa));
 	}
-	if (eyes_kind != 0) {
+	if (eyes_kind != 0 && sleeping < .95) {
 		vec2 e = (q-vec2(eye_spacing,4.705))/eye_scale;
 		float lid = max(eyelid,.09);
 		e.y /= lid;

@@ -107,7 +107,7 @@ def main():
     actions.add_argument("--check", action="store_true", help="check motion and render a temporary sheet")
     actions.add_argument("--export-wardrobe", dest="export", action="store_const", const="blue",
                          help="render matched green and blue motion previews")
-    for mode in ("waiting", "done", "idle", "error"):
+    for mode in ("waiting", "done", "idle", "error", "sleep"):
         actions.add_argument(f"--{mode}", dest="pose", action="store_const", const=mode,
                              help=f"start in {mode} pose ({mode[0].upper()} toggles)")
         actions.add_argument(f"--export-{mode}", dest="export", action="store_const", const=mode,
@@ -268,12 +268,14 @@ def main():
                 sys.exit("Godot check failed")
             if "--check" in flags and "PASS 144 poses" not in result.stdout:
                 sys.exit("Motion test did not finish")
-            if "--check" in flags and "PASS 144 waiting poses" not in result.stdout:
-                sys.exit("Waiting test did not finish")
+            if "--check" in flags and "PASS 144 idle poses" not in result.stdout:
+                sys.exit("Idle test did not finish")
             if "--check" in flags and "PASS 144 completion poses" not in result.stdout:
                 sys.exit("Completion test did not finish")
-            if "--check" in flags and "PASS idle and error" not in result.stdout:
+            if "--check" in flags and "PASS waiting and error" not in result.stdout:
                 sys.exit("Rest pose tests did not finish")
+            if "--check" in flags and "PASS sleep:" not in result.stdout:
+                sys.exit("Sleep test did not finish")
             if "--check" in flags and "PASS wardrobe" not in result.stdout:
                 sys.exit("Wardrobe tests did not finish")
             if "--check" in flags and "PASS neck" not in result.stdout:

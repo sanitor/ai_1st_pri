@@ -18,6 +18,7 @@ uniform bool silhouette = false;
 uniform bool seamless_shirt = false;
 uniform bool neck_skin = false;
 uniform bool neckline = false;
+uniform mat4 torso_pose = mat4(1.);
 uniform mat4 neck_pose = mat4(1.);
 uniform mat4 skull = mat4(1.);
 varying vec2 neck_weights;
@@ -34,6 +35,7 @@ uniform bool paper = false;
 uniform float palm_open = 0.;
 uniform vec3 tip;
 uniform float raise = 0.;
+varying float torso_weight;
 varying vec3 coord;
 void vertex() {
 	coord = VERTEX;
@@ -80,7 +82,15 @@ void vertex() {
 	} else if (seamless_shirt) {
 		neck_weights.x = .55*smoothstep(3.24,3.96,coord.y)*(1.-smoothstep(.52,1.22,abs(coord.x)));
 	}
-	vec4 dressed = mix(vec4(coord,1.),neck_pose*vec4(coord,1.),neck_weights.x);
+	torso_weight = 0.;
+	if (neck_skin || neckline) {
+		torso_weight = 1.;
+	} else if (seamless_shirt) {
+		// Keep the planted elbows in place while the upper back bends.
+		torso_weight = smoothstep(2.27,3.73,coord.y)*(1.-smoothstep(.18,.78,coord.z)*smoothstep(.7,1.,abs(coord.x)));
+	}
+	vec4 torso = mix(vec4(coord,1.),torso_pose*vec4(coord,1.),torso_weight);
+	vec4 dressed = mix(torso,neck_pose*vec4(coord,1.),neck_weights.x);
 	if (neck_skin || neckline) {
 		VERTEX = mix(dressed,skull*vec4(coord,1.),neck_weights.y).xyz;
 	}
@@ -122,7 +132,8 @@ void fragment() {
 	}
 	vec3 normal = baked.rgb*2.-1.;
 	if (portrait) { normal = crown_normal(jaw_normal(normal,coord),coord); }
-	vec3 dressed_normal = mix(normal,mat3(neck_pose)*normal,neck_weights.x);
+	vec3 back_normal = mix(normal,mat3(torso_pose)*normal,torso_weight);
+	vec3 dressed_normal = mix(back_normal,mat3(neck_pose)*normal,neck_weights.x);
 	if (neck_skin || neckline) {
 		normal = mix(dressed_normal,mat3(skull)*normal,neck_weights.y);
 	}
@@ -206,6 +217,11 @@ void fragment() {
 	float face_aa = max(.003,.55*length(fwidth(coord.xy)));
 	if (portrait && coord.z > .32 && COLOR.g > .52) {
 		pigment = draw_face(pigment,coord.xy,face_aa);
+	}
+	if (sleeping > 0. && coord.z > .32 && COLOR.g > .52) {
+		vec2 e = vec2(abs(coord.x)-eye_spacing,coord.y-4.705);
+		float lid = length(vec2(max(abs(e.x)-.148,0.),e.y+.032-2.05*e.x*e.x))-.033;
+		pigment = mix(pigment,vec3(.19,.09,.065),smoothstep(.5,1.,sleeping)*ink_mask(lid,face_aa));
 	}
 	float grain = fract(sin(dot(coord.xy*123.+coord.z,vec2(12.98,78.23)))*43758.54);
 	pigment += (grain-.5)*.017;

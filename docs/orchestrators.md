@@ -57,7 +57,7 @@ Apple Silicon 验证覆盖 Orca 真实轮询和窗口前置、T3 Code 0.1.17 的
 | Cowork 状态 | 拟用动作 |
 | --- | --- |
 | In progress | 写作业 |
-| Needs your input | 托腮等待 |
+| Needs your input | 抬头冒问号 |
 | Completed | 举笔亮灯 |
 | Failed | 烦恼 |
 

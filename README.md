@@ -69,9 +69,9 @@ We’re also collecting requests for Claude Code, Cursor, Gemini CLI and OpenCod
 
 ## Read the room
 
-| Working | Waiting for you | Unread result | Idle | Interrupted |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Writing](docs/screenshots/states/desktop.webp) | ![Resting a cheek on a hand](docs/screenshots/states/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](docs/screenshots/states/done-desktop.webp) | ![Looking around](docs/screenshots/states/idle-desktop.webp) | ![A tangled scribble appears](docs/screenshots/states/error-desktop.webp) |
+| Working | Waiting for you | Unread result | Idle | Interrupted | Offline |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ![Writing](docs/screenshots/states/desktop.webp) | ![Looking up with a question mark](docs/screenshots/states/waiting-desktop.webp) | ![Holding up a pencil with a light bulb](docs/screenshots/states/done-desktop.webp) | ![Resting a cheek on a hand](docs/screenshots/states/idle-desktop.webp) | ![A tangled scribble appears](docs/screenshots/states/error-desktop.webp) | ![Sleeping with a gently expanding nose bubble](docs/screenshots/states/sleep-desktop.webp) |
 
 ![Five animated students beside a code editor. Atlas pauses to ask about units. Hovering reveals the question, then the Kite team folds and expands.](docs/screenshots/hero.webp)
 

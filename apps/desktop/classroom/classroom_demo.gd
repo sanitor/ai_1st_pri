@@ -3,13 +3,14 @@ extends RefCounted
 const Ui := preload("res://classroom/language.gd")
 
 # Exercise the production project view without Node, local sessions or saved settings.
-const MODES := ["write","wait","done","idle","error"]
+const MODES := ["write","wait","done","idle","error","sleep"]
 const EXCERPTS := [
 	"正在给绘本的最后一页添加插画。",
 	"封面已经画好了。接下来选蓝色还是绿色？",
 	"完成了新书架和阅读角。测试通过，尚未检查小屏幕。",
 	"整理好了今天的阅读清单。",
 	"插画没有导出成功。请先检查画布尺寸。",
+	"",
 ]
 const PROJECTS := ["小课堂","书架","纸飞机","绘本","手工课","植物园","天文台","音乐室","实验室"]
 var seats := []
@@ -75,7 +76,7 @@ func check(study,live) -> void:
 	live.control_action("summaries",study)
 	assert(not live.visible_rows[0].has("reply") and not live.feed.worker.is_started())
 	await check_editor(study,live,press)
-	print("PASS offline classroom: expansion, five states, local excerpts, no preferences or terminal calls")
+	print("PASS offline classroom: expansion, six states, local excerpts, no preferences or terminal calls")
 	study.quit()
 
 # Exercise the production Metal readback without moving the desktop cursor.
@@ -223,6 +224,24 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 	study.overlay.zoom(3)
 	await settle()
 	assert(study.classmates[0][0].head.get_node("Frames").visible)
+	# Force a dropped source with mixed headwear, then recover the same seats.
+	live.online = false
+	for i in 60:
+		live.tick(study,1./30.)
+	for i in 5:
+		live.poses[live.visible_rows[i].id][0] = study.PERIOD*.5
+	live.tick(study,0.)
+	await RenderingServer.frame_post_draw
+	for i in 5:
+		var nap = live.bubbles[i]
+		assert(nap.visible and nap.sleeping)
+		assert((nap.transform*Vector2(32.3,-4.5)).x < study.root.size.x)
+	if args.has("--portrait-save"):
+		var folder: String = args[args.find("--portrait-save")+1]
+		var row := Rect2i(0,0,study.root.size.x,study.overlay.header+study.overlay.seat_height)
+		var shot := study.root.get_texture().get_image() as Image
+		assert(shot.get_region(row).save_png(folder.path_join("sleep-class.png")) == OK)
+	live.online = true
 	print("PASS portrait editor: independent shape, expression, accessories, save and cancel")
 
 func review_fit(editor,folder: String) -> void:
