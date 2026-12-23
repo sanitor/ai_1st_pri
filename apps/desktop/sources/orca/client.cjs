@@ -63,7 +63,7 @@ function combine(worktrees,terminals,describe){
         (status==='completed'&&!!w.unread)}
       const key=w.repoId?['repoId',w.repoId]:w.repo?['repo',w.repo]:['worktree',w.worktreeId]
       const projectId=createHash('sha256').update(JSON.stringify(key)).digest('hex')
-      const row={view,handle,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'}
+      const row={view,handle,tabId:matches[0]?.tabId,leafId:matches[0]?.leafId,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'}
       // Excerpts stay outside the HTTP view and are opt-in for the desktop bridge.
       if(describe&&handle)Object.assign(row,describe(a))
       rows.set(id,row)
@@ -75,7 +75,31 @@ async function snapshot(run=orca,describe){
   const [w,t]=await Promise.all([run('worktree','ps'),run('terminal','list')])
   return combine(w.worktrees,t.terminals,describe)
 }
-async function focus(id,load=snapshot,run=orca){
+// A switch receipt describes the requested terminal. Restoring the window can
+// still leave a different tab or split selected in the same worktree.
+function selected(node,row){
+  if(!node||typeof node!=='object')return false
+  if(node.type==='group'){
+    return node.activeTabId===row.tabId&&node.tabs?.some(tab=>
+      tab.tabId===row.tabId&&tab.activeLeafId===row.leafId)
+  }
+  return Object.values(node).some(child=>selected(child,row))
+}
+
+async function verifySelection(row,run=orca){
+  const [{visualLayouts},{worktrees}]=await Promise.all([
+    run('terminal','list','--worktree','id:'+row.worktreeId,'--include-visual-layouts'),
+    run('worktree','ps')
+  ])
+  const worktree=worktrees.find(w=>w.worktreeId===row.worktreeId)
+  if(!worktree||worktree.isActive===false||worktree.isArchived)return false
+  // Older CLI responses only support receipt validation.
+  if(visualLayouts===undefined)return true
+  const layout=visualLayouts.find(item=>item.worktreeId===row.worktreeId)
+  return selected(layout?.root,row)
+}
+
+async function focus(id,load=snapshot,run=orca,confirm){
   for(let attempt=0;attempt<2;attempt++){
     const row=(await load()).get(id)
     if(!row?.handle)return false
@@ -84,9 +108,12 @@ async function focus(id,load=snapshot,run=orca){
       const target=Object.hasOwn(receipt,'focus')?receipt.focus:receipt
       if(target?.navigated===true&&
         (!Object.hasOwn(target,'handle')||target.handle===row.handle)&&
-        (!Object.hasOwn(target,'worktreeId')||target.worktreeId===row.worktreeId))return true
+        (!Object.hasOwn(target,'worktreeId')||target.worktreeId===row.worktreeId)&&
+        (!Object.hasOwn(target,'tabId')||target.tabId===row.tabId)&&
+        (!Object.hasOwn(target,'leafId')||target.leafId===row.leafId)&&
+        (!confirm||await confirm(row)))return true
     }catch{ /* Resolve the pane again after a stale handle. */ }
   }
   return false
 }
-module.exports={combine,focus,snapshot,windowsCli,execute,executeWith}
+module.exports={combine,focus,verifySelection,snapshot,windowsCli,execute,executeWith}

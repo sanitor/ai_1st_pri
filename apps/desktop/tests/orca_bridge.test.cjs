@@ -63,7 +63,7 @@ test('validate nested and legacy receipts, refresh a stale handle once',async()=
   for(const receipt of [{focus:{navigated:true,handle:'secret',worktreeId:'w'}},{navigated:true}]){
     assert.equal(await focus(id,async()=>snapshot(),async()=>receipt),true)
   }
-  for(const wrong of [{handle:'elsewhere'},{worktreeId:'other'}]){
+  for(const wrong of [{handle:'elsewhere'},{worktreeId:'other'},{tabId:'other'},{leafId:'other'}]){
     let calls=0
     assert.equal(await focus(id,async()=>snapshot(),async()=>{
       calls++
@@ -156,4 +156,36 @@ test('latest agent reply wins over title in every state and stays behind the opt
   assert.equal(long.reply,'好了。'+'过程。'.repeat(80)+'尚未验证多屏。')
   assert.equal(hoverDetails({lastAssistantMessage:'长'.repeat(5000)}).reply,'长'.repeat(4095)+'…')
   assert.deepEqual(hoverDetails({lastAssistantMessage:' ',taskTitle:'Fallback'}),{summary:'Fallback'})
+})
+
+test('check the active agent after reveal and retry once within the same worktree',async()=>{
+  const {request}=require('../sources/orca/index.cjs')
+  const work={...w,isActive:true,agents:[{...agent,paneKey:'other:leaf'},agent]}
+  const terms=[{...t,tabId:'other',handle:'other'},t]
+  const id=first(snapshot()).id
+  const log=[]
+  let activeTabId='other',activeLeafId='leaf'
+  const run=async(command,verb,...args)=>{
+    if(command==='worktree')return {worktrees:[work]}
+    if(verb==='switch'){
+      assert.deepEqual(args,['--terminal',t.handle])
+      log.push('switch')
+      return {focus:{navigated:true,handle:t.handle,worktreeId:'w',tabId:t.tabId}}
+    }
+    if(!args.length)return {terminals:terms}
+    assert.deepEqual(args,['--worktree','id:w','--include-visual-layouts'])
+    log.push('verify')
+    const group={type:'group',activeTabId,tabs:[{tabId:t.tabId,activeLeafId}]}
+    activeTabId=t.tabId
+    return {visualLayouts:[{worktreeId:'w',root:{type:'split',children:[group]}}]}
+  }
+  const reveal=async()=>log.push('reveal')
+  assert.deepEqual(await request(id,run,false,reveal),{ok:true})
+  assert.deepEqual(log.splice(0),['switch','reveal','verify','switch','verify'])
+  activeLeafId='wrong'
+  assert.deepEqual(await request(id,run,false,reveal),{ok:false})
+  assert.deepEqual(log.splice(0),['switch','reveal','verify','switch','verify'])
+  activeLeafId='leaf'
+  work.isActive=false
+  assert.deepEqual(await request(id,run,false,reveal),{ok:false})
 })

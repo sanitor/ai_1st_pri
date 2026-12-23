@@ -1,5 +1,5 @@
 // One request per child process. No HTTP listener or handles. Excerpts require explicit opt-in.
-const {snapshot,focus,execute,executeWith}=require('./client.cjs')
+const {snapshot,focus,verifySelection,execute,executeWith}=require('./client.cjs')
 
 function seat({projectId,projectName,view:{id,workspace,agent,state,attention,linked}}){
   const mode=!linked?'wait':state==='failed'?'error':state==='working'?'write':
@@ -17,12 +17,15 @@ async function revealOrca(){
 async function request(id,run,summaries=false,reveal=run?null:revealOrca){
   if(id!==undefined){
     if(!/^[a-f0-9]{64}$/.test(id))return {ok:false}
-    const ok=await focus(id,()=>snapshot(run),run)
-    if(ok&&reveal){
-      try { await reveal() }
-      catch { return {ok:true,revealed:false} }
-    }
-    return {ok}
+    let revealed
+    const ok=await focus(id,()=>snapshot(run),run,async row=>{
+      if(reveal&&revealed===undefined){
+        try { await reveal(); revealed=true }
+        catch { revealed=false }
+      }
+      return verifySelection(row,run)
+    })
+    return ok&&revealed===false?{ok,revealed:false}:{ok}
   }
   const describe=summaries?require('../seat_summary.cjs').hoverDetails:undefined
   const rows=await snapshot(run,describe)

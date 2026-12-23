@@ -77,7 +77,7 @@ macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO�
 
 每轮并行读取 `orca worktree ps --json` 和 `orca terminal list --json`。轮询完成后等待 2.5 秒，失败后保留上次画面、标记离线、禁用跳转，5 秒后重试。忽略归档工作区。只接受 worktreeId 相同且 tabId 与 leafId 拼成的 paneKey 完全一致、已连接、非孤立且唯一的终端。handle 只用于当前运行时。
 
-点击时重读快照，确认原座位仍唯一对应终端后执行 `orca terminal switch --terminal <handle> --json`。兼容 result.focus.navigated 和旧版 result.navigated，回执中存在终端或工作区标识时必须匹配。失败时重新解析原座位，最多重试一次。无法确认就保留展开行并提示失败，不猜测相邻终端。成功后由 Orca 决定 unread。macOS 收到导航成功回执后，通过系统重新打开并激活 Orca，恢复最小化窗口。若窗口恢复失败，单独提示，不重复跳转。
+点击时重读快照，确认原座位仍唯一对应终端后执行 `orca terminal switch --terminal <handle> --json`。兼容 result.focus.navigated 和旧版 result.navigated，回执中的终端、工作树、标签和分屏标识必须与目标一致。桌面端在首次收到匹配回执后尝试前置 Orca 一次，再通过 `worktree ps` 和 `terminal list --worktree id:<id> --include-visual-layouts` 复核工作树、活动标签和活动分屏。旧版返回中没有布局字段时沿用回执校验。若切换或复核失败，重新解析同一个座位，最多重试一次。仍无法确认就提示定位失败。仅窗口前置失败且已确认选中目标时，提示用户打开 Orca。未读状态由 Orca 管理。
 
 桌面端仅在悬停时显示本地提取的任务或结果短摘，避免展示代码块、工具参数、终端正文或句柄。摘要不落盘、不上传。浏览器原型继续仅接收状态和工作区信息。应用不创建任务、不发送输入、不读取私有数据库、不自建 PTY。
 
