@@ -47,8 +47,10 @@ func start() -> void:
 		look.tint = [1,0,3,2,4][i]
 		look.skin = [1,0,2,1,0][i]
 		look.cheeks = [1,2,3,1,2][i]
-		look.flower = 3 if i == 0 else 0
-		look.phones = 4 if i == 3 else 0
+		look.pin = 1 if i == 0 else 0
+		look.pin_color = 2
+		look.headset = 2 if i == 3 else 0
+		look.cup_color = 3
 		look.glasses = 1 if i == 2 else 0
 		settings.set_value("portraits",id,look)
 		settings.set_value("uniforms",project,[[2,2,0],[1,0,0],[1,0,0],[1,0,0],[4,1,1]][i])
@@ -125,7 +127,13 @@ func hero() -> void:
 func studio() -> void:
 	overlay.test_point = Vector2(-1,-1)
 	if live.projects.expanded.is_empty():
-		sign_click()
+		# In editor-only recordings there is no pointer interaction to film.
+		# Set up the row directly before capturing the settings panel.
+		var sign: Rect2 = live.projects.signs[1].get_rect()
+		if not live.projects.toggle(1,sign.get_center()):
+			quit(1)
+			return
+		live.arrange(self)
 		await settle(26)
 	assert(live.projects.expanded == "Kite")
 	overlay.row_step = 206
@@ -159,7 +167,9 @@ func studio() -> void:
 	live.controls.buttons.portrait.pressed.emit()
 	await settle(6)
 	var editor = live.editor
-	var steps := {8:"hair/4",17:"tint/3",26:"hair/1",34:"tab/1",43:"eyes/1",51:"iris/2",59:"tab/2",66:"mouth/2",73:"cheeks/2",80:"tab/3",88:"glasses/1",96:"group/1",102:"flower/2",110:"group/2",117:"phones/4"}
+	var steps := {7:"page/1",14:"hair/8",21:"tint/3",28:"page/2",35:"hair/17",
+		42:"tab/1",49:"eyes/1",56:"iris/2",63:"tab/2",70:"mouth/2",77:"tab/3",
+		84:"glasses/1",91:"group/1",98:"pin/1",105:"pin_color/1",112:"group/2",119:"headset/2"}
 	var point := Vector2(560,245)
 	for i in 156:
 		for frame in steps:
@@ -242,9 +252,11 @@ func dress_film() -> void:
 		var look := base.duplicate()
 		look.hair = [3,3,4,0,5,1,4,0,3,5,2,3][i]
 		look.tint = [2,2,1,3,4,0,2,0,3,2,1,2][i]
-		look.phones = [4,4,0,1,0,3,0,0,2,0,5,4][i]
+		look.headset = [2,2,0,1,0,3,0,0,2,0,5,4][i]
+		look.cup_color = i%Portrait.CANS.size()
 		look.glasses = [0,0,1,2,3,0,4,1,0,3,1,0][i]
-		look.flower = [0,0,3,0,2,0,3,1,0,2,0,0][i]
+		look.pin = [0,0,3,0,2,0,3,1,0,2,0,0][i]
+		look.pin_color = i%Portrait.PINS.size()
 		live.save_portrait(id,look)
 		var color: int = [1,2,6,4,5,2,3,1,0,4,6,1][i]
 		live.controls.buttons["uniform/0/%d"%color].pressed.emit()

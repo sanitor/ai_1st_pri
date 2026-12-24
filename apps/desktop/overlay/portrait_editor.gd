@@ -14,13 +14,20 @@ const GOLD := Color("f9ad46")
 const MINT := Color("cce8da")
 const FOREST := Color("226957")
 const TABS := ["发型","眼睛","表情","配饰"]
-const HAIR := ["侧分","短发","斜刘海","蓬松","双丸子","高丸子"]
+const HAIR := ["侧分","短发","斜刘海","蓬松","双丸子","高丸子",
+	"中分","齐刘海","波波头","长直发","大波浪","高马尾",
+	"平头","飞机头","小卷发","蓬蓬卷","双卷髻","双麻花辫"]
+const SETS := ["经典","中长发","造型"]
+var hair_page := 0
 const EYES := ["原版","圆眼","豆豆眼","杏眼","星眸","笑眼","眯眯眼"]
 const GLASSES := ["不戴","圆框","方框","椭圆","猫眼","细框"]
-const ACCESSORIES := ["眼镜","小花发饰","头戴耳机"]
-const ITEMS := ["glasses","flower","phones"]
-const FLOWERS := ["不戴","奶油白","柠檬黄","樱花粉","天空蓝","丁香紫"]
-const PHONES := ["不戴","炭黑","米白","珊瑚橙","湖蓝","薄荷绿"]
+const ACCESSORIES := ["眼镜","发饰","头戴耳机","口罩"]
+const ITEMS := ["glasses","pin","headset","mask"]
+const COLORS := ["frame","pin_color","cup_color","mask_color"]
+const PALETTES := [Portrait.FRAMES,Portrait.PINS,Portrait.CANS,Portrait.MASKS]
+const PINS := ["不戴","小花","蝴蝶结","星星","一字夹","串珠"]
+const PHONES := ["不戴","包耳式","细梁贴耳","双梁监听","方形耳罩","复古开放式"]
+const MASKS := ["不戴","布口罩","立体口罩","褶皱口罩","呼吸阀","猫咪口罩"]
 var accessory := 0
 const GROUPS := ["hair","eyes","mouth","glasses"]
 var panel: Window
@@ -62,6 +69,7 @@ func open(study, seat: Dictionary, value: Dictionary, skin: bool, controls) -> v
 	undo_stack.clear()
 	redo_stack.clear()
 	look = value.duplicate()
+	hair_page = look.hair / 6
 	warm = skin
 	yaw = 0.
 	tab = 0
@@ -88,10 +96,11 @@ func refresh() -> void:
 		for i in 6:
 			var sample := Portrait.defaults(false)
 			sample.tint = look.tint
-			sample.frame = look.frame
-			sample[key] = i
+			for color in COLORS:
+				sample[color] = look[color]
+			sample[key] = i+hair_page*6 if tab == 0 else i
 			variants.append(sample)
-		grid.display(variants,warm,0.,key)
+		grid.display(variants,warm,-.62 if key == "headset" else (-.34 if key == "hair" else 0.),key)
 	queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -108,7 +117,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var pos: Vector2 = event.position
 	if event is InputEventMouseMotion and dragging:
-		yaw = clampf(yaw+event.relative.x*.014,-PI*.9,PI*.9)
+		yaw = clampf(yaw+event.relative.x*.014,-PI,PI)
 		main.rotate_preview(yaw)
 		return
 	var over := ""
@@ -138,6 +147,7 @@ func select(key: String) -> void:
 			var destination: Array = redo_stack if key == "undo" else undo_stack
 			destination.append(previous)
 			look = source.pop_back()
+			hair_page = look.hair / 6
 			refresh()
 			return
 		"dismiss":
@@ -158,7 +168,7 @@ func select(key: String) -> void:
 			for part in Portrait.MAXIMUM:
 				look[part] = randi_range(0,Portrait.MAXIMUM[part])
 		"left","right","front":
-			yaw = 0. if key == "front" else clampf(yaw+(-.5 if key == "left" else .5),-PI*.9,PI*.9)
+			yaw = 0. if key == "front" else clampf(yaw+(-.5 if key == "left" else .5),-PI,PI)
 			main.rotate_preview(yaw)
 			return
 		"original":
@@ -166,12 +176,16 @@ func select(key: String) -> void:
 				look[part] = Portrait.defaults(warm)[part]
 		_:
 			var pair := key.split("/")
-			if pair[0] == "tab":
+			if pair[0] == "page":
+				hair_page = int(pair[1])
+			elif pair[0] == "tab":
 				tab = int(pair[1])
 			elif pair[0] == "group":
 				accessory = int(pair[1])
 			else:
 				look[pair[0]] = int(pair[1])
+	if previous.hair != look.hair or key in ["reset","random"]:
+		hair_page = look.hair / 6
 	if previous != look:
 		undo_stack.append(previous)
 		if undo_stack.size() > 50:
@@ -216,11 +230,11 @@ func swatches(key: String, colors: Array, y: float, caption: String) -> void:
 
 func cards() -> void:
 	var key: String = ITEMS[accessory] if tab == 3 else GROUPS[tab]
-	var names: Array = [HAIR,EYES,[],[GLASSES,FLOWERS,PHONES][accessory]][tab]
+	var names: Array = [HAIR,EYES,[],[GLASSES,PINS,PHONES,MASKS][accessory]][tab]
 	for i in 6:
-		var value := i+1 if tab == 1 else i
+		var value := i+1 if tab == 1 else (i+hair_page*6 if tab == 0 else i)
 		var action := key+"/"+str(value)
-		var rect := Rect2(389+i%3*162,(197 if tab == 3 else 145)+floorf(i/3.)*131,151,121)
+		var rect := Rect2(389+i%3*162,(145 if tab == 1 else 197)+floorf(i/3.)*131,151,121)
 		hits[action] = rect
 		var selected: bool = look[key] == value
 		box(rect,Color("fff0cd") if selected else Color("fffef9"),17,GOLD if selected or hover == action else RIM,3 if selected else 1)
@@ -353,19 +367,18 @@ func _draw() -> void:
 	else:
 		cards()
 	if tab == 0:
-		swatches("tint",Portrait.HAIR,430,"发色")
+		for i in SETS.size():
+			button("page/"+str(i),SETS[i],Rect2(389+i*162,143,151,39),i == hair_page,16)
+		swatches("tint",Portrait.HAIR,480,"发色")
 	elif tab == 1:
 		swatches("iris",Portrait.EYES,408,"瞳色")
 		button("original","原版眼睛",Rect2(745,408,119,37),false,15)
 		adjust("size","大小",433)
 		adjust("gap","间距",667)
 	elif tab == 3:
-		for i in 3:
-			button("group/"+str(i),ACCESSORIES[i],Rect2(389+i*162,143,151,39),i == accessory,16)
-		if accessory == 0:
-			swatches("frame",Portrait.FRAMES,480,"镜框色")
-		else:
-			text_at("可与其他配饰同时佩戴",Rect2(389,476,478,42),16,MUTED)
+		for i in ACCESSORIES.size():
+			button("group/"+str(i),ACCESSORIES[i],Rect2(389+i*121,143,112,39),i == accessory,15)
+		swatches(COLORS[accessory],PALETTES[accessory],480,"镜框色" if accessory == 0 else "颜色")
 	draw_line(Vector2(28,549),Vector2(868,549),RIM,1.)
 	button("random","随机造型",Rect2(28,565,145,41))
 	button("reset","恢复默认",Rect2(185,565,145,41))

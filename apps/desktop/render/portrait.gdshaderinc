@@ -2,7 +2,6 @@
 uniform vec3 skin_ink = vec3(0.);
 uniform bool portrait = false;
 uniform vec3 hair_ink = vec3(0.);
-uniform int haircut = 0;
 uniform float sleeping = 0.;
 uniform int eyes_kind = 0;
 uniform float eye_scale = 1.;

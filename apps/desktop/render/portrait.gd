@@ -2,21 +2,23 @@ extends RefCounted
 
 # Saved values are per-seat and independent of project clothing.
 const Headwear := preload("res://render/headwear.gd")
-const CANS := ["413e49","f4dfb5","e47352","5287af","51a594"]
+const CANS := ["413e49","f4dfb5","e47352","5287af","51a594","ee88a4","9679c9","ab714c"]
+const PINS := ["fff2d4","ffd16b","fc91a3","8fc6ed","ba9ce1","ea6147","60b593","423641"]
+const MASKS := ["fffaf1","96d5ed","ffacaa","494654","8ed4bd","b2a0de","f2c479","647f9e"]
 const HAIR := ["a45c2d","583633","30272b","7c3824","d59747","ddba74","81574a","5c485f","385160","b36570"]
 const SKIN := ["ffca91","ffd4ae","efac77","da8959","bd7449","955135","6c3928"]
 const EYES := ["512815","30212a","236069","3f557f","5b6b36","814544"]
 const FRAMES := ["512d22","272536","ac5131","c58a31","396a6c","884963"]
-const MAXIMUM := {"skin":6,"hair":5,"tint":9,"eyes":6,"size":4,"gap":4,"iris":5,"brow":4,"mouth":4,"cheeks":3,"glasses":5,"frame":5,"flower":5,"phones":5}
+const MAXIMUM := {"skin":6,"hair":17,"tint":9,"eyes":6,"size":4,"gap":4,"iris":5,"brow":4,"mouth":4,"cheeks":3,"glasses":5,"frame":5,"pin":5,"pin_color":7,"headset":5,"cup_color":7,"mask":5,"mask_color":7}
 
 static func defaults(blue: bool) -> Dictionary:
 	return {"skin":3 if blue else 0,"hair":4 if blue else 0,"tint":1 if blue else 0,"eyes":0,"size":2,"gap":2,
-		"iris":0,"brow":0,"mouth":0,"cheeks":0,"glasses":0,"frame":0,"flower":0,"phones":0}
+		"iris":0,"brow":0,"mouth":0,"cheeks":0,"glasses":0,"frame":0,"pin":0,"pin_color":0,"headset":0,"cup_color":0,"mask":0,"mask_color":0}
 
 static func random_student(rng: RandomNumberGenerator) -> Dictionary:
 	var look := defaults(false)
 	for key in MAXIMUM:
-		if key in ["flower","phones"]:
+		if key in ["pin","headset","mask"]:
 			continue
 		if key == "glasses" and rng.randi_range(0,1) == 0:
 			continue
@@ -29,6 +31,12 @@ static func read(settings: ConfigFile, id: String, blue: bool) -> Dictionary:
 	if not settings.has_section_key("portraits",id) and not settings.has_section_key("seats",id):
 		saved = settings.get_value("initial_portraits",id,{})
 	if saved is Dictionary:
+		# Legacy values 1–5 encoded the colour of a single design.
+		for fields in [["flower","pin","pin_color"],["phones","headset","cup_color"]]:
+			var value = saved.get(fields[0])
+			if value is int and value in range(1,6) and not saved.has(fields[1]):
+				result[fields[1]] = 1
+				result[fields[2]] = value-1
 		for key in MAXIMUM:
 			var v = saved.get(key)
 			if key == "skin" and v is int and v == 7:
@@ -44,42 +52,44 @@ static func ink(hex: String) -> Vector3:
 static func apply(parts: Dictionary, look: Dictionary) -> void:
 	var hair: ShaderMaterial = parts.hair.material_override
 	var face: ShaderMaterial = parts.head.material_override
-	if parts.buns.material_override == parts.eyes.material_override:
-		parts.buns.material_override = hair.duplicate()
-	var buns: ShaderMaterial = parts.buns.material_override
 	for key in ["head","eyes","grip","neck"]:
 		if parts.has(key):
 			parts[key].material_override.set_shader_parameter("skin_ink",ink(SKIN[look.skin]))
 	var tint := ink(HAIR[look.tint])
 	hair.set_shader_parameter("hair_ink",tint)
-	hair.set_shader_parameter("haircut",look.hair if look.hair < 4 else 0)
-	buns.set_shader_parameter("hair_ink",tint*1.92)
-	buns.set_shader_parameter("haircut",4 if look.hair == 5 else 0)
-	hair.set_shader_parameter("under_headband",look.phones != 0)
-	buns.set_shader_parameter("under_headband",look.phones != 0)
-	parts.buns.visible = look.hair >= 4
-	var cropped: bool = look.hair == 1
-	parts.hair.visible = not cropped
-	face.set_shader_parameter("close_crop",cropped)
-	Headwear.attach(parts.head,"Crop","crop" if cropped else "",tint)
-	var fit := "short" if cropped else ("high" if look.hair in [3,5] else "regular")
-	Headwear.attach(parts.head,"Headphones",fit if look.phones else "",ink(CANS[maxi(0,look.phones-1)]))
+	parts.buns.hide()
+	parts.hair.visible = look.hair == 0
+	face.set_shader_parameter("close_crop",look.hair != 0)
+	face.set_shader_parameter("sculpted_hair",look.hair > 1)
+	var fit := Headwear.fit(look.hair)
+	var cap := "hair/%d"%look.hair if look.hair else ""
+	Headwear.attach(parts.head,"Crop",cap,tint)
+	var phones := "phones/%d/%s"%[look.headset,fit] if look.headset else ""
+	Headwear.attach(parts.head,"Headphones",phones,ink(CANS[look.cup_color]))
+	var pin_color := ink(PINS[look.pin_color])
 	if parts.flower.material_override == parts.eyes.material_override:
 		parts.flower.material_override = parts.eyes.material_override.duplicate()
-	var petals := ["fff2d4","fff2d4","ffd16b","fc91a3","8fc6ed","ba9ce1"]
-	parts.flower.material_override.set_shader_parameter("petal_ink",ink(petals[look.flower]))
-	parts.flower.visible = look.flower > 0 and not cropped
+	parts.flower.material_override.set_shader_parameter("petal_ink",pin_color)
+	parts.flower.visible = look.pin == 1
+	Headwear.attach(parts.head,"Clip","clip/%d"%look.pin if look.pin > 1 else "",pin_color)
+	var offset := Headwear.pin_offset(look.hair) if look.pin else Vector3.ZERO
+	if look.pin > 1:
+		parts.head.get_node("Clip").position = offset
+	# The original flower is a sibling of the animated head. Offset a child
+	# copy for different hair volumes without changing the shared rig.
 	var pin := parts.head.get_node_or_null("ShortPin") as MeshInstance3D
-	if cropped and look.flower and not pin:
-		pin = MeshInstance3D.new()
-		pin.name = "ShortPin"
+	if look.pin == 1 and offset != Vector3.ZERO:
+		parts.flower.hide()
+		if not pin:
+			pin = MeshInstance3D.new()
+			pin.name = "ShortPin"
+			parts.head.add_child(pin)
 		pin.mesh = parts.flower.mesh
 		pin.material_override = parts.flower.material_override
-		pin.position = Vector3(-.12,.004,-.48)
-		parts.head.add_child(pin)
+		pin.position = offset
 	if pin:
-		pin.material_override = parts.flower.material_override
-		pin.visible = cropped and look.flower > 0
+		pin.visible = look.pin == 1 and offset != Vector3.ZERO
+	Headwear.attach(parts.head,"Mask","mask/%d"%look.mask if look.mask else "",ink(MASKS[look.mask_color]))
 	var original: bool = look.eyes == 0 and look.size == 2 and look.gap == 2 and look.iris == 0
 	parts.eyes.visible = original
 	face.set_shader_parameter("portrait",true)

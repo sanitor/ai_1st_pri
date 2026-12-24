@@ -5,8 +5,8 @@ uniform float eyelid = 1.;
 uniform float worry = 0.;
 #include "res://render/portrait.gdshaderinc"
 #include "res://render/crown.gdshaderinc"
-uniform bool under_headband = false;
 uniform bool close_crop = false;
+uniform bool sculpted_hair = false;
 uniform vec3 petal_ink = vec3(0.);
 uniform vec3 shirt_color = vec3(0.);
 uniform vec3 pants_color = vec3(0.);
@@ -49,23 +49,6 @@ void vertex() {
 		// Restore volume behind the ears under the close-fitting cap.
 		float rear = smoothstep(.08,.76,-coord.z)*(1.-smoothstep(.65,1.15,abs(coord.x)));
 		VERTEX.z -= .28*rear*smoothstep(4.06,5.09,coord.y)*(1.-smoothstep(5.7,6.65,coord.y));
-	}
-	if (haircut == 2) {
-		float front = smoothstep(.35,1.3,coord.z);
-		VERTEX.x = -coord.x;
-		VERTEX.y -= .25*front*(1.-smoothstep(5.4,6.7,coord.y));
-	} else if (haircut == 3) {
-		VERTEX.x *= 1.08;
-		VERTEX.y += .23*smoothstep(5.7,7.2,coord.y);
-	} else if (haircut == 4) {
-		VERTEX.x *= .69;
-		VERTEX.y = 7.02+(coord.y-6.386)*.85;
-		VERTEX.z += .22;
-	}
-	if (under_headband) {
-		// Keep the side locks inside the vertical arms of the headset.
-		float side = max(abs(VERTEX.x)-1.10,0.);
-		VERTEX.x -= sign(VERTEX.x)*side*side/(side+.68);
 	}
 	if (portrait && COLOR.g < .4 && coord.z > .9 &&
 			((smile > 0 && coord.y < 4.5) || (eyebrow > 0 && coord.y > 5.))) {
@@ -142,7 +125,6 @@ void fragment() {
 		vec3 upper_normal = mix(dressed_normal,mat3(upper_arm)*normal,shoulder_weight);
 		normal = mix(sleeve_normal,mat3(arm_inverse)*upper_normal,anchor);
 	}
-	if (haircut == 2) { normal.x *= -1.; }
 	vec3 n = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX)*normal);
 	float k = dot(n, normalize(vec3(-.38,.80,.53)));
 	float fill = max(0.,dot(n,normalize(vec3(.86,.40,.23))));
@@ -190,7 +172,7 @@ void fragment() {
 		ao = 0.;
 		float front = smoothstep(.18,.88,normalize(coord.xz+vec2(.0001)).y);
 		float edge = 5.30+.67*front;
-		if (use_baked && coord.z > 0.) {
+		if (!sculpted_hair && use_baked && coord.z > 0.) {
 			ao = .18*smoothstep(edge-.24,edge,coord.y);
 		}
 	}

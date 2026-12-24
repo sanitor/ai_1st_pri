@@ -38,7 +38,8 @@ def main():
             check(*run, "--orca-replay", str(dest / f"{mode}.png"), *flags)
         check(*run, "--demo-check", "--review-dir", str(dest))
         for name in ("portrait-0","portrait-1","portrait-2","portrait-3","portrait-class",
-                     "portrait-fit","portrait-skull","portrait-flower","portrait-phones",
+                     "portrait-hair","portrait-fit","portrait-skull","portrait-flower","portrait-phones","portrait-mask",
+                     *(f"styles-{i}" for i in range(7)),
                      "single", "grid", "projects", "hover-preview", "orca-axis",
                      "orca-slide", "orca-close", "orca-settings", "orca-summary"):
             image = dest / f"{name}.png"

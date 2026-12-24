@@ -124,6 +124,18 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 		editor.panel.push_input(pointer,true)
 		assert(editor.tab == i)
 		if i == 0:
+			for page in 3:
+				editor.select("page/"+str(page))
+				await settle()
+				var last := page*6+5
+				assert(editor.hits.has("hair/"+str(last)))
+				assert(editor.variants[5].hair == last)
+				editor.select("hair/"+str(last))
+				assert(editor.look.hair == last)
+			editor.select("undo")
+			assert(editor.hair_page == 1 and editor.look.hair == 11)
+			editor.select("redo")
+			assert(editor.hair_page == 2 and editor.look.hair == 17)
 			editor.select("hair/5")
 			editor.select("tint/3")
 		if i == 1:
@@ -142,28 +154,44 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 			assert(image.save_png(folder.path_join("portrait-%d.png"%i)) == OK)
 	editor.select("hair/1")
 	editor.select("group/1")
-	editor.select("flower/2")
+	editor.select("pin/1")
+	editor.select("pin_color/1")
 	await settle()
 	var folder_path := args[args.find("--portrait-save")+1] if args.has("--portrait-save") else ""
 	if folder_path:
 		assert(editor.panel.get_texture().get_image().save_png(folder_path.path_join("portrait-flower.png")) == OK)
 	editor.select("group/2")
-	editor.select("phones/4")
+	var framing: float = editor.main.camera.size
+	var center: Vector3 = editor.main.camera.position
+	editor.select("headset/2")
+	assert(editor.main.camera.size == framing and editor.main.camera.position == center)
+	editor.select("cup_color/3")
 	await settle()
-	assert(editor.look.flower == 2 and editor.look.glasses == 4 and editor.look.phones == 4)
+	assert(editor.look.pin == 1 and editor.look.glasses == 4 and editor.look.headset == 2)
 	assert(editor.main.heads[0].head.get_node("Crop").visible and not editor.main.heads[0].hair.visible)
 	assert(editor.main.heads[0].head.get_node("Headphones").visible)
 	assert(editor.main.heads[0].head.get_node("ShortPin").visible)
 	if folder_path:
 		assert(editor.panel.get_texture().get_image().save_png(folder_path.path_join("portrait-phones.png")) == OK)
+	editor.select("group/3")
+	editor.select("mask/5")
+	editor.select("mask_color/1")
+	await settle()
+	assert(editor.main.heads[0].head.get_node("Mask").visible)
+	assert(editor.look.cup_color == 3 and editor.look.pin_color == 1)
+	if folder_path:
+		assert(editor.panel.get_texture().get_image().save_png(folder_path.path_join("portrait-mask.png")) == OK)
+	editor.select("mask/0")
+	assert(editor.look.mask_color == 1)
+	assert(not editor.main.heads[0].head.get_node("Mask").visible)
 	if folder_path:
 		await review_fit(editor,folder_path)
 	var selected: Dictionary = editor.look.duplicate()
-	editor.select("flower/3")
+	editor.select("pin/3")
 	editor.select("undo")
 	assert(editor.look == selected)
 	editor.select("redo")
-	assert(editor.look.flower != selected.flower)
+	assert(editor.look.pin != selected.pin)
 	editor.select("undo")
 	editor.select("right")
 	await settle()
@@ -179,6 +207,8 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 	live.edit_portrait(study,0)
 	await settle()
 	assert(editor.look.glasses == 4)
+	assert(editor.look.headset == 2 and editor.look.cup_color == 3)
+	assert(editor.look.pin == 1 and editor.look.pin_color == 1 and editor.look.mask_color == 1)
 	editor.select("reset")
 	editor.select("cancel")
 	assert(live.projects.settings.get_value("portraits",id).glasses == 4)
@@ -197,7 +227,7 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 		var variant := live.Portrait.defaults(false) as Dictionary
 		variant.hair = [0,1,2,4,3][i]
 		variant.tint = [0,5,0,7,2][i]
-		variant.phones = [0,0,2,3,5][i]
+		variant.headset = [0,0,2,3,5][i]
 		variant.eyes = [0,2,5,1,3][i]
 		variant.skin = [0,1,2,4,0][i]
 		variant.cheeks = i%4
@@ -212,6 +242,22 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 		var row := Rect2i(0,0,study.root.size.x,study.overlay.header+study.overlay.seat_height)
 		var shot := study.root.get_texture().get_image() as Image
 		assert(shot.get_region(row).save_png(folder.path_join("portrait-class.png")) == OK)
+		# Compare each cut on the same writing student at desktop scale.
+		var board := Image.create(6*136,3*180,false,Image.FORMAT_RGBA8)
+		board.fill(Color("cce8da"))
+		var student: Dictionary = study.classmates[4][0]
+		var original: Dictionary = live.Portrait.read(settings,live.visible_rows[4].id,false)
+		var sample: Dictionary = live.Portrait.defaults(false)
+		for style in 18:
+			sample.hair = style
+			live.Portrait.apply(student,sample)
+			await RenderingServer.frame_post_draw
+			var w: int = study.root.size.x/5
+			var tile := study.root.get_texture().get_image().get_region(Rect2i(roundi(w*.16),study.overlay.header-12,w,study.overlay.seat_height)) as Image
+			tile.resize(136,180,Image.INTERPOLATE_LANCZOS)
+			board.blend_rect(tile,Rect2i(0,0,136,180),Vector2i((style%6)*136,(style/6)*180))
+		live.Portrait.apply(student,original)
+		assert(board.save_png(folder.path_join("portrait-hair.png")) == OK)
 	study.overlay.zoom(-3)
 	await settle()
 	var nodes: Dictionary = study.classmates[0][0]
@@ -246,6 +292,48 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 
 func review_fit(editor,folder: String) -> void:
 	var saved: Dictionary = editor.look.duplicate()
+	for page in 7:
+		var looks := []
+		for i in 6:
+			var sample := preload("res://render/portrait.gd").defaults(false)
+			if page < 3:
+				sample.hair = page*6+i
+			elif page > 3:
+				sample.hair = (page-4)*6+i
+				sample.headset = i%5+1
+				sample.pin = (i+1)%5+1
+				sample.mask = (i+2)%5+1
+				sample.mask_color = 1
+				sample.glasses = i
+			else:
+				sample.mask = i
+				sample.pin = i
+				sample.headset = i
+				sample.cup_color = 3
+				sample.pin_color = 1
+			looks.append(sample)
+		var board := Image.create(1200,800,false,Image.FORMAT_RGBA8)
+		board.fill(Color("cce8da"))
+		for col in 4:
+			editor.grid.display(looks,false,[0.,-.75,-PI*.5,PI][col])
+			await RenderingServer.frame_post_draw
+			var frame := editor.grid.get_texture().get_image() as Image
+			board.blend_rect(frame,Rect2i(0,0,600,400),Vector2i(col%2*600,col/2*400))
+		assert(board.save_png(folder.path_join("styles-%d.png"%page)) == OK)
+	# Hide just the headset after fitting. The underlying portrait must remain
+	# pixel-identical, including the original sculpt and the long hair mesh.
+	for style in [0,9]:
+		var sample := preload("res://render/portrait.gd").defaults(false)
+		sample.hair = style
+		editor.main.display([sample],false)
+		await RenderingServer.frame_post_draw
+		var bare := editor.main.get_texture().get_image() as Image
+		sample.headset = 1
+		editor.main.display([sample],false)
+		editor.main.heads[0].head.get_node("Headphones").hide()
+		await RenderingServer.frame_post_draw
+		var fitted := editor.main.get_texture().get_image() as Image
+		assert(bare.get_data() == fitted.get_data())
 	# Compare the underlying head and cap at the same scale without accessories.
 	var profile := Image.create(3*332,2*250,false,Image.FORMAT_RGBA8)
 	editor.look = preload("res://render/portrait.gd").defaults(false)
@@ -268,13 +356,13 @@ func review_fit(editor,folder: String) -> void:
 			editor.main.display([editor.look],false)
 			await settle()
 			var face := editor.panel.get_texture().get_image() as Image
-			eyes.blit_rect(face,Rect2i(85,259,216,118),Vector2i(col*216,row*118))
+			eyes.blit_rect(face,Rect2i(85,247,216,118),Vector2i(col*216,row*118))
 	assert(eyes.save_png(folder.path_join("portrait-eyes.png")) == OK)
 	editor.look = saved.duplicate()
 	var sheet := Image.create(4*332,7*312,false,Image.FORMAT_RGBA8)
 	for row in 7:
 		editor.look.hair = [1,1,0,2,3,4,5][row]
-		editor.look.phones = 0 if row == 0 else 4
+		editor.look.headset = 0 if row == 0 else 4
 		for col in 4:
 			editor.yaw = [0.,-.75,-PI*.5,PI][col]
 			editor.refresh()
