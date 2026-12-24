@@ -89,7 +89,7 @@
 
 ![英文捏脸界面实录，依次选择发型、发色、瞳色、表情、眼镜、小花和耳机，再旋转查看效果。](docs/screenshots/editor.webp)
 
-从 **6 种发型、10 种发色、5 款镜框**开始，还能细调眼睛的大小和间距。右侧单独看部件，左侧看整体搭配。眼镜、小花和耳机可以叠戴。想换个思路就点「随机造型」，随时可以撤销或重做。保存只影响这位同学。
+从 **[18 种发型](docs/screenshots/classroom/portrait-hair.png)、10 种发色**里选一组，还能细调眼睛的大小和间距。眼镜、[发饰](docs/screenshots/classroom/portrait-flower.png)、[耳机](docs/screenshots/classroom/portrait-phones.png)和[口罩](docs/screenshots/classroom/portrait-mask.png)可以叠戴，每组各有 5 款，单独选色。换个款式，颜色会保留。想换个思路就点「随机造型」，随时可以撤销或重做。保存只影响这位同学。
 
 ### 同一个项目，穿同一套校服
 

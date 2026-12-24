@@ -89,7 +89,7 @@ We’re also collecting requests for Claude Code, Cursor, Gemini CLI and OpenCod
 
 ![The English appearance editor cycles through hairstyles, eye colors, expressions, glasses, flowers and headphones, then rotates the 3D head.](docs/screenshots/editor.webp)
 
-Choose from **6 hairstyles, 10 hair colors and 5 frame styles**. Adjust eye size and spacing. The cards show individual features beside a rotating preview. Layer a flower and headphones over the glasses. Undo, redo or randomize the draft before saving. Only the selected student's look changes.
+Choose from **[18 hairstyles](docs/screenshots/classroom/portrait-hair.png) and 10 hair colors**. Adjust eye size and spacing, then mix glasses, [hair clips](docs/screenshots/classroom/portrait-flower.png), [headphones](docs/screenshots/classroom/portrait-phones.png) and [masks](docs/screenshots/classroom/portrait-mask.png). Each category has five designs and its own color picker. Try a different style without losing your color. Undo, redo or randomize the draft before saving. Only the selected student's look changes.
 
 ### One uniform per project
 

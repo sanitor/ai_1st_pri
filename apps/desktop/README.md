@@ -70,12 +70,16 @@ npm ci --ignore-scripts
 
 | 页面 | 可选项目 |
 | --- | --- |
-| [发型](../../docs/screenshots/classroom/portrait-0.png) | 6 种轮廓，10 种发色，短发使用贴合头型的独立网格 |
+| [发型](../../docs/screenshots/classroom/portrait-0.png) | [18 种发型](../../docs/screenshots/classroom/portrait-hair.png)分为经典、中长发、造型三页，共用 10 种发色。左右拖动头像可以看到背面 |
 | [眼睛](../../docs/screenshots/classroom/portrait-1.png) | 原版立体眼睛和 6 种眼型，6 种瞳色，大小、间距各 5 档。查看[正面眼型对照](../../docs/screenshots/classroom/portrait-eyes.png) |
 | [表情](../../docs/screenshots/classroom/portrait-2.png) | 5 种眉形、5 种嘴型、4 种脸颊效果、7 种肤色 |
-| [配饰](../../docs/screenshots/classroom/portrait-3.png) | 眼镜、[小花发饰](../../docs/screenshots/classroom/portrait-flower.png)、[头戴耳机](../../docs/screenshots/classroom/portrait-phones.png)三组独立选择。5 种镜框搭配 6 种镜框颜色，花饰和耳机各有 5 种配色，都能单独摘下 |
+| [配饰](../../docs/screenshots/classroom/portrait-3.png) | 眼镜、[发饰](../../docs/screenshots/classroom/portrait-flower.png)、[头戴耳机](../../docs/screenshots/classroom/portrait-phones.png)、[口罩](../../docs/screenshots/classroom/portrait-mask.png)可以叠戴，每组各有 5 款。镜框 6 色，其余各 8 色，换款和摘下都保留配色 |
 
-左侧可拖动完整头像旋转，右侧卡片单独展示正在挑选的部件。旧配置中已移除的最深肤色改用相邻色，旧倾角不再生效。随机造型、恢复默认、撤销和重做都只更新草稿，支持 Ctrl + Z、Ctrl + Y。点「‹ 设置」或 Esc 放弃草稿并返回设置，× 关闭整个对话框。点「保存造型」只更新这位同学，真实项目下次启动仍保留，演示只保留到退出。[同一项目的五位同学](../../docs/screenshots/classroom/portrait-class.png)共用制服，眉眼、发型、肤色、眼镜分别设置。首次接入时，程序为新项目随机分配制服，为新成员单独随机生成形象，并在本机保存。已有的手动选择和旧版预设都会保留。默认不戴小花和耳机，仍可在配饰页添加。[六种发型佩戴耳机的多角度对照](../../docs/screenshots/classroom/portrait-fit.png)展示前、斜、侧、背视图。[头模与短发对照](../../docs/screenshots/classroom/portrait-skull.png)可检查额角、后脑和耳下的弧线。短发与头模共用头顶曲线，其他发型使用发束和丸子组合。头箍从贴脸的一体式耳罩竖直向上延伸，在头顶起弧。戴上耳机时两侧发束略微收拢，摘下后恢复原发型。自定义眉眼和嘴型绘制在头部曲面，预览使用固定光照，桌面动作中使用实时遮蔽。镜框在环境光遮蔽之后绘制，保留深度测试，不向遮蔽深度图写入镜框。
+左侧可拖动完整头像旋转，右侧卡片单独展示正在挑选的部件。旧配置中已移除的最深肤色改用相邻色，旧倾角不再生效。随机造型、恢复默认、撤销和重做都只更新草稿，支持 Ctrl + Z、Ctrl + Y。点「‹ 设置」或 Esc 放弃草稿并返回设置，× 关闭整个对话框。点「保存造型」只更新这位同学，真实项目下次启动仍保留，演示只保留到退出。[同一项目的五位同学](../../docs/screenshots/classroom/portrait-class.png)共用制服，眉眼、发型、肤色、眼镜分别设置。首次接入时，程序为新项目随机分配制服，为新成员单独随机生成形象，并在本机保存。已有的手动选择和旧版预设都会保留。新成员默认不戴发饰、耳机和口罩。旧配置中的彩色小花和耳机会保留原款和配色。
+
+[经典发型与耳机的多角度对照](../../docs/screenshots/classroom/portrait-fit.png)展示前、斜、侧、背视图。[头模与短发对照](../../docs/screenshots/classroom/portrait-skull.png)可检查额角、后脑和耳下的弧线。侧分保留原始模型，短发使用贴合头型的网格。其他款式使用连续曲面塑造发际线、发流和后脑轮廓，再按需添加发髻、马尾或辫子。发饰根据发面深度定位，耳机按发型调整头梁和耳罩。运行 `python3 run.py --blue --demo-check --review-dir <目录>` 会额外生成 `styles-0.png` 到 `styles-6.png`，依次展示三页发型、配饰和三页叠戴对照。
+
+自定义眉眼和嘴型绘制在头部曲面，预览使用固定光照，桌面动作中使用实时遮蔽。镜框在环境光遮蔽之后绘制，保留深度测试，不向遮蔽深度图写入镜框。
 
 ### M7.13 设置和关注筛选
 
