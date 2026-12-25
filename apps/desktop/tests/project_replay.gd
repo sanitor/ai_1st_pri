@@ -150,7 +150,8 @@ func run(study,live,path: String) -> void:
 	assert(projects.pager.visible and projects.pager.text == "!  1/2  ›")
 	study.overlay.test_point = Vector2(.7,hit_y/size.y)
 	await render(study,live,3)
-	assert(live.label.visible and live.label.text == "工作中  2人待关注\n1/6  demo  fixture")
+	assert(live.visible_rows[2].projectName == live.label.heading.text)
+	assert(live.label.visible and live.label.heading.text == "小课堂" and live.label.header == {"mode":"write","count":"2/6","agent":"demo"})
 	var panel: Window = live.label.panel
 	assert(panel.visible and panel.mouse_passthrough and panel.unfocusable)
 	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH,panel.get_window_id()))
@@ -165,15 +166,17 @@ func run(study,live,path: String) -> void:
 	if capture(study.root,panel).save_png(path) != OK:
 		study.quit(1)
 		return
-	# Long workspace names must not push a small bubble over its desk edges.
-	var original: String = live.visible_rows[2].workspace
-	live.visible_rows[2].workspace = "demo-workspace-with-a-very-long-name"
+	# Long project and agent names must not push a small bubble over its desk edges.
+	var original: String = live.visible_rows[2].projectName
+	live.visible_rows[2].projectName = "demo-project-with-a-very-long-name".repeat(3)
+	live.visible_rows[2].agent = "A long agent name\nwith two lines".repeat(3)
 	study.overlay.zoom(-3)
 	await render(study,live,4)
 	check_axis(study,live)
 	assert(live.label.visible and panel.position.x+panel.size.x == study.root.position.x)
 	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
-	assert(live.label.text.begins_with("工作中  2人待关注"))
+	assert(live.label.count.text == "2/6" and live.label.heading.get_line_count() == 1)
+	assert(live.label.heading.text == live.visible_rows[2].projectName and live.label.agent.text.length() > 40)
 	for i in live.visible_rows.size():
 		var cell: Vector2i = projects.cells[i]
 		if cell.x == 0:
@@ -182,7 +185,9 @@ func run(study,live,path: String) -> void:
 	if args.has("--summary-save"):
 		var small := args[args.find("--summary-save")+1].get_basename()+"-small-grid.png"
 		assert(study.root.get_texture().get_image().save_png(small) == OK)
-	live.visible_rows[2].workspace = original
+	assert(live.label.agent.get_line_count() == 1 and live.label.agent.get_rect().end.x <= live.label.size.x)
+	live.visible_rows[2].projectName = original
+	live.visible_rows[2].agent = "demo"
 	study.overlay.zoom(3)
 	await render(study,live,4)
 	study.overlay.test_point = Vector2(-1,-1)
@@ -503,7 +508,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	live.accept(study,details.duplicate(true))
 	await render(study,live,5)
 	var panel: Window = live.label.panel
-	assert(live.label.heading.get_line_count() >= 3 and live.label.body.visible)
+	assert(live.label.heading.get_line_count() == 1 and live.label.body.visible)
 	var pixels := panel.get_texture().get_image() as Image
 	var ink := 0
 	for y in range(roundi(pixels.get_height()*.5),pixels.get_height()-12):
@@ -512,7 +517,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 			if color.a > .9 and color.r < .55:
 				ink += 1
 	assert(ink > 30,"The detail portion of the bubble was blank")
-	assert(panel.visible and live.label.heading.text.ends_with("最近回复") and live.label.body.text == excerpt)
+	assert(panel.visible and live.label.heading.text == live.label.text and live.label.body.text == excerpt)
 	assert(not live.label.text.contains("修改布局"))
 	assert(live.projects.settings.get_value("classroom","hover_excerpts"))
 	assert(panel.position.x+panel.size.x <= study.root.position.x)
@@ -550,15 +555,140 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 		seat.reply = excerpt.repeat(100)
 	live.accept(study,details.duplicate(true))
 	await render(study,live,4)
-	assert(live.label.body.get_line_count() > live.label.body.max_lines_visible)
+	assert(live.label.body.get_content_height() > live.label.scroll.size.y)
 	assert(panel.size.y <= floori(study.overlay.last_area.size.y*.70))
 	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
-	assert(panel.mouse_passthrough)
+	assert(not panel.mouse_passthrough and panel.unfocusable)
+	var bubble = live.label
+	var input := preload("res://tests/bubble_input.gd")
+	var current: String = bubble.seat_id
+	var title: Vector2 = bubble.heading.position
+	assert(bubble.retain(panel.position+panel.size/2,Time.get_ticks_msec()))
+	input.click(bubble,bubble.scroll,MOUSE_BUTTON_WHEEL_DOWN)
+	await render(study,live,2)
+	assert(bubble.scroll.scroll_vertical > 0 and bubble.heading.position == title and panel.unfocusable)
+	bubble.scroll.scroll_vertical = 0
+	await render(study,live,2)
+	input.select_first_words(bubble)
+	await render(study,live,2)
+	var selected: String = bubble.body.get_selected_text()
+	assert(not selected.is_empty() and excerpt.contains(selected))
+	assert(not panel.unfocusable and panel.gui_get_focus_owner() == bubble.body)
+	assert(bubble.seat_id == current and panel.visible)
+	study.overlay.test_point = Vector2(2,2)
+	await study.root.get_tree().create_timer(.25).timeout
+	await render(study,live,2)
+	assert(not panel.visible and panel.unfocusable)
+	study.overlay.test_point = Vector2(.5,.33)
 	for seat in details:
 		seat.erase("reply")
 	live.accept(study,details.duplicate(true))
 	await render(study,live,3)
-	assert(live.label.heading.text.ends_with("任务") and live.label.body.text == "修改布局" and panel.size.y <= compact_size.y)
+	assert(live.label.heading.get_line_count() == 1 and live.label.body.text == "修改布局" and panel.size.y <= compact_size.y)
+	if OS.get_name() in ["macOS","Windows"]:
+		assert(not live.feed.questions and live.feed.source == "orca")
+		controls.buttons.questions.pressed.emit()
+		assert(live.projects.settings.get_value("classroom","orca_terminal_questions"))
+		for multiple in [false,true]:
+			var test_rows := details.duplicate(true)
+			var token := ("multiple" if multiple else "single").sha256_text()
+			for s in test_rows:
+				s.attention = true
+				s.mode = "wait"
+				s.eventId = token
+				s.prompt = {"question":"选择格式","options":["PNG","JPG"],"multiple":multiple,"token":token}
+			bubble.clear_content()
+			live.accept(study,test_rows)
+			await render(study,live,4)
+			assert(bubble.choices.size() == 2 and bubble.links.submit.disabled)
+			input.click(bubble,bubble.choices[0])
+			input.click(bubble,bubble.choices[1])
+			var expected := [0,1] if multiple else [1]
+			assert(bubble.checked_indices() == expected and live.feed.pending_answer.is_empty())
+			await render(study,live,2)
+			var target: String = bubble.seat_id
+			input.click(bubble,bubble.links.submit)
+			assert(live.feed.pending_answer == {"id":target,"token":token,"indices":expected})
+			assert(live.feed.pending_focus.is_empty())
+			live.feed.pending_answer = {}
+		var finished := details.duplicate(true)
+		for s in finished:
+			s.mode = "done"
+			s.attention = true
+			s.reply = "新版封面已完成"
+			s.artifacts = [{"name":"docs/cover.png","token":"file-one"}]
+			s.prompt = {"kind":"follow","question":"","options":[],"multiple":false,"token":"turn-one"}
+		bubble.clear_content()
+		live.accept(study,finished)
+		await render(study,live,4)
+		assert(bubble.entry.visible and bubble.documents.size() == 1 and bubble.links.read.visible)
+		assert(not bubble.links.read.get_rect().intersects(bubble.links.submit.get_rect()))
+		assert(bubble.documents[0].get_rect().end.y < bubble.entry.position.y)
+		input.click(bubble,bubble.entry)
+		bubble.entry.insert_text_at_caret("继续推进")
+		bubble.entry.text_changed.emit(bubble.entry.text)
+		assert(not panel.unfocusable and not bubble.links.submit.disabled)
+		await render(study,live,2)
+		assert(bubble.entry.text == "继续推进")
+		if args.has("--summary-save"):
+			var preview_path := args[args.find("--summary-save")+1].get_basename()+"-follow.png"
+			assert(panel.get_texture().get_image().save_png(preview_path) == OK)
+		var follow_id: String = bubble.seat_id
+		input.click(bubble,bubble.links.submit)
+		assert(live.feed.pending_answer == {"id":follow_id,"token":"turn-one","indices":[],"text":"继续推进"})
+		live.feed.pending_answer = {}
+		bubble.clear_content()
+		await render(study,live,3)
+		assert(bubble.entry.text.is_empty() and bubble.links.submit.disabled)
+		input.click(bubble,bubble.documents[0])
+		assert(live.feed.pending_answer == {"id":follow_id,"token":"file-one","file":true})
+		live.feed.pending_answer = {}
+		bubble.clear_content()
+		await render(study,live,3)
+		input.click(bubble,bubble.links.read)
+		assert(live.attention.marks.has(follow_id))
+		# An idle project only appears when the attention filter is off.
+		live.projects.attention_only = false
+		for s in finished:
+			s.mode = "idle"
+			s.attention = false
+			s.prompt.token = "turn-two"
+		bubble.clear_content()
+		live.accept(study,finished)
+		await render(study,live,4)
+		assert(bubble.entry.visible and not bubble.links.read.visible)
+		input.click(bubble,bubble.entry)
+		bubble.entry.insert_text_at_caret("继续")
+		bubble.entry.text_changed.emit(bubble.entry.text)
+		input.click(bubble,bubble.links.submit)
+		assert(live.feed.pending_answer.get("text") == "继续")
+		live.feed.pending_answer = {}
+		live.projects.attention_only = true
+		var approval := details.duplicate(true)
+		for s in approval:
+			s.mode = "wait"
+			s.attention = true
+			s.prompt = {"kind":"create","question":"project/notes.txt\n\n今天更新了封面。","options":["Allow once","Reject"],"multiple":false,"token":"file-create"}
+		bubble.clear_content()
+		live.accept(study,approval)
+		await render(study,live,4)
+		assert(not bubble.entry.visible and bubble.documents.is_empty() and bubble.links.submit.disabled)
+		assert(bubble.choices.size() == 2 and not bubble.links.read.visible)
+		input.click(bubble,bubble.choices[1])
+		assert(live.feed.pending_answer.is_empty())
+		bubble.links.submit.button_down.emit()
+		for s in approval:
+			s.prompt.token = "new-create"
+		live.accept(study,approval)
+		await render(study,live,3)
+		bubble.links.submit.pressed.emit()
+		assert(live.feed.pending_answer.is_empty() and bubble.links.submit.disabled)
+		if args.has("--summary-save"):
+			var permission_path := args[args.find("--summary-save")+1].get_basename()+"-permission.png"
+			assert(panel.get_texture().get_image().save_png(permission_path) == OK)
+		controls.buttons.questions.pressed.emit()
+		assert(not live.feed.questions and live.rows.all(func(s): return not s.has("prompt")))
+		print("PASS Orca opt-in: single, multiple, explicit submit, clearing")
 	for seat in details:
 		seat.reply = excerpt
 	controls.buttons.summaries.pressed.emit()
@@ -567,7 +697,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	assert(live.rows.all(func(s): return not s.has("summary") and not s.has("reply")))
 	live.accept(study,details)
 	await render(study,live,3)
-	assert(not live.label.text.contains(excerpt) and live.label.heading.get_line_count() == 2 and live.label.body.text.is_empty())
+	assert(not live.label.text.contains(excerpt) and live.label.heading.get_line_count() == 1 and live.label.body.text.is_empty())
 	assert(live.rows.all(func(s): return not s.has("summary") and not s.has("reply")))
 	study.overlay.test_point = Vector2(-1,-1)
 	print("PASS local excerpt: opt-in, placement, immediate clear and stale poll discard")
@@ -580,6 +710,9 @@ func check_narrow(study,live,desk_width: int) -> void:
 		var width: int = (slots+1)*desk_width+100
 		study.overlay.last_area = Rect2i(right-width,area.position.y,width,area.size.y)
 		live.reflow(study)
+		# place() rearms the real monitor poll. Keep slow frames from replacing
+		# the simulated work area before the assertions. Restoring it below rearms polling.
+		study.overlay.next_layout = Time.get_ticks_msec()+300000
 		await render(study,live,2)
 		assert(projects.member_slots == slots and projects.pinned == "6")
 		assert(live.visible_rows[2].id == "10")
@@ -587,6 +720,7 @@ func check_narrow(study,live,desk_width: int) -> void:
 		assert(study.root.size.x <= width and study.overlay.desk_width() == desk_width)
 		assert(projects.turn(true))
 		live.arrange(study)
+		study.overlay.next_layout = Time.get_ticks_msec()+300000
 		await render(study,live,2)
 		assert(projects.width == slots+1 and projects.member_page == 0)
 		check_axis(study,live)

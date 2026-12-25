@@ -30,6 +30,8 @@ func run() -> void:
 	Ui.locale = "zh"
 	assert(Ui.text("等待") == "等待")
 	test_initial_styles()
+	test_attention()
+	test_bubble_actions()
 	var projects := Projects.new()
 	projects.setup(root,ThemeDB.fallback_font,"")
 	var a := seat("a","one")
@@ -187,3 +189,86 @@ func test_initial_styles() -> void:
 	assert(restored.initialize_styles([seat("later","new")]))
 	assert(restored.outfit("new",true) == p.outfit("new",true))
 	assert(restored.settings.has_section_key("initial_portraits","later"))
+
+func test_attention() -> void:
+	var inbox := preload("res://classroom/attention.gd").new()
+	var cfg := ConfigFile.new()
+	inbox.load_source("orca",cfg)
+	var done := seat("a","one")
+	var wait := seat("b","one")
+	var error := seat("c","two")
+	done.merge({"attention":true,"mode":"done","eventId":"first","reply":"private"},true)
+	wait.merge({"attention":true,"mode":"wait","reply":"question"},true)
+	error.merge({"attention":true,"mode":"error","eventId":"third"},true)
+	var snapshot := [done,error,wait]
+	inbox.observe(snapshot)
+	assert(inbox.queue == ["b"] and inbox.actions("b").is_empty())
+	assert(inbox.actions("a") == ["read"] and inbox.actions("c").is_empty())
+	var token: String = inbox.events.a.token
+	assert(inbox.mark_read("a",token) and not inbox.mark_read("a",token))
+	inbox.observe(snapshot)
+	var display := snapshot.duplicate(true)
+	inbox.apply(display)
+	assert(display[0].mode == "idle" and not display[0].attention)
+	assert(display[1].attention and display[2].attention)
+	assert(inbox.save(cfg,"") and not cfg.encode_to_text().contains("private"))
+	inbox.load_source("t3code",cfg)
+	inbox.observe(snapshot)
+	assert("read" in inbox.actions("a"))
+	inbox.load_source("orca",cfg)
+	inbox.observe(snapshot)
+	assert(inbox.actions("a").is_empty())
+	done.eventId = "second"
+	inbox.observe(snapshot)
+	assert(not inbox.mark_read("a",token) and "read" in inbox.actions("a"))
+	error.mode = "wait"
+	inbox.observe(snapshot)
+	assert(inbox.adjacent("b",1) == "c" and inbox.adjacent("c",-1) == "b")
+	assert(inbox.actions("b") == ["next"] and inbox.actions("c") == ["prev"])
+	wait.mode = "done"
+	inbox.observe(snapshot)
+	assert(inbox.mark_read("b",inbox.events.b.token))
+	wait.reply = "another result"
+	inbox.observe(snapshot)
+	assert(inbox.marks.is_empty())
+	assert(inbox.mark_read("b",inbox.events.b.token))
+	inbox.disconnect_source()
+	assert(inbox.marks.is_empty())
+	print("PASS attention: waiting-only queue, source isolation, restart, new result, stale actions and disconnect")
+
+# This runs from both package scripts, including Windows without a desktop GPU.
+func test_bubble_actions() -> void:
+	var feed := preload("res://classroom/session_feed.gd").new()
+	var settings := ConfigFile.new()
+	settings.set_value("classroom","orca_terminal_questions",true)
+	feed.restore(settings)
+	assert(feed.questions == (OS.get_name() in ["macOS","Windows"]))
+	settings.set_value("classroom","source","t3code")
+	feed.restore(settings)
+	assert(not feed.questions and feed.action_key() == "t3code_terminal_questions")
+	feed.fixture = "unused"
+	feed.folders = ["project"]
+	var rows := [{"id":"one","linked":true,"prompt":{"token":"new"}}]
+	feed.pending_answer = {"id":"one","token":"old","text":"secret","indices":[]}
+	assert(feed.poll(1,rows,true).has("changed") and feed.pending_answer.is_empty())
+	feed.pending_answer = {"id":"one","file":true,"token":"missing"}
+	assert(feed.poll(2,rows,true).has("changed") and feed.pending_answer.is_empty())
+	assert(not feed.worker.is_started())
+	var bubble := preload("res://overlay/hover_bubble.gd").new()
+	bubble.attach(root)
+	var area := Rect2i(0,0,1024,768)
+	var info := {"mode":"wait","single":true,"entry":true,"agent":"Demo"}
+	bubble.present("Project",Vector2i(880,350),area,1.,info,"Format","one",["PNG","JPG"],["submit"],"first")
+	assert(bubble.entry.visible and bubble.links.submit.disabled)
+	bubble.choices[0].button_pressed = true
+	assert(bubble.checked_indices() == [0])
+	bubble.entry.insert_text_at_caret("继续")
+	bubble.entry.text_changed.emit(bubble.entry.text)
+	assert(bubble.checked_indices().is_empty() and not bubble.links.submit.disabled)
+	bubble.entry.text_changed.emit("/exit")
+	assert(bubble.links.submit.disabled)
+	bubble.present("Project",Vector2i(880,350),area,1.,info,"Format","two",["PNG","JPG"],["submit"],"second")
+	assert(bubble.entry.text.is_empty() and bubble.links.submit.disabled)
+	bubble.clear_content()
+	bubble.panel.queue_free()
+	print("PASS bubble actions: preferences, expired request, short input and draft isolation")

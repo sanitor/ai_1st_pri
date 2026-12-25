@@ -64,6 +64,25 @@ function combine(worktrees,terminals,describe){
       const key=w.repoId?['repoId',w.repoId]:w.repo?['repo',w.repo]:['worktree',w.worktreeId]
       const projectId=createHash('sha256').update(JSON.stringify(key)).digest('hex')
       const row={view,handle,tabId:matches[0]?.tabId,leafId:matches[0]?.leafId,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'}
+      if(handle && matches[0].incarnationId && terminals.filter(t=>t.handle===handle).length===1)
+        row.incarnationId=matches[0].incarnationId
+      const terminal=matches[0]
+      if (describe && handle && (!w.environment || w.environment.id==='local')) {
+        row.root=w.path
+        row.lastAssistantMessage=a.lastAssistantMessage
+      }
+      if(row.incarnationId && terminal.agentIdentity===a.agentType && terminal.writable===true &&
+         terminal.verdict==='live' && a.stateStartedAt && (!w.environment || w.environment.id==='local')) {
+        if (a.agentWait?.source==='hook' && a.agentWait.since) {
+          row.waitSince=a.agentWait.since
+          if (a.toolName==='Write') Object.assign(row,{root:w.path,toolName:a.toolName,toolInput:a.toolInput})
+        }
+        if (status==='completed' && !a.agentWait)
+          row.completion=JSON.stringify([a.orcaSessionId,a.stateStartedAt])
+      }
+      if(a.stateStartedAt&&view.attention)row.eventId=createHash('sha256').update(
+        JSON.stringify([id,a.orcaSessionId,a.stateStartedAt,status])).digest('hex')
+      if(typeof a.displayName==='string')row.agentName=a.displayName.trim()
       // Excerpts stay outside the HTTP view and are opt-in for the desktop bridge.
       if(describe&&handle)Object.assign(row,describe(a))
       rows.set(id,row)
@@ -71,8 +90,8 @@ function combine(worktrees,terminals,describe){
   }
   return rows
 }
-async function snapshot(run=orca,describe){
-  const [w,t]=await Promise.all([run('worktree','ps'),run('terminal','list')])
+async function snapshot(run=orca,describe,wait=false){
+  const [w,t]=await Promise.all([run('worktree','ps',...(wait?['--agent-wait']:[])),run('terminal','list')])
   return combine(w.worktrees,t.terminals,describe)
 }
 // A switch receipt describes the requested terminal. Restoring the window can

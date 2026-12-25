@@ -18,7 +18,8 @@ def check(*args):
 def main():
     if sys.platform not in ("win32","darwin"):
         sys.exit("The desktop classroom requires Windows or macOS")
-    check("node", "--test", "tests/sources.test.cjs", "tests/orca_bridge.test.cjs", "../../experiments/orca_live/test.cjs")
+    check("node", "--test", "tests/sources.test.cjs", "tests/actions.test.cjs", "tests/questions.test.cjs", "tests/orca_bridge.test.cjs", "../../experiments/orca_live/test.cjs",
+          "../../experiments/orca_actions/test.cjs")
     if sys.platform == "darwin":
         check(engine_path(), "--headless", "-s", "tests/session_processes.gd", "--", shutil.which("node"))
     units = subprocess.run([engine_path(), "--headless", "--quit-after", "12", "-s", "tests/desktop_unit.gd"],
@@ -41,7 +42,7 @@ def main():
                      "portrait-hair","portrait-fit","portrait-skull","portrait-flower","portrait-phones","portrait-mask",
                      *(f"styles-{i}" for i in range(7)),
                      "single", "grid", "projects", "hover-preview", "orca-axis",
-                     "orca-slide", "orca-close", "orca-settings", "orca-summary"):
+                     "orca-slide", "orca-close", "orca-settings", "orca-summary", "orca-summary-follow", "orca-summary-permission", "question", "attention"):
             image = dest / f"{name}.png"
             if not image.is_file() or image.stat().st_size < 1000:
                 sys.exit(f"Missing or empty preview: {name}")

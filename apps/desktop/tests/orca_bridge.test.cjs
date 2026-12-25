@@ -39,6 +39,13 @@ test('Windows CLI discovery handles custom PATH, GUI folder and system installat
   assert.equal(lookup(),system)
 })
 
+test('desktop agent names prefer explicit names and never infer one from a conversation',()=>{
+  const named=displayName=>first(snapshot({...w,agents:[{...agent,agentType:'codex',displayName,conversationName:'private'}]}))
+  assert.equal(named('  Atlas  ').agent,'Atlas')
+  assert.equal(named('  ').agent,'codex')
+  assert.equal(named(null).agent,'codex')
+})
+
 test('project state into the five actions without exposing prompts or handles',()=>{
   for(const [state,unread,interrupted,mode] of [
     ['working',false,false,'write'],['blocked',false,false,'wait'],['waiting',false,false,'wait'],
@@ -188,4 +195,19 @@ test('check the active agent after reveal and retry once within the same worktre
   activeLeafId='leaf'
   work.isActive=false
   assert.deepEqual(await request(id,run,false,reveal),{ok:false})
+})
+
+test('Orca attention identifies a new state without exposing the session or prompt',async()=>{
+  const {request}=require('../sources/orca/index.cjs')
+  async function read(stateStartedAt){
+    const work={...w,agents:[{...agent,state:'waiting',orcaSessionId:'private',stateStartedAt}]}
+    const result=await request(undefined,async cmd=>cmd==='worktree'?{worktrees:[work]}:{terminals:[t]})
+    return result.seats[0]
+  }
+  const row=await read(1)
+  assert.match(row.eventId,/^[a-f0-9]{64}$/)
+  assert.doesNotMatch(JSON.stringify(row),/private/)
+  assert.equal((await read(1)).eventId,row.eventId)
+  assert.notEqual((await read(2)).eventId,row.eventId)
+  assert.equal((await read(null)).eventId,undefined)
 })

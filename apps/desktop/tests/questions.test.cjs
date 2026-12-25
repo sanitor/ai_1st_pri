@@ -1,0 +1,210 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {dispatch}=require('../sources/host.cjs')
+const {parse}=require('../sources/orca/menu.cjs')
+
+const codex=[
+  'Question 1/1 (1 unanswered)','选择格式',
+  '› 1. PNG       透明背景','2. JPG       照片',
+  '3. None of the above  Optionally, add details in notes (tab)',
+  'tab to add notes | enter to submit answer | esc to interrupt'
+]
+const claude=['☐ Format','Choose format','❯ 1. PNG','Image','2. JPG','Photo','3. Type something.',
+  '────────','4. Chat about this','Enter to select · ↑/↓ to navigate · Esc to cancel']
+const opencode=['▣  Build · mock','┃','┃  Choose format','┃','┃  1. PNG','┃     Image',
+  '┃  2. JPG','┃     Photo','┃  3. Type your own answer','┃','┃  ↑↓ select  enter submit  esc dismiss','┃']
+const frame=tail=>({tail,source:'screen',status:'running',handle:'private',latestCursor:10})
+
+test('native menus require complete numbered options, prompt and footer',()=>{
+  for(const [name,lines] of Object.entries({codex,claude,opencode})){
+    assert.equal(parse(name,frame(lines)).options.length,2)
+    for(const tail of [lines.slice(0,-1),lines.slice(1),[...lines,'$ '],
+        lines.map(l=>l.replace('2. JPG','1. JPG')),lines.map(l=>l.replace('JPG','PNG')),
+        lines.map(l=>l.replace('2. JPG','2. JPG ✓'))]){
+      assert.equal(parse(name,frame(tail)),null)
+    }
+    for(const update of [{draft:'unsent'},{source:'stream'},{status:'exited'}])
+      assert.equal(parse(name,{...frame(lines),...update}),null)
+  }
+  assert.equal(parse('claude',frame(['Do you want to create a file?','❯ 1. Yes','2. No','Esc to cancel · Tab to amend'])),null)
+  assert.equal(parse('opencode',frame(['┃  △ Permission required','┃  Allow once   Allow always   Reject'])),null)
+})
+
+function fixture(client='codex',lines=codex){
+  const a={paneKey:'t:l',state:'waiting',agentType:client,stateStartedAt:42,agentWait:{source:'hook',since:42}}
+  const term={worktreeId:'w',tabId:'t',leafId:'l',handle:'private',incarnationId:'one',
+    agentIdentity:client,verdict:'live',connected:true,writable:true}
+  const state={a,term,screen:frame(lines),keys:[],reads:0,terms:[term]}
+  async function run(cmd,op,...args){
+    if(cmd==='status')return {runtime:{appVersion:'1.4.319',reachable:true}}
+    if(cmd==='worktree' && op==='ps')return {worktrees:[{worktreeId:'w',displayName:'Demo',agents:[a]}]}
+    if(cmd==='terminal' && op==='list')return {terminals:state.terms}
+    assert.deepEqual(args.slice(0,2),['--terminal','private'])
+    if(op==='read'){
+      state.reads++
+      state.onRead?.()
+      assert.deepEqual(args.slice(2),['--screen'])
+      return {terminal:state.screen}
+    }
+    assert.equal(op,'send')
+    state.keys.push(args.slice(2))
+    state.onKey?.()
+    return {send:{}}
+  }
+  state.get=(data={})=>dispatch({source:'orca',terminalQuestions:true,summaries:true,...data},undefined,{run})
+  state.prompt=async()=> {
+    const {seats:[row]}=await state.get()
+    const {seats:[shown]}=await state.get({hover:row.id})
+    return {id:row.id,token:shown.prompt.token,indices:[1]}
+  }
+  return state
+}
+const desktop={skip:!['darwin','win32'].includes(process.platform)}
+
+test('no scan when off, wrong hover, old MCP opt-in or missing native wait hook',desktop,async()=>{
+  const f=fixture()
+  const {seats:[s]}=await f.get()
+  for(const flags of [{terminalQuestions:false,questions:true},{summaries:false},{hover:'0'.repeat(64)}])
+    assert.equal((await f.get({hover:s.id,...flags})).seats[0].prompt,undefined)
+  f.a.agentWait={source:'prompt-text',reason:'agent-startup-menu-prompt'}
+  assert.equal((await f.get({hover:s.id})).seats[0].prompt,undefined)
+  assert.equal(f.reads,0)
+})
+
+test('stale, disabled, ambiguous, changed identity or manual answer never writes',desktop,async()=>{
+  for(const change of [
+    f=>f.term.incarnationId='two',f=>f.term.agentIdentity='claude',f=>f.term.orphaned=true,
+    f=>f.a.state='done',f=>f.a.stateStartedAt++,f=>f.a.agentWait.since++,
+    f=>f.screen.latestCursor++,f=>f.screen.tail=['$'],f=>f.screen.draft='draft',
+    f=>f.terms.push({...f.term,leafId:'other'}),f=>f.screen.tail=['changed',...codex]
+  ]){
+    const f=fixture(), answer=await f.prompt()
+    change(f)
+    assert.ok(!(await f.get({answer}).catch(()=>({ok:false}))).ok)
+    assert.deepEqual(f.keys,[])
+  }
+  const f=fixture(),answer=await f.prompt()
+  for(const indices of [[0,1],[-1],[2],[],[0,0],['0']])
+    assert.equal((await f.get({answer:{...answer,indices}})).ok,false)
+  assert.equal((await f.get({answer,terminalQuestions:false})).ok,false)
+  assert.deepEqual(f.keys,[])
+})
+
+test('never press Enter after a mismatched cursor move or retry a lost receipt',desktop,async()=>{
+  for(const update of [()=>{},f=>f.screen.tail=['$'],f=>f.a.state='done',()=>{throw Error('lost')}]) {
+    const f=fixture(),answer=await f.prompt()
+    f.onKey=()=>update(f)
+    assert.equal((await f.get({answer})).ok,false)
+    assert.deepEqual(f.keys,[['--text','\x1b[B']])
+  }
+})
+
+test('OpenCode shortcut sends exactly one digit with no trailing enter',desktop,async()=>{
+  const f=fixture('opencode',opencode),answer=await f.prompt()
+  f.onKey=()=>{f.a.state='working'; f.screen.tail=['received JPG']}
+  assert.equal((await f.get({answer})).ok,true)
+  assert.equal((await f.get({answer})).ok,false)
+  assert.deepEqual(f.keys,[['--text','2']])
+})
+
+test('only contiguous description lines in the same column are folded',()=>{
+  for (const [name,lines,index,prefix] of [
+    ['codex',codex,2,' '.repeat(codex[2].indexOf('透明'))],
+    ['claude',claude,3,'     '],['opencode',opencode,5,'┃     ']
+  ]) {
+    const tail=lines.slice()
+    tail.splice(index,1,(name==='codex'?'› 1. PNG       ':prefix)+'保留原始',prefix+'文件')
+    assert.equal(parse(name,frame(tail)).options[0],'PNG · 保留原始文件')
+    for (const part of ['文件',' '+prefix+' 文件',prefix+'2. other',prefix+'\u202eother',prefix+'x'.repeat(510)]) {
+      const bad=tail.slice()
+      bad[index+1]=part
+      assert.equal(parse(name,frame(bad)),null)
+    }
+  }
+})
+
+const moved=codex.map(s=>s.replace('› 1.','1.').replace('2. JPG','› 2. JPG'))
+test('a delayed repaint or receipt causes only reads, never duplicate input',desktop,async()=>{
+  const f=fixture(),answer=await f.prompt()
+  f.onKey=()=>{
+    let reads=0
+    f.onRead=()=>{
+      if (++reads!==2) return
+      if (f.keys.length===1) f.screen=frame(moved)
+      else { f.a.state='working'; f.screen=frame(['received JPG']) }
+    }
+  }
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text','\x1b[B'],['--enter']])
+})
+
+test('a new question or waiting event after navigation blocks Enter',desktop,async()=>{
+  for (const change of [f=>f.screen.tail[1]='另一个问题',f=>f.a.agentWait.since++,f=>f.term.incarnationId='two']) {
+    const f=fixture(),answer=await f.prompt()
+    f.onKey=()=>{f.screen=frame(moved.slice());change(f)}
+    assert.equal((await f.get({answer})).ok,false)
+    assert.deepEqual(f.keys,[['--text','\x1b[B']])
+  }
+})
+
+test('Claude multi-select wraps at a different indent from single choice',()=>{
+  const lines=['←  ☐ Format  ✔ Submit  →','选择格式','❯ 1. [ ] PNG','  保留原始','  文件',
+    '  2. [ ] JPG','  快速预览','  3. [ ] Type something','     Submit',...claude.slice(-3)]
+  assert.deepEqual(parse('claude',frame(lines)).options,['PNG · 保留原始文件','JPG · 快速预览'])
+})
+
+test('missing Confirm on OpenCode review blocks the final Enter',desktop,async()=>{
+  const lines=['▣  Build · mock','┃   Format   Confirm','┃  Choose format (select all that apply)',
+    '┃  1. [ ] PNG','┃     Image','┃  2. [ ] JPG','┃     Photo','┃  3. [ ] Type your own answer',
+    '┃  ⇆ tab  ↑↓ select  enter toggle  esc dismiss','┃']
+  const f=fixture('opencode',lines),answer=await f.prompt()
+  f.onKey=()=>{
+    f.screen=frame(f.keys.length===1?lines.map(s=>s.replace('[ ] JPG','[✓] JPG')):
+      ['┃   Format','┃  Review','┃  Format: JPG','┃  ⇆ tab  enter submit  esc dismiss','┃'])
+  }
+  assert.equal((await f.get({answer})).ok,false)
+  assert.deepEqual(f.keys,[['--text','2'],['--text','\t']])
+})
+
+test('missing hook shows a local explanation with no terminal read',desktop,async()=>{
+  const f=fixture()
+  delete f.a.agentWait
+  const {seats:[s]}=await f.get()
+  assert.equal((await f.get({hover:s.id})).seats[0].hint,'hook')
+  assert.equal(f.reads,0)
+})
+
+test('completed follow-up never confirms a different draft or repeats after a lost receipt',desktop,async()=>{
+  const lines=['──','❯','──','● high · /effort']
+  for (const situation of ['draft','wrong echo','changed turn','lost','success']) {
+    const f=fixture('claude',lines)
+    f.a.state='done'
+    delete f.a.agentWait
+    const answer={...await f.prompt(),text:'继续',indices:[]}
+    if (situation==='draft') f.screen.draft='mine'
+    f.onKey=()=>{
+      if(f.keys.length===1) {
+        f.screen.draft=situation==='wrong echo'?'original':answer.text
+        if(situation==='changed turn')f.a.stateStartedAt++
+      } else {
+        if (situation==='lost') throw Error('No receipt')
+        f.a.state='working'
+        delete f.screen.draft
+      }
+    }
+    const reply=await f.get({answer}).catch(()=>({ok:false}))
+    assert.equal(reply.ok,situation==='success')
+    assert.deepEqual(f.keys,situation==='draft'?[]:
+      ['success','lost'].includes(situation)?[['--text','继续'],['--enter']]:[['--text','继续']])
+  }
+})
+
+test('a competing answer and invalid custom inputs never reach the terminal',desktop,async()=>{
+  const f=fixture(),answer=await f.prompt()
+  for (const data of [{text:'answer'},{text:'/exit',indices:[]},{text:'one\ntwo',indices:[]}]){
+    assert.equal((await f.get({answer:{...answer,...data}})).ok,false)
+  }
+  f.a.state='working'
+  assert.equal((await f.get({answer})).ok,false)
+  assert.deepEqual(f.keys,[])
+})

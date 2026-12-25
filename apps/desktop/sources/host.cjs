@@ -1,4 +1,5 @@
 // One request per process. The catalog is bundled code, never a path from preferences.
+const {artifacts}=require('./artifacts.cjs')
 const catalog = require('./catalog.json')
 const {createInterface} = require('node:readline')
 const {SourceError, required} = require('./shared.cjs')
@@ -16,12 +17,15 @@ function versionWarning(actual, tested) {
 }
 
 // Only the small view model crosses into Godot. Never forward provider objects.
-function present(row, summaries) {
+function present(row, summaries, questions) {
   const {id,projectId,projectName,agent,workspace,mode,linked,attention,canFocus=linked,revision=''} = row
   for (const key of [id,projectId,agent,workspace,projectName]) required(key)
   if (!['idle','wait','write','error','done'].includes(mode) ||
       [linked,attention,canFocus].some(x=>typeof x!=='boolean')) throw Error('Invalid session')
   const view = {id,projectId,projectName,agent,workspace,mode,linked,attention,canFocus,revision}
+  if (attention && typeof row.eventId==='string' && /^[a-f0-9]{64}$/.test(row.eventId)) view.eventId=row.eventId
+  if (questions && linked && row.hint) view.hint=row.hint
+  if (questions && linked && row.prompt) view.prompt = row.prompt
   if (summaries && linked && row.reply) view.reply = row.reply
   if (summaries && linked && row.summary) view.summary = row.summary
   return view
@@ -34,12 +38,33 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
   const options = {...overrides,folders:spec.folders ? input.folders : []}
   const source = create({spec,options,signal,checkVersion})
   try {
+    const questions = ['orca','thinkrail','t3code'].includes(input.source) && input.terminalQuestions===true &&
+      input.summaries===true && ['darwin','win32'].includes(process.platform)
+    if (Object.hasOwn(input,'artifact')) {
+      const {id,token}=input.artifact||{}
+      if (input.summaries!==true || input.focus || input.answer || !/^[a-f0-9]{64}$/.test(id)) return {ok:false}
+      const matches=(await source.snapshot(true,null,id)).filter(row=>row.id===id)
+      const file=matches.length===1 && artifacts(matches[0]).find(item=>item.token===token)
+      return file?{ok:true,file:file.file}:{ok:false,changed:true}
+    }
+    if (Object.hasOwn(input,'answer')) {
+      if (!questions || input.focus || !input.answer || !/^[a-f0-9]{64}$/.test(input.answer.id)) return {ok:false}
+      return await source.answer(input.answer)
+    }
     if (input.focus) {
       if (!/^[a-f0-9]{64}$/.test(input.focus)) return {ok:false}
       return await source.focus(input.focus,input.revision)
     }
     const summaries = input.summaries === true
-    const seats = (await source.snapshot(summaries)).map(row=>present(row,summaries))
+    const hover=summaries && /^[a-f0-9]{64}$/.test(input.hover)?input.hover:null
+    const seats = (await source.snapshot(summaries,questions?hover:null,hover)).map(row=>{
+      const view=present(row,summaries,questions)
+      if (row.id===hover) {
+        const files=artifacts(row).map(({name,token})=>({name,token}))
+        if(files.length) view.artifacts=files
+      }
+      return view
+    })
     if (new Set(seats.map(s=>s.id)).size !== seats.length) throw Error('Duplicate session')
     return {ok:true,seats,warning}
   } finally {

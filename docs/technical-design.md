@@ -8,6 +8,10 @@
 
 macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO、自动 LOD 和透明像素命中。macOS 用 Metal，布局按 Godot 桌面坐标的 backing scale 换算，主屏可用区排除菜单栏和 Dock。设置与外观编辑使用独立原生窗口。应用包携带 Godot 和 Node，Finder 启动无需 shell 环境。平台适配只负责定位 CLI、验证本地桌面进程、前置窗口与协议处理。无法确认会话时沿用手动定位提示。保留 Legacy 和 Windows 发布链路。
 
+## M8 桌面快捷处理
+
+[在桌面处理 Agent 的小事](desktop-actions.md)梳理了等待答复、完成消灯和跨项目连续处理的交互，以及各来源需要验证的能力。默认保持只读。[气泡操作](orca-questions.md)按来源分别开启。已接入答题、跟进、产物查看与限定的单次授权，三个编排器已在 macOS 隔离项目中验证，Windows 实机验收待完成。
+
 ## T3 macOS 发布包瘦身
 
 **3D 版路线图 · 已完成初测，尚未实施。** 保持应用自带运行时，用户无须另装 Node.js 或 Godot。[签名与商店发行](mac-app-store.md)仍优先推进。
@@ -34,6 +38,8 @@ macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO�
 - [ ] 在发布 CI 中记录两个体积指标，按[发布流程](releasing.md)从最终 DMG 安装验收。
 
 ### 第二阶段 · 运行时预研
+
+Orca 终端答题沿用 [Node.js 会话宿主](../apps/desktop/sources/host.cjs) 调用 Orca CLI。停用 MCP 后，来源发现、版本检查、状态轮询、定位、菜单解析和按键复核仍依赖这个宿主。只有替代宿主覆盖全部来源（含 Codex 的 SQLite 读取和 ThinkRail 的 WebSocket 通信），并通过双平台无系统 Node.js 的安装验收，才能从发行包移除 Node.js。
 
 探索目标为 DMG 小于 30 MB、安装后小于 100 MB。以下方向独立测量收益，再决定是否采用。
 
@@ -79,7 +85,7 @@ macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO�
 
 点击时重读快照，确认原座位仍唯一对应终端后执行 `orca terminal switch --terminal <handle> --json`。兼容 result.focus.navigated 和旧版 result.navigated，回执中的终端、工作树、标签和分屏标识必须与目标一致。桌面端在首次收到匹配回执后尝试前置 Orca 一次，再通过 `worktree ps` 和 `terminal list --worktree id:<id> --include-visual-layouts` 复核工作树、活动标签和活动分屏。旧版返回中没有布局字段时沿用回执校验。若切换或复核失败，重新解析同一个座位，最多重试一次。仍无法确认就提示定位失败。仅窗口前置失败且已确认选中目标时，提示用户打开 Orca。未读状态由 Orca 管理。
 
-桌面端仅在悬停时显示本地提取的任务或结果短摘，避免展示代码块、工具参数、终端正文或句柄。摘要不落盘、不上传。浏览器原型继续仅接收状态和工作区信息。应用不创建任务、不发送输入、不读取私有数据库、不自建 PTY。
+桌面端仅在悬停时显示本地提取的任务或结果短摘，避免展示代码块、工具参数、终端正文或句柄。摘要不落盘、不上传。浏览器原型继续仅接收状态和工作区信息。普通轮询不发输入，不自建 PTY。用户开启气泡操作并明确提交时，桌面桥按来源复核目标后执行。
 
 ## 3. 状态与美术
 

@@ -102,7 +102,7 @@ func setup(study, face: Font) -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_bar = DesktopPopup.add_title_bar(panel,page)
 	title_bar.size = Vector2(218,48)
-	var keys := ["tab/0","tab/1","tab/2","scope/0","scope/1","cut/0","cut/1","location","download","recheck","source_prev","source_next","folder_add","folder_next","folder_remove","language","close","filter","summaries","portrait","minus","reset","plus","prev","next",
+	var keys := ["tab/0","tab/1","tab/2","scope/0","scope/1","cut/0","cut/1","location","download","recheck","source_prev","source_next","folder_add","folder_next","folder_remove","language","close","filter","summaries","questions","portrait","minus","reset","plus","prev","next",
 		"project_prev","project_next","member_prev","member_next"]
 	var palette := preload("res://classroom/project_rows.gd").PALETTES
 	for part in palette.size():
@@ -340,7 +340,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	var look := Portrait.read(projects.settings,seat.id,warm) if agent and not seat.is_empty() else {}
 	var snapshot := [tab,agent,blouse,warm,look,online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
 		projects.groups[seat.projectId].map(func(s): return s.id) if not seat.is_empty() else [],root.size,root.position,overlay.last_area,overlay.last_dpi,overlay.logical_height,
-		projects.page,projects.page_count,projects.attention_only,summaries,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
+		projects.page,projects.page_count,projects.attention_only,summaries,feed.questions,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
 	if state == snapshot:
 		return
 	state = snapshot
@@ -386,14 +386,20 @@ func layout_app(projects,overlay) -> void:
 		var on: bool = projects.attention_only if key == "filter" else summaries
 		buttons[key].add_theme_stylebox_override("normal",box(ALERT if on else Color("ffe6b4"),12))
 		place(buttons[key],Rect2(16,127 if key == "filter" else 185,368,45),16,1.)
+	if not is_demo and feed.source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows"]:
+		buttons.questions.disabled = not summaries
+		buttons.questions.text = Ui.text("气泡操作 · 实验版")+"     "+Ui.text("开" if feed.questions and summaries else "关")
+		buttons.questions.tooltip_text = Ui.text("悬停读取当前请求。提交会答题、追加消息或处理一次性授权。请勿输入敏感信息。")
+		buttons.questions.add_theme_stylebox_override("normal",box(ALERT if feed.questions else Color("ffe6b4"),12))
+		place(buttons.questions,Rect2(16,240,368,42),15,1.)
 	buttons.minus.text = "−"
 	buttons.reset.text = Ui.text("大小  %d%%")%roundi(overlay.logical_height/1.8)
 	buttons.plus.text = "+"
 	buttons.minus.disabled = overlay.logical_height <= 90
 	buttons.plus.disabled = overlay.logical_height >= 320
-	place(buttons.minus,Rect2(16,255,46,42),18,1.)
-	place(buttons.reset,Rect2(70,255,260,42),15,1.)
-	place(buttons.plus,Rect2(338,255,46,42),18,1.)
+	place(buttons.minus,Rect2(16,293,46,42),18,1.)
+	place(buttons.reset,Rect2(70,293,260,42),15,1.)
+	place(buttons.plus,Rect2(338,293,46,42),18,1.)
 	buttons.prev.text = Ui.text("上一页")
 	buttons.next.text = Ui.text("下一页")+(" !" if alert else "")
 	for key in ["prev","next"]:

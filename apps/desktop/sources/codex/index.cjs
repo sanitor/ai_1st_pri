@@ -3,6 +3,7 @@ const {homedir} = require('node:os')
 const path = require('node:path')
 const {execFile} = require('node:child_process')
 const {promisify} = require('node:util')
+const {createHash} = require('node:crypto')
 const {SourceError,linkedSession} = require('../shared.cjs')
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
@@ -67,20 +68,25 @@ function readRows(home,summaries) {
       (hasReceipts?'EXISTS(SELECT 1 FROM thread_read_receipts r WHERE r.thread_id=threads.id AND r.first_unread_turn IS NOT NULL)':'0')+
       ' AS unread FROM threads WHERE '+filters.join(' AND ')+' ORDER BY updated_at DESC,id'
     ).all()
-    const latest = history?.prepare('SELECT status FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1')
+    const latest = history?.prepare('SELECT status,rollout_ordinal FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1')
     const reply = summaries && history ? lastReply(history) : null
     const seats = []
     for (const row of rows) {
       if (!uuid.test(row.id) || !row.cwd) continue
-      const status = latest?.get(row.id)?.status
+      const turn = latest?.get(row.id)
+      const status = turn?.status
       if (!status && !row.started) continue
       const folder = path.normalize(row.cwd)
       const project = row.project || (process.platform==='win32'?folder.toLowerCase():folder)
       const url = 'codex://threads/'+row.id
+      const lastAssistantMessage=reply?.get(row.id)?.text
       const seat = linkedSession({source:'codex',instance:home,project,name:path.basename(folder)||'Codex',
         space:project,session:row.id,workspace:row.id.slice(-8),agent:'Codex',
-        mode:mode(status,row.unread),title:row.title,lastAssistantMessage:reply?.get(row.id)?.text,url},summaries)
-      seats.push({...seat,thread:row.id})
+        mode:mode(status,row.unread),title:row.title,lastAssistantMessage,url},summaries)
+      if (seat.attention && Number.isInteger(turn?.rollout_ordinal)) {
+        seat.eventId = createHash('sha256').update(JSON.stringify([seat.id,turn.rollout_ordinal,status])).digest('hex')
+      }
+      seats.push({...seat,thread:row.id,root:folder,lastAssistantMessage})
     }
     return seats
   } catch (error) {

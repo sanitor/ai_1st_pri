@@ -14,6 +14,7 @@ var page_count: int:
 var attention_counts := {}
 var expanded := ""
 var pinned := ""
+var waiting_leads := {}
 var page := 0
 var member_page := 0
 var seats := []
@@ -174,10 +175,23 @@ func priority(seat: Dictionary) -> int:
 		return 3
 	return 0 if seat.attention else (1 if seat.mode == "write" else 2)
 
+# Swap the representative in place. Only the nameplate can expand a row.
+func show_waiting(seat: Dictionary) -> void:
+	var project: String = seat.projectId
+	var target_page := floori(float(project_ids.find(project))/row_limit)
+	if page != target_page:
+		collapse()
+		page = target_page
+	waiting_leads[project] = seat.id
+	if expanded == project:
+		pinned = seat.id
+	rebuild()
+
 func representative(members: Array) -> Dictionary:
 	var best: Dictionary = members[0]
+	var preferred: String = pinned if best.projectId == expanded else waiting_leads.get(best.projectId,"")
 	for seat in members:
-		if seat.projectId == expanded and seat.id == pinned:
+		if seat.id == preferred:
 			return seat
 		if priority(seat) < priority(best):
 			best = seat
@@ -203,6 +217,10 @@ func update(rows: Array) -> void:
 		if fresh[id].is_empty():
 			fresh.erase(id)
 	groups = fresh
+	for project in waiting_leads.keys():
+		var id: String = waiting_leads[project]
+		if not groups.get(project,[]).any(func(s): return s.id == id and s.linked and s.attention and s.mode == "wait"):
+			waiting_leads.erase(project)
 	# Filter project IDs, never the group's members or stable source order.
 	project_ids = groups.keys()
 	if attention_only:
@@ -213,14 +231,6 @@ func update(rows: Array) -> void:
 	if not expanded.is_empty():
 		page = floori(project_ids.find(expanded)/float(row_limit))
 	rebuild()
-
-func hover_text(seat: Dictionary, status: String) -> String:
-	var members: Array = groups[seat.projectId]
-	var count: int = attention_counts.get(seat.projectId,0)
-	var summary := status
-	if count:
-		summary += Ui.text("  %d人待关注")%count
-	return "%s\n%d/%d  %s  %s"%[summary,members.find(seat)+1,members.size(),seat.agent,seat.workspace]
 
 func rebuild() -> void:
 	seats = []

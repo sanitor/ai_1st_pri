@@ -13,6 +13,14 @@ var checking := false
 var worker := Thread.new()
 var next_poll := 0
 var pending_focus := ""
+var questions := false
+var pending_answer := {}
+var hover_target := ""
+var hover_started := 0
+var requested_target := ""
+var attempted := {}
+
+var answering := false
 var revision := ""
 var focusing := false
 var reason := ""
@@ -23,11 +31,15 @@ var lock := Mutex.new()
 func spec() -> Dictionary:
 	return catalog[catalog.find_custom(func(item): return item.id == source)]
 
+func action_key() -> String:
+	return source+"_terminal_questions"
+
 func restore(settings: ConfigFile) -> void:
 	source = "orca"
 	var saved = settings.get_value("classroom","source","orca")
 	if catalog.any(func(item): return item.id == saved):
 		source = saved
+	questions = OS.get_name() in ["macOS","Windows"] and settings.get_value("classroom",action_key(),false) == true
 	var paths = settings.get_value(source,"folders",[])
 	folders = []
 	if paths is Array:
@@ -44,6 +56,10 @@ func invalidate() -> void:
 	probe_after = 0
 	next_poll = 0
 	pending_focus = ""
+	pending_answer = {}
+	hover_target = ""
+	requested_target = ""
+	answering = false
 	revision = ""
 	focusing = false
 	reason = ""
@@ -154,6 +170,15 @@ func offline_text() -> String:
 		return Ui.text("版本不兼容，正在重试")
 	return Ui.text("连接中…" if next_poll == 0 else "已离线，正在重试")
 
+func hover(id: String, now: int) -> void:
+	if hover_target != id:
+		hover_target = id
+		hover_started = now
+		if id.is_empty():
+			requested_target = ""
+	if not id.is_empty() and requested_target != id and now-hover_started >= 250:
+		next_poll = 0
+
 var worker_epoch := 0
 func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 	if worker.is_started():
@@ -166,6 +191,16 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 			checking = false
 		if reply.get("installation") is Dictionary:
 			installation = reply.installation
+		if answering:
+			var opening := pending_answer.has("file")
+			answering = false
+			pending_answer = {}
+			next_poll = 0
+			if reply.get("changed",false):
+				return {"changed":true}
+			if opening:
+				return {"file":reply.get("file","") if reply.get("ok",false) else ""}
+			return {"answered":reply.get("ok",false) == true}
 		if focusing:
 			pending_focus = ""
 			focusing = false
@@ -177,7 +212,7 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 			next_poll = now+2500
 			return {"seats":reply.seats}
 		return failed(now,reply.get("reason","offline"))
-	if now < next_poll and pending_focus.is_empty():
+	if now < next_poll and pending_focus.is_empty() and pending_answer.is_empty():
 		return {}
 	if fixture.is_empty() and (not FileAccess.file_exists(node_path) or not FileAccess.file_exists(bridge)):
 		return failed(now,"runtimeMissing")
@@ -190,6 +225,23 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 		return {"changed":true}
 	var payload := {"source":source,"folders":folders,"fixture":fixture,
 		"focus":pending_focus,"revision":revision,"summaries":summaries}
+	payload.terminalQuestions = questions and summaries and source in ["orca","t3code","thinkrail"]
+	requested_target = ""
+	if summaries and now-hover_started >= 250 and not focusing:
+		requested_target = hover_target
+		payload.hover = requested_target
+	if not pending_answer.is_empty():
+		var index := rows.find_custom(func(s): return s.linked and s.id == pending_answer.id)
+		var opening := pending_answer.has("file")
+		if focusing or not summaries or index < 0 or (opening and not rows[index].get("artifacts",[]).any(func(item): return item.token == pending_answer.token)) or (not opening and (not payload.terminalQuestions or rows[index].get("prompt",{}).get("token") != pending_answer.token)):
+			pending_answer = {}
+			return {"changed":true}
+		if opening:
+			payload.artifact = {"id":pending_answer.id,"token":pending_answer.token}
+		else:
+			attempted[pending_answer.id] = pending_answer.token
+			payload.answer = pending_answer
+		answering = true
 	if now < probe_after and installation.has("lookup"):
 		payload.lookup = installation.lookup
 	else:
@@ -206,5 +258,7 @@ func failed(now: int, code: String) -> Dictionary:
 	warning = ""
 	next_poll = now+5000
 	pending_focus = ""
+	pending_answer = {}
+	answering = false
 	focusing = false
 	return {"failure":true}

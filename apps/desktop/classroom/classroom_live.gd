@@ -22,6 +22,9 @@ var displayed := {}
 var page_size: int:
 	get: return row_limit if compact else 2*row_limit
 var feed := preload("res://classroom/session_feed.gd").new()
+var attention := preload("res://classroom/attention.gd").new()
+var preview_id := ""
+var preview_until := 0
 var notice_id := ""
 var presented_ids := []
 var presented_size := Vector2i.ZERO
@@ -106,6 +109,8 @@ func setup_label(study,args) -> void:
 			study.overlay.logical_height = clampi(saved,90,320)
 		controls = preload("res://classroom/classroom_controls.gd").new()
 		feed.restore(projects.settings)
+		attention.load_source(feed.source,projects.settings)
+		label.action.connect(local_action.bind(study))
 		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",false) == true
 		controls.feed = feed
 		var tab = projects.settings.get_value("classroom","settings_tab",0)
@@ -115,6 +120,12 @@ func setup_label(study,args) -> void:
 		controls.action.connect(control_action.bind(study))
 	study.root.title = Ui.text("AI 一小")
 	label.attach(study.root)
+	if demo:
+		label.answered.connect(answer_demo.bind(study))
+
+func answer_demo(id: String, choice: int, study) -> void:
+	if demo and online and controls.summaries:
+		demo.answer(study,self,id,choice)
 
 func zoom(study, direction: int) -> void:
 	if direction == 0:
@@ -135,6 +146,8 @@ func change_source(study, id: String, folders = null) -> void:
 		projects.settings.set_value(id,"folders",folders)
 	var saved: bool = projects.save_preference("source",id)
 	feed.restore(projects.settings)
+	attention.load_source(feed.source,projects.settings)
+	preview_id = ""
 	online = false
 	notice_id = ""
 	until = 0
@@ -245,15 +258,30 @@ func control_action(key: String,study) -> void:
 			if projects.turn(false,-1 if key == "prev" else 1):
 				projects.selected_id = ""
 				arrange(study)
+		"questions":
+			if not demo and controls.summaries and feed.source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows"]:
+				feed.questions = not feed.questions
+				if not projects.save_preference(feed.action_key(),feed.questions):
+					save_warning()
+				feed.invalidate()
+				for seat in rows:
+					seat.erase("prompt")
+					seat.erase("hint")
+					seat.erase("artifacts")
+				label.clear_content()
 		"summaries":
 			# Persist only the choice, never the content.
 			controls.summaries = not controls.summaries
 			if not projects.save_preference("hover_excerpts",controls.summaries):
 				save_warning()
 			if not controls.summaries:
+				feed.invalidate()
 				for seat in rows:
 					seat.erase("summary")
 					seat.erase("reply")
+					seat.erase("prompt")
+					seat.erase("hint")
+					seat.erase("artifacts")
 				label.clear_content()
 			if demo:
 				demo.refresh(study,self)
@@ -413,6 +441,14 @@ func accept(study, incoming: Array) -> void:
 		if not controls or not controls.summaries or not entry.linked:
 			entry.erase("summary")
 			entry.erase("reply")
+			entry.erase("prompt")
+		if not controls or not controls.summaries or not entry.linked or (not replay and entry.id != feed.hover_target):
+			entry.erase("artifacts")
+			entry.erase("hint")
+		if entry.has("prompt") and (not feed.questions or entry.mode not in ["wait","done","idle"]
+				or (not replay and entry.id != feed.hover_target)
+				or feed.attempted.get(entry.id) == entry.prompt.token):
+			entry.erase("prompt")
 		by_id[entry.id] = entry
 	var ordered := []
 	for old in rows:
@@ -420,6 +456,7 @@ func accept(study, incoming: Array) -> void:
 			ordered.append(by_id[old.id])
 			by_id.erase(old.id)
 		else:
+			feed.attempted.erase(old.id)
 			poses.erase(old.id)
 			outfits.erase(old.id)
 	ordered.append_array(by_id.values())
@@ -433,17 +470,76 @@ func accept(study, incoming: Array) -> void:
 	if projects:
 		if not replay and not audit and not projects.initialize_styles(rows):
 			save_warning()
-		var old_cells: Array = projects.cells
-		var old_ids := visible_rows.map(func(s): return s.id)
-		projects.update(rows)
-		visible_rows = projects.seats
-		if old_cells != projects.cells or old_ids != visible_rows.map(func(s): return s.id):
-			arrange(study)
+		attention.observe(rows)
+		refresh_attention(study)
 		return
 	if changed:
 		arrange(study)
 	else:
 		visible_rows = rows.slice(page*page_size,(page+1)*page_size)
+
+func refresh_attention(study) -> void:
+	attention.apply(rows)
+	if not attention.save(projects.settings,projects.path):
+		save_warning()
+	var old_cells: Array = projects.cells
+	var old_ids := visible_rows.map(func(s): return s.id)
+	projects.update(rows)
+	visible_rows = projects.seats
+	if old_cells != projects.cells or old_ids != visible_rows.map(func(s): return s.id):
+		arrange(study)
+
+func local_action(id: String, token: String, key: String, study) -> void:
+	if not online or not controls.summaries or id != label.seat_id or not feed.pending_focus.is_empty():
+		return
+	var event: String = attention.events.get(id,{}).get("token","")
+	if not feed.pending_answer.is_empty() or token.get_slice("/",0) != event:
+		return
+	if key.begins_with("file/") or (key == "submit" and feed.questions):
+		var index := rows.find_custom(func(s): return s.id == id and s.linked)
+		if index < 0:
+			return
+		if key.begins_with("file/"):
+			var file_id := key.get_slice("/",1)
+			if not rows[index].get("artifacts",[]).any(func(item): return item.token == file_id):
+				return
+			feed.pending_answer = {"id":id,"token":file_id,"file":true}
+			message = "正在打开文件…"
+		else:
+			if not rows[index].has("prompt"):
+				return
+			var prompt: Dictionary = rows[index].prompt
+			var indices := label.checked_indices()
+			var value := label.entry.text.strip_edges() if label.entry.visible else ""
+			if token != event+"/"+prompt.token or feed.attempted.get(id) == prompt.token:
+				return
+			if value.is_empty() and (indices.is_empty() or (not prompt.multiple and indices.size() != 1)):
+				return
+			feed.pending_answer = {"id":id,"token":prompt.token,"indices":indices}
+			if not value.is_empty():
+				feed.pending_answer.text = value
+			message = "正在提交…"
+		notice_id = id
+		label.dismiss()
+		return
+	if key not in attention.actions(id):
+		return
+	if key in ["prev","next"]:
+		var target := attention.adjacent(id,-1 if key == "prev" else 1)
+		var index := rows.find_custom(func(s): return s.id == target)
+		if index < 0:
+			return
+		var seat: Dictionary = rows[index]
+		if seat.projectId not in projects.project_ids or close_from > 0.:
+			return
+		projects.show_waiting(seat)
+		arrange(study)
+		preview_id = target
+		preview_until = Time.get_ticks_msec()+2500
+	elif key == "read" and attention.mark_read(id,event):
+		preview_id = ""
+		label.dismiss()
+		refresh_attention(study)
 
 var pick_meshes := {}
 
@@ -566,7 +662,7 @@ func click(study, event: InputEventMouseButton) -> void:
 	if event.button_index != MOUSE_BUTTON_LEFT and not (projects and event.button_index == MOUSE_BUTTON_RIGHT):
 		return
 	var index := seat_at(study,event.position)
-	if slide_targets.has(index) or index < 0 or not online or not feed.pending_focus.is_empty():
+	if slide_targets.has(index) or index < 0 or not online or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
 		return
 	var seat: Dictionary = visible_rows[index]
 	if not slide_targets.is_empty() and seat.projectId == projects.expanded:
@@ -607,6 +703,7 @@ func click(study, event: InputEventMouseButton) -> void:
 			outfits[seat.id] = not outfits.get(seat.id,default_blue)
 			study.overlay.invalidate()
 			return
+		label.clear_content()
 		notice_id = seat.id
 		if demo:
 			demo.cycle(study,self,seat.id)
@@ -626,8 +723,20 @@ func poll(study, now: int) -> void:
 		accept(study,result.seats)
 		checks += 1
 	elif result.has("failure"):
+		attention.disconnect_source()
+		preview_id = ""
 		online = false
 		until = 0
+	elif result.has("file"):
+		var path: String = result.file
+		message = "已打开文件" if path.is_absolute_path() and OS.shell_open(path) == OK else "无法打开文件"
+		until = now+2400
+	elif result.has("answered"):
+		for seat in rows:
+			if seat.id == notice_id:
+				seat.erase("prompt")
+		message = "已发送" if result.answered else "未确认提交，请查看原会话"
+		until = now+2400
 	elif result.has("changed"):
 		message = "会话已变更"
 		until = now+2400
@@ -667,8 +776,25 @@ func tick(study, dt: float) -> void:
 		hovered = -1
 	var size: Vector2 = study.root.size
 	var height: float = study.overlay.seat_height
+	var hold := label.retain(study.root.position+Vector2i(pointer),now)
+	if hold and online and not label.seat_id.is_empty() and (preview_id.is_empty() or preview_id == label.seat_id):
+		var target := visible_rows.find_custom(func(s): return s.id == label.seat_id)
+		if target >= 0 and not slide_targets.has(target):
+			hovered = target
+		else:
+			label.clear_content()
+	if not preview_id.is_empty():
+		if now >= preview_until or not online or controls.panel.visible or not controls.summaries or preview_id not in attention.queue or (hold and label.seat_id == preview_id):
+			preview_id = ""
+		else:
+			hovered = visible_rows.find_custom(func(s): return s.id == preview_id)
+	var id := ""
+	var keys := []
+	var token := ""
+	var options := []
+	var question_target := ""
 	var text := ""
-	var section := ""
+	var header := {}
 	var detail := ""
 	if filtered_empty:
 		text = ""
@@ -676,26 +802,72 @@ func tick(study, dt: float) -> void:
 		text = feed.offline_text()
 	elif rows.is_empty():
 		text = Ui.text("暂无会话")
-	elif now < until or not feed.pending_focus.is_empty():
+	elif now < until or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
 		text = Ui.text(message)
 		hovered = visible_rows.find_custom(func(s): return s.id == notice_id)
 	elif hovered >= 0:
 		var seat = visible_rows[hovered]
-		var status := "未连接"
-		if seat.linked:
-			status = {"write":"工作中","wait":"等待","error":"中断","done":"完成","idle":"空闲","sleep":"已离线"}[seat.mode]
-		status = Ui.text(status)
+		text = seat.get("projectName",seat.workspace)
+		var total := 1
+		var pending := int(seat.get("attention",false))
 		if projects:
-			text = projects.hover_text(seat,status)
+			total = projects.groups[seat.projectId].size()
+			pending = projects.attention_counts.get(seat.projectId,0)
 			if controls.summaries and seat.linked:
-				if not seat.get("reply","").is_empty():
-					section = Ui.text("最近回复")
-					detail = seat.reply
-				elif not seat.get("summary","").is_empty():
-					section = Ui.text("任务")
-					detail = seat.summary
-		else:
-			text = "%d/%d  %s\n%s  %s" % [page*page_size+hovered+1,rows.size(),status,seat.agent,seat.workspace]
+				id = seat.id
+				if demo and seat.mode == "wait":
+					options = demo.options()
+				detail = seat.get("reply","")
+				if detail.is_empty():
+					detail = seat.get("summary","")
+				if attention.events.has(id):
+					keys = attention.actions(id)
+					token = attention.events[id].token
+				if not demo and not controls.panel.visible and seat.mode in ["wait","idle","done"]:
+					question_target = id
+					for item in seat.get("artifacts",[]):
+						keys.append("file/"+item.token)
+					if feed.questions and seat.has("prompt"):
+						var prompt: Dictionary = seat.prompt
+						token += "/"+prompt.token
+						options = prompt.options
+						match prompt.get("kind","question"):
+							"follow":
+								if detail.is_empty():
+									detail = Ui.text("可以继续这段会话")
+							"create":
+								detail = Ui.text("允许新建这个文件吗？")+"\n"+prompt.question
+								options = [Ui.text("仅允许这一次"),Ui.text("拒绝")]
+							_:
+								detail = prompt.question + (Ui.text("（可多选）") if prompt.multiple else "")
+						keys.append("submit")
+					elif feed.questions and seat.has("hint"):
+						var hint := Ui.text("缺少等待钩子或唯一可写终端，请回原会话" if seat.hint == "hook" else "请回原会话处理当前请求")
+						detail = hint if detail.is_empty() else detail+"\n\n"+hint
+		elif seat.has("projectId"):
+			total = 0
+			pending = 0
+			for member in rows:
+				if member.get("projectId") == seat.projectId:
+					total += 1
+					pending += int(member.get("attention",false))
+		header = {"mode":seat.mode if seat.linked else "unlinked","count":"%d/%d"%[pending,total],"agent":seat.agent}
+		if question_target == id and not id.is_empty() and seat.has("artifacts"):
+			header.artifacts = seat.artifacts
+		if "submit" in keys:
+			header.single = not seat.prompt.multiple
+			header.kind = seat.prompt.get("kind","question")
+			header.entry = seat.prompt.get("custom",false) or header.kind in ["input","follow"]
+		if seat.mode == "wait" and id in attention.queue:
+			header.navigation = true
+			header.count = "%d/%d"%[attention.queue.find(id)+1,attention.queue.size()]
+	if not replay and feed.pending_answer.is_empty():
+		if feed.hover_target != question_target:
+			for row in rows:
+				row.erase("prompt")
+				row.erase("artifacts")
+				row.erase("hint")
+		feed.hover(question_target,now)
 	var cell := cell_at(maxi(0,hovered))
 	var left: int = study.overlay.columns-1
 	while left > 0 and cell_index(left,cell.y) < 0:
@@ -704,7 +876,7 @@ func tick(study, dt: float) -> void:
 	var y := roundi(study.overlay.header+study.overlay.row_step*cell.y+height*.38)
 	if controls and controls.panel.visible:
 		text = ""
-	label.present(text,study.root.position+Vector2i(x,y),study.overlay.last_area,study.overlay.ui_scale(),section,detail)
+	label.present(text,study.root.position+Vector2i(x,y),study.overlay.last_area,study.overlay.ui_scale(),header,detail,id,options,keys,token)
 	if visible_rows.is_empty():
 		study.classmates[0][0].head.get_parent().visible = not filtered_empty
 		if filtered_empty:

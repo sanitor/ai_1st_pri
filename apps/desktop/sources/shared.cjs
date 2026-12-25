@@ -12,6 +12,13 @@ function key(...values) {
   return createHash('sha256').update(JSON.stringify(values)).digest('hex')
 }
 
+function sentence(value) {
+  // One short line. Avoid command modes, shell operators, paste escapes,
+  // option prefixes, bidirectional overrides and agent mention shortcuts.
+  return typeof value==='string' && value.length<=96 && value===value.trim() &&
+    /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,!?，。？！、；：“”‘’（）()《》_+…-]*$/u.test(value)
+}
+
 // Links are private to the plugin until a click. A missing link does not make
 // the agent offline, and a completion without unread information is idle.
 function linkedSession({source,instance='local',project,name,space,workspace,session,agent,
@@ -35,4 +42,4 @@ function browserPlugin(snapshot, resolve = async url=>url) {
     }
   }
 }
-module.exports = {SourceError,required,linkedSession,browserPlugin}
+module.exports = {sentence,SourceError,required,key,linkedSession,browserPlugin}

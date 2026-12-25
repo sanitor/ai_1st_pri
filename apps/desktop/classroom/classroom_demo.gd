@@ -6,8 +6,8 @@ const Ui := preload("res://classroom/language.gd")
 const MODES := ["write","wait","done","idle","error","sleep"]
 const EXCERPTS := [
 	"正在给绘本的最后一页添加插画。",
-	"封面已经画好了。接下来选蓝色还是绿色？",
-	"完成了新书架和阅读角。测试通过，尚未检查小屏幕。",
+	"封面草稿完成了。下一步怎么处理？",
+	"新书架和阅读角已完成。测试通过，小屏幕适配还需要确认。",
 	"整理好了今天的阅读清单。",
 	"插画没有导出成功。请先检查画布尺寸。",
 	"",
@@ -17,6 +17,7 @@ var seats := []
 
 func setup(study,live) -> void:
 	live.controls.is_demo = true
+	live.controls.summaries = true
 	for i in PROJECTS.size()+5:
 		var p := i if i < PROJECTS.size() else 0
 		var id := "member-%d"%i
@@ -34,15 +35,31 @@ func refresh(study,live) -> void:
 		var seat: Dictionary = snapshot[i]
 		seat.projectName = Ui.text(seat.projectName)
 		seat.workspace = Ui.text("练习 %02d")%(i+1)
-		seat.agent = Ui.text("演示")
+		seat.agent = Ui.text("演示")+" %02d"%(i+1)
 		seat.attention = seat.mode in ["wait","done","error"]
 		if live.controls.summaries:
 			seat.reply = Ui.text(EXCERPTS[MODES.find(seat.mode)])
+			if seat.mode == "write" and seat.has("answer"):
+				seat.reply = Ui.text(["正在制作蓝色封面。","正在制作绿色封面。","正在导出两版封面。"][seat.answer])
 	live.accept(study,snapshot)
+
+func options() -> Array:
+	return [Ui.text("沿用初稿的蓝色背景"),Ui.text("换成浅绿色背景，保留书名和插画的位置，把副标题改成深绿色，方便在小屏幕上阅读"),Ui.text("两版都导出，放在一起对比")]
+
+func answer(study,live,id: String,choice: int) -> void:
+	if choice < 0 or choice >= options().size():
+		return
+	for seat in seats:
+		if seat.id == id and seat.mode == "wait":
+			seat.mode = "write"
+			seat.answer = choice
+			refresh(study,live)
+			return
 
 func cycle(study,live,id: String) -> void:
 	for seat in seats:
 		if seat.id == id:
+			seat.erase("answer")
 			seat.mode = MODES[(MODES.find(seat.mode)+1)%MODES.size()]
 			refresh(study,live)
 			return
@@ -71,13 +88,128 @@ func check(study,live) -> void:
 		await RenderingServer.frame_post_draw
 		assert(live.visible_rows[0].mode != previous and live.feed.pending_focus.is_empty())
 	assert(live.visible_rows[0].mode == initial)
-	live.control_action("summaries",study)
 	assert(live.visible_rows[0].has("reply"))
+	await check_question(study,live,press.position)
 	live.control_action("summaries",study)
 	assert(not live.visible_rows[0].has("reply") and not live.feed.worker.is_started())
 	await check_editor(study,live,press)
 	print("PASS offline classroom: expansion, six states, local excerpts, no preferences or terminal calls")
 	study.quit()
+
+func check_question(study,live,point: Vector2) -> void:
+	var saved := seats.duplicate(true)
+	var id: String = live.visible_rows[0].id
+	var index := seats.find_custom(func(s): return s.id == id)
+	seats[index].mode = "wait"
+	live.until = 0
+	refresh(study,live)
+	study.overlay.test_point = point/Vector2(study.root.size)
+	await settle()
+	var bubble = live.label
+	assert(bubble.panel.visible and bubble.seat_id == id and bubble.choices.size() == 3 and bubble.choices[1].size.y > bubble.choices[0].size.y)
+	for i in range(1,bubble.choices.size()):
+		assert(bubble.choices[i].position.y > bubble.choices[i-1].get_rect().end.y)
+	var args := OS.get_cmdline_user_args()
+	if args.has("--portrait-save"):
+		var folder := args[args.find("--portrait-save")+1]
+		assert(bubble.panel.get_texture().get_image().save_png(folder+"/question.png") == OK)
+	var input = load("res://tests/bubble_input.gd")
+	var width: int = bubble.cached_width
+	var height: int = bubble.cached_height
+	# A short work area must allow scrolling over the answers themselves.
+	bubble.fit(width,roundi(bubble.size.y*.74),study.overlay.ui_scale())
+	await bubble.scroll.sort_children
+	input.click(bubble,bubble.choices[0],MOUSE_BUTTON_WHEEL_DOWN)
+	assert(bubble.scroll.scroll_vertical > 0)
+	bubble.scroll.scroll_vertical = 0
+	bubble.fit(width,height,study.overlay.ui_scale())
+	await settle()
+	input.click(bubble,bubble.choices[1])
+	await settle()
+	answer(study,live,id,0)
+	assert(seats[index].mode == "write" and seats[index].answer == 1)
+	assert(not bubble.panel.visible and live.feed.pending_focus.is_empty())
+	bubble.clear_content()
+	seats[index].mode = "done"
+	refresh(study,live)
+	await settle()
+	assert(bubble.action_keys == ["read"] and not bubble.links.next.visible)
+	if args.has("--portrait-save"):
+		var folder := args[args.find("--portrait-save")+1]
+		assert(bubble.panel.get_texture().get_image().save_png(folder+"/attention.png") == OK)
+	bubble.links.read.button_down.emit()
+	seats[index].eventId = "new-result"
+	refresh(study,live)
+	await settle()
+	bubble.links.read.pressed.emit()
+	assert(live.visible_rows[0].attention)
+	input.click(bubble,bubble.links.read)
+	refresh(study,live)
+	await settle()
+	assert(not live.visible_rows[0].attention and live.visible_rows[0].mode == "idle")
+	# A hidden waiting member takes the main desk without unfolding the row.
+	for entry in seats:
+		entry.mode = "idle"
+	seats[index].mode = "wait"
+	seats[1].mode = "error"
+	refresh(study,live)
+	seats[7].projectId = seats[1].projectId
+	seats[7].projectName = seats[1].projectName
+	seats[7].mode = "wait"
+	live.projects.collapse()
+	refresh(study,live)
+	bubble.clear_content()
+	study.overlay.test_point = Vector2(.67,point.y/study.root.size.y)
+	await settle()
+	assert(bubble.count.text == "1/2" and bubble.links.prev.disabled and not bubble.links.next.disabled)
+	input.click(bubble,bubble.links.prev)
+	await settle()
+	assert(bubble.seat_id == id)
+	var target: String = live.attention.adjacent(id,1)
+	assert(target == seats[7].id and not live.visible_rows.any(func(s): return s.id == target))
+	input.click(bubble,bubble.links.next)
+	await settle()
+	assert(bubble.seat_id == target and live.feed.pending_focus.is_empty())
+	assert(live.projects.expanded.is_empty() and study.overlay.columns == 1)
+	assert(bubble.body.text == Ui.text(EXCERPTS[1]) and bubble.action_keys == ["prev"])
+	assert(bubble.count.text == "2/2" and bubble.links.next.disabled and not bubble.links.prev.disabled)
+	input.click(bubble,bubble.links.next)
+	await settle()
+	assert(bubble.seat_id == target)
+	if args.has("--portrait-save"):
+		var folder := args[args.find("--portrait-save")+1]
+		assert(bubble.panel.get_texture().get_image().save_png(folder+"/next.png") == OK)
+	input.click(bubble,bubble.links.prev)
+	await settle()
+	assert(bubble.seat_id == id and bubble.count.text == "1/2")
+	input.click(bubble,bubble.links.next)
+	await settle()
+	refresh(study,live)
+	await settle()
+	assert(live.visible_rows.any(func(s): return s.id == target))
+	seats[1].mode = "wait"
+	refresh(study,live)
+	await settle()
+	assert(bubble.count.text == "2/3" and not bubble.links.prev.disabled and not bubble.links.next.disabled)
+	input.click(bubble,bubble.links.next)
+	await settle()
+	assert(bubble.seat_id == seats[1].id and live.projects.expanded.is_empty() and study.overlay.columns == 1)
+	assert(bubble.agent.text.ends_with("02") and live.visible_rows.any(func(s): return s.id == seats[1].id))
+	seats[1].mode = "write"
+	refresh(study,live)
+	await settle()
+	assert(live.visible_rows.any(func(s): return s.id == target))
+	assert(live.projects.waiting_leads == {"demo-0":id})
+	live.preview_id = ""
+	live.projects.page = 0
+	live.projects.expanded = "demo-0"
+	live.projects.pinned = id
+	study.overlay.test_point = Vector2(-1,-1)
+	seats = saved
+	refresh(study,live)
+	await settle()
+	print("PASS simulated question: choose once without sending to a source")
+	print("PASS local actions: read, next waiting member, no expansion")
 
 # Exercise the production Metal readback without moving the desktop cursor.
 func check_overlay(study,live) -> void:

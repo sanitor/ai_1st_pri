@@ -132,6 +132,9 @@ test('local Codex reads only user threads, tracks turns and rejects stale clicks
   assert.equal(seats[0].projectId,seats[1].projectId)
   assert.notEqual(seats[0].projectId,seats[2].projectId)
   assert.ok(seats.every(s=>!s.summary))
+  assert.match(seats[1].eventId,/^[a-f0-9]{64}$/)
+  turn.run(id(1),2,'completed')
+  assert.notEqual((await source.snapshot(false))[1].eventId,seats[1].eventId)
   assert.equal((await source.snapshot(true))[0].summary,'private')
   history.exec(`ALTER TABLE thread_turns ADD COLUMN turn_id TEXT;
     ALTER TABLE thread_turns ADD COLUMN final_agent_item_id TEXT;

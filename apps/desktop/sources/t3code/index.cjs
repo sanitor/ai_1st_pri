@@ -3,7 +3,7 @@ const {promisify} = require('node:util')
 const {statSync,readFileSync} = require('node:fs')
 const {homedir} = require('node:os')
 const path = require('node:path')
-const {SourceError,required,linkedSession,browserPlugin} = require('../shared.cjs')
+const {SourceError,required,linkedSession,browserPlugin,key,sentence} = require('../shared.cjs')
 
 // Windows installers create .cmd launchers. Invoke their actual entry points
 // directly, so a project path is never interpreted by cmd.exe.
@@ -78,12 +78,19 @@ function mode(row) {
 }
 
 function create({options,signal,checkVersion},run) {
-  async function snapshot(summaries) {
+  async function snapshot(summaries,hover,detail) {
     if (!Array.isArray(options.folders) || !options.folders.length) throw new SourceError('folders')
     if (!run) {
       const binary = options.binary || executable()
-      run = async args => (await promisify(execFile)(binary.file,[...binary.args,...args],{env:binary.env,
-        signal,windowsHide:true,timeout:8000,maxBuffer:16*1024*1024})).stdout
+      run = async (args,text) => {
+        const job=promisify(execFile)(binary.file,[...binary.args,...args],{env:binary.env,
+          signal,windowsHide:true,timeout:8000,maxBuffer:16*1024*1024})
+        if (text!==undefined && job.child.stdin) {
+          job.child.stdin.on('error',()=>{})
+          job.child.stdin.end(text)
+        }
+        return (await job).stdout
+      }
     }
     checkVersion((await run(['--version'])).trim().replace(/^t3\s+/,''))
     const seats = new Map()
@@ -97,11 +104,51 @@ function create({options,signal,checkVersion},run) {
           space:row.projectId,workspace:'T3 Code · '+session.split(':').at(-1).slice(0,8),session,
           agent:row.providerInstanceId||'T3 Code',mode:mode(row),title:row.title,lastAssistantMessage:row.lastAssistantMessage,
           url:threadLink(row.link,session)},summaries)
+        if (summaries && (detail===seat.id || hover===seat.id)) {
+          if (seat.mode==='wait') seat.hint='unsupported'
+          if (seat.mode==='idle' && seat.canFocus) {
+            // "send" can also answer whatever question is pending. Only
+            // offer it on a finished run, after a separate thread check.
+            try {
+              const {thread,messages}=JSON.parse(await run(['thread','show',session,'--messages','1','--json']))
+              const last=messages.at(-1)
+              if (thread.threadId===session && thread.projectId===row.projectId &&
+                  !thread.readOnly && !thread.settled && !thread.archived && !thread.delegatedFrom &&
+                  !thread.pendingQuestionRequestIds?.length && thread.latestRunId===row.latestRunId &&
+                  (!thread.link || threadLink(thread.link,session)===seat.url) &&
+                  ['completed','idle'].includes(thread.status) && thread.pendingRequestCount===0 &&
+                  !thread.activeRunId && thread.latestRunId && !thread.waitingForInput &&
+                  last?.role==='assistant' && last.runId===thread.latestRunId && typeof last.text==='string') {
+                seat.root=thread.worktreePath || folder
+                seat.lastAssistantMessage=last.text
+                Object.assign(seat,require('../seat_summary.cjs').hoverDetails(seat))
+                if (hover===seat.id) {
+                  seat.prompt={kind:'follow',options:[],question:'',multiple:false,
+                    token:key(seat.id,folder,seat.revision,thread.latestRunId,last.text)}
+                  seat.destination={session}
+                }
+              }
+            } catch { signal.throwIfAborted() }
+          }
+        }
         if (!seats.has(seat.id)) seats.set(seat.id,seat)
+        else if (seat.id===hover || seat.id===detail) {
+          const prior=seats.get(seat.id)
+          delete prior.prompt
+          delete prior.root
+        }
       }
     }
     return [...seats.values()]
   }
-  return browserPlugin(snapshot,desktopLink)
+  return {...browserPlugin(snapshot,desktopLink),async answer(input) {
+    if (!sentence(input.text) || !Array.isArray(input.indices) || input.indices.length) return {ok:false}
+    const row=(await snapshot(true,input.id)).find(s=>s.id===input.id)
+    if (!row?.prompt || row.prompt.token!==input.token) return {ok:false,changed:true}
+    signal.throwIfAborted()
+    const {session}=row.destination
+    const result=JSON.parse(await run(['thread','send',session,'-','--json'],input.text))
+    return {ok:result.threadId===session && ['queued','started','restarted'].includes(result.delivery)}
+  }}
 }
 module.exports = {create,threadLink,desktopLink,executable}

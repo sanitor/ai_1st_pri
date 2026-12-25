@@ -1,5 +1,13 @@
 extends Control
 
+const Ui := preload("res://classroom/language.gd")
+const CAPTIONS := {"read":"我看过了","submit":"提交","prev":"上一位","next":"下一位"}
+signal action(id: String, token: String, key: String)
+var links := {}
+var action_keys := []
+var event_token := ""
+var pressed_action := []
+signal answered(id: String, choice: int)
 const PAPER := Color("fff4d8")
 const EDGE := Color("a65a28")
 var paper := StyleBoxFlat.new()
@@ -8,7 +16,25 @@ var tail_y := 0.
 var pixels := 0
 var panel: Window
 var heading := Label.new()
-var body := Label.new()
+var count := Label.new()
+var agent := Label.new()
+var header := {}
+var status_center := Vector2.ZERO
+var person_center := Vector2.ZERO
+var body := RichTextLabel.new()
+var entry := LineEdit.new()
+var plain_text := RegEx.new()
+var documents: Array[Button] = []
+var scroll := ScrollContainer.new()
+var contents := Control.new()
+var choices: Array[Button] = []
+var answers := []
+var seat_id := ""
+var dismissed := ""
+var last_pointer := Vector2i.ZERO
+var hold_until := 0
+var cached_width := 0
+var cached_height := 0
 var measured_width := 0
 var text := ""
 
@@ -21,7 +47,6 @@ func _init() -> void:
 	bold.font_weight = 700
 	# Let Godot resolve CJK glyphs. Some macOS font collections are
 	# readable on disk but cannot be opened directly by FreeType.
-	heading.add_theme_color_override("font_outline_color",Color("542c1da8"))
 	# Other windows borrow the original classroom typeface from this control.
 	var classroom := SystemFont.new()
 	classroom.font_weight = 700
@@ -33,13 +58,81 @@ func _init() -> void:
 	rounded.variation_embolden = 1.05
 	classroom.fallbacks = [rounded]
 	add_theme_font_override("font",classroom)
-	for part in [heading,body]:
-		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		part.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		part.add_theme_font_override("font",bold if part == heading else regular)
-		part.add_theme_color_override("font_color",Color("542c1d"))
-		add_child(part)
+	for label in [heading,count,agent]:
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.add_theme_font_override("font",bold)
+		label.add_theme_color_override("font_color",Color("542c1d"))
+		label.add_theme_color_override("font_outline_color",Color("542c1da8"))
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		add_child(label)
+	body.add_theme_font_override("normal_font",regular)
+	body.add_theme_color_override("default_color",Color("542c1d"))
+	body.add_theme_color_override("selection_color",Color("b5deca"))
+	body.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	body.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.selection_enabled = true
+	body.context_menu_enabled = false
+	body.bbcode_enabled = false
+	body.gui_input.connect(body_input)
+	body.focus_mode = Control.FOCUS_ALL
+	body.scroll_active = false
+	body.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	scroll.add_child(contents)
+	contents.add_child(body)
+	entry.hide()
+	entry.context_menu_enabled = false
+	plain_text.compile(r"^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,!?，。？！、；：“”‘’（）()《》_+…-]*$")
+	entry.add_theme_font_override("font",regular)
+	entry.add_theme_color_override("font_color",Color("542c1d"))
+	entry.add_theme_color_override("font_placeholder_color",Color("926b47"))
+	entry.add_theme_color_override("caret_color",EDGE)
+	var field := StyleBoxFlat.new()
+	field.bg_color = Color("fffbef")
+	field.border_color = EDGE
+	field.border_width_bottom = 1
+	field.content_margin_left = 6
+	field.content_margin_right = 6
+	for state in ["normal","focus"]:
+		entry.add_theme_stylebox_override(state,field)
+	entry.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			panel.unfocusable = false
+			panel.grab_focus()
+			entry.grab_focus()
+	)
+	entry.text_changed.connect(func(value: String):
+		if not value.is_empty():
+			for button in choices:
+				button.set_pressed_no_signal(false)
+		var line := value.strip_edges()
+		var invalid := not value.is_empty() and (line.length() > 96 or plain_text.search(line) == null or line in ["Add notes","Type your own answer","Type something."])
+		entry.tooltip_text = Ui.text("仅支持一句简短的普通文字") if invalid else ""
+		entry.add_theme_color_override("font_color",Color("b33422") if invalid else Color("542c1d"))
+		links.submit.disabled = invalid or (line.is_empty() and checked_indices().is_empty())
+	)
+	contents.add_child(entry)
+	for key in CAPTIONS:
+		var link := Button.new()
+		link.focus_mode = Control.FOCUS_NONE
+		link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		link.add_theme_font_override("font",regular)
+		for state in ["normal","hover","pressed","disabled"]:
+			link.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		link.add_theme_color_override("font_color",EDGE)
+		link.add_theme_color_override("font_disabled_color",Color("998975"))
+		link.add_theme_color_override("font_hover_color",Color("542c1d"))
+		link.add_theme_color_override("font_pressed_color",Color("542c1d"))
+		if key in ["prev","next"]:
+			link.draw.connect(draw_chevron.bind(link,-1 if key == "prev" else 1))
+		link.hide()
+		link.button_down.connect(arm_action.bind(key))
+		link.pressed.connect(on_action.bind(key))
+		links[key] = link
+		add_child(link)
 	paper.bg_color = PAPER
 	paper.border_color = EDGE
 	paper.shadow_color = Color("632a1644")
@@ -49,11 +142,13 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 	var target := maxi(10,roundi(13.*scale_factor))
 	if pixels != target:
 		pixels = target
-		heading.add_theme_constant_override("outline_size",maxi(1,roundi(pixels*.045)))
 		measured_width = 0
-		for part in [heading,body]:
-			part.add_theme_font_size_override("font_size",pixels)
-			part.add_theme_constant_override("line_spacing",0)
+		for label in [heading,count,agent]:
+			label.add_theme_constant_override("outline_size",maxi(1,roundi(pixels*.045)))
+			label.add_theme_font_size_override("font_size",pixels)
+			label.add_theme_constant_override("line_spacing",0)
+		body.add_theme_font_size_override("normal_font_size",pixels)
+		body.add_theme_constant_override("line_separation",0)
 		var stroke := maxi(1,roundi(pixels*.1))
 		paper.set_border_width_all(stroke)
 		paper.set_corner_radius_all(roundi(pixels*1.05))
@@ -64,31 +159,197 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 		paper.shadow_size = stroke
 		paper.shadow_offset = Vector2(0,stroke)
 		queue_redraw()
-	if measured_width == 0:
-		for part in [heading,body]:
-			var font: Font = part.get_theme_font("font")
-			measured_width = maxi(measured_width,ceili(font.get_multiline_string_size(part.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x))
+	if measured_width and cached_width == width and cached_height == available:
+		return
+	cached_width = width
+	cached_height = available
 	var inset := paper.content_margin_top
-	var inner := maxi(1,mini(width-2*inset,measured_width+4))
-	heading.position = Vector2(inset,inset)
-	heading.size.x = inner
+	var inner := maxi(1,width-2*inset)
+	var font := heading.get_theme_font("font")
+	var project_width := ceili(font.get_multiline_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x)+2
+	var agent_width := ceili(font.get_string_size(agent.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x)+2
+	var count_width := ceili(font.get_string_size(count.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x)+2
+	var icon := roundi(pixels*1.26)
+	var gap := roundi(pixels*.38)
+	var navigation: bool = header.get("navigation",false)
+	var arrow := roundi(pixels*1.6) if navigation else 0
+	var reserved := 2*icon+6*gap+count_width+2*arrow
+	measured_width = project_width if header.is_empty() else project_width+reserved+agent_width
+	if body.visible:
+		var regular := body.get_theme_font("normal_font")
+		measured_width = maxi(measured_width,ceili(regular.get_multiline_string_size(body.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x)+4)
+	var footer := 0
+	var action_width := 0
+	for footer_key in ["read","submit"]:
+		if footer_key not in action_keys:
+			continue
+		var link: Button = links[footer_key]
+		link.text = Ui.text("发送" if footer_key == "submit" and header.get("kind") == "follow" else CAPTIONS[footer_key])
+		link.add_theme_font_size_override("font_size",roundi(pixels*.93))
+		link.size = link.get_combined_minimum_size()+Vector2(gap,0)
+		action_width += ceili(link.size.x)+gap
+		footer = maxi(footer,ceili(link.size.y)+gap*2)
+	measured_width = maxi(measured_width,action_width)
+	if choices.is_empty() and not entry.visible and documents.is_empty():
+		inner = mini(inner,measured_width)
 	var title_height := heading.get_line_height()*heading.get_line_count()
-	heading.size.y = title_height
+	heading.position = Vector2(inset,inset)
+	heading.size = Vector2(inner,title_height)
+	if not header.is_empty():
+		title_height = maxi(maxi(arrow,icon),maxi(title_height,agent.get_line_height()))
+		var room := maxi(0,inner-reserved)
+		var left := mini(project_width,maxi(roundi(room*.55),room-agent_width))
+		status_center = Vector2(inset+icon*.5,inset+title_height*.5)
+		heading.position.x += icon+gap
+		heading.size = Vector2(left,title_height)
+		person_center = Vector2(heading.get_rect().end.x+2*gap+icon*.5,status_center.y)
+		agent.position = Vector2(person_center.x+icon*.5+gap,inset)
+		agent.size = Vector2(room-left,title_height)
+		count.position = Vector2(inset+inner-arrow-count_width,inset)
+		count.size = Vector2(count_width,title_height)
+		if navigation:
+			links.prev.position = Vector2(count.position.x-arrow,inset)
+			links.next.position = Vector2(count.get_rect().end.x,inset)
+			for link in [links.prev,links.next]:
+				link.size = Vector2(arrow,title_height)
+	queue_redraw()
 	var total := title_height+2*inset
 	if body.visible:
-		total += roundi(pixels*.25)
-		body.position = Vector2(inset,total-inset)
-		body.size.x = inner
-		var pitch := body.get_line_height()
-		var capacity := maxi(1,floori((available-total)/float(pitch)))
-		if body.max_lines_visible != capacity:
-			body.max_lines_visible = capacity
-		body.size.y = mini(capacity,body.get_line_count())*pitch
-		total += roundi(body.size.y)
-	size = Vector2(inner+2*inset,total)
+		gap = roundi(pixels*.52)
+		total += gap
+		scroll.position = Vector2(inset,total-inset)
+		var height := layout_content(inner,gap)
+		var limit := maxi(pixels*2,available-total-footer)
+		if height > limit:
+			height = layout_content(maxi(1,inner-ceili(scroll.get_v_scroll_bar().get_combined_minimum_size().x)-gap),gap)
+		contents.custom_minimum_size.y = height
+		scroll.size = Vector2(inner,mini(height,limit))
+		total += roundi(scroll.size.y)
+	if "read" in action_keys:
+		links.read.position = Vector2(inset,total-inset+roundi(pixels*.38)*2)
+	if "submit" in action_keys:
+		links.submit.position = Vector2(inset+inner-links.submit.size.x,total-inset+roundi(pixels*.38)*2)
+	size = Vector2(inner+2*inset,total+footer)
+
+# Keep the question and every answer in one scroll region below the heading.
+func layout_content(width: int, gap: int) -> int:
+	body.size.x = width
+	body.size.y = body.get_content_height()+2
+	var offset := ceili(body.size.y)
+	for button in choices:
+		button.add_theme_font_size_override("font_size",pixels)
+		var style := StyleBoxEmpty.new()
+		style.content_margin_left = gap*3
+		style.content_margin_top = gap*.5
+		style.content_margin_bottom = gap*.5
+		for state in ["normal","hover","pressed"]:
+			button.add_theme_stylebox_override(state,style)
+		offset += gap
+		button.position.y = offset
+		# Wrapped Button minimum heights update on the next frame. Measure now
+		# so subsequent rows never overlap during initial layout or a resize.
+		var font := button.get_theme_font("font")
+		var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		var lines := font.get_multiline_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,maxi(1,width-gap*3),pixels,-1,flags)
+		button.size = Vector2(width,ceili(lines.y)+gap)
+		offset += ceili(button.size.y)
+	for doc in documents:
+		doc.add_theme_font_size_override("font_size",pixels)
+		doc.position.y = offset+gap
+		doc.size = Vector2(width,pixels*2)
+		offset += ceili(doc.size.y)+gap
+	if entry.visible:
+		entry.add_theme_font_size_override("font_size",pixels)
+		entry.position.y = offset+gap
+		entry.size = Vector2(width,pixels*2.35)
+		offset += ceili(entry.size.y)+gap
+	return offset
+
+func set_documents(items: Array) -> void:
+	for doc in documents:
+		contents.remove_child(doc)
+		doc.queue_free()
+	documents.clear()
+	for item in items:
+		var doc := Button.new()
+		doc.text = Ui.text("打开文件")+"  "+item.name
+		doc.tooltip_text = item.name
+		doc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		doc.clip_text = true
+		doc.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		doc.focus_mode = Control.FOCUS_NONE
+		doc.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		doc.add_theme_font_override("font",body.get_theme_font("normal_font"))
+		for state in ["normal","hover","pressed"]:
+			doc.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		for state in ["font_color","font_hover_color","font_pressed_color"]:
+			doc.add_theme_color_override(state,EDGE)
+		var key: String = "file/"+item.token
+		doc.button_down.connect(arm_action.bind(key))
+		doc.pressed.connect(on_action.bind(key))
+		contents.add_child(doc)
+		documents.append(doc)
+
+# Align the radio indicator with the first line, even for wrapped answers.
+func draw_radio(button: Button) -> void:
+	var style := button.get_theme_stylebox("normal")
+	var line_height := button.get_theme_font("font").get_string_size(button.text.get_slice("\n",0),HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).y
+	var center := Vector2(pixels*.52,style.content_margin_top+line_height*.5)
+	var ink := body.get_theme_color("default_color")
+	var stroke := maxf(1.,pixels*.085)
+	if button.toggle_mode and not header.get("single",false):
+		var r := pixels*.4
+		button.draw_rect(Rect2(center-Vector2.ONE*r,Vector2.ONE*r*2),ink,false,stroke)
+		if button.button_pressed:
+			button.draw_polyline(PackedVector2Array([center+Vector2(-.57,0)*r,center+Vector2(-.12,.45)*r,center+Vector2(.6,-.48)*r]),ink,stroke,true)
+		return
+	button.draw_arc(center,pixels*.42,0,TAU,40,ink,stroke*(1.5 if button.is_hovered() else 1.),true)
+	if button.is_pressed():
+		button.draw_circle(center,pixels*.23,ink,true,-1,true)
+
+func checked_indices() -> Array[int]:
+	var result: Array[int] = []
+	for i in choices.size():
+		if choices[i].toggle_mode and choices[i].button_pressed:
+			result.append(i)
+	return result
+
+func toggle_option(enabled: bool, button: Button) -> void:
+	if enabled and header.get("single",false):
+		entry.clear()
+		for other in choices:
+			if other != button:
+				other.set_pressed_no_signal(false)
+	links.submit.disabled = checked_indices().is_empty()
+
+func set_choices(options: Array, multiple := false) -> void:
+	links.submit.disabled = true
+	for button in choices:
+		contents.remove_child(button)
+		button.queue_free()
+	choices.clear()
+	answers = options.duplicate()
+	for option in answers:
+		var button := Button.new()
+		button.text = option
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.add_theme_font_override("font",body.get_theme_font("normal_font"))
+		for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color"]:
+			button.add_theme_color_override(state,body.get_theme_color("default_color"))
+		button.draw.connect(draw_radio.bind(button))
+		button.toggle_mode = multiple
+		if multiple:
+			button.toggled.connect(toggle_option.bind(button))
+		else:
+			button.pressed.connect(activate.bind(button))
+		choices.append(button)
+		contents.add_child(button)
 
 func attach(root: Window) -> void:
-	# A separate click-through surface keeps the 3D viewport and hit mask unchanged.
+	# Only a detailed bubble receives mouse input. Hover and scrolling leave keyboard focus alone.
 	panel = Window.new()
 	panel.visible = false
 	panel.force_native = true
@@ -102,34 +363,157 @@ func attach(root: Window) -> void:
 	panel.initial_position = Window.WINDOW_INITIAL_POSITION_ABSOLUTE
 	root.add_child(panel)
 	panel.add_child(self)
+	panel.close_requested.connect(dismiss)
+	panel.window_input.connect(func(event: InputEvent):
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			dismiss()
+	)
+
+# A poll between button down and up must not redirect the click.
+func arm_action(key: String) -> void:
+	pressed_action = [seat_id,event_token,key]
+
+func on_action(key: String) -> void:
+	var armed := pressed_action == [seat_id,event_token,key]
+	pressed_action = []
+	if armed and panel.visible and key in action_keys:
+		action.emit(seat_id,event_token,key)
+
+func draw_chevron(link: Button, direction: int) -> void:
+	var center := link.size*.5
+	var dx := direction*pixels*.17
+	var dy := pixels*.31
+	var ink := Color("acaaa1") if link.disabled else (Color("542c1d") if link.is_hovered() else EDGE)
+	var points := PackedVector2Array([center+Vector2(-dx,-dy),center+Vector2(dx,0),center+Vector2(-dx,dy)])
+	link.draw_polyline(points,ink,maxf(1.5,pixels*.14),true)
+
+func set_actions(keys: Array, token: String, navigation := false) -> void:
+	action_keys = keys
+	event_token = token
+	pressed_action = []
+	links.submit.visible = "submit" in keys
+	links.read.visible = "read" in keys
+	for key in ["prev","next"]:
+		var link: Button = links[key]
+		link.visible = navigation
+		link.disabled = key not in keys
+		link.mouse_default_cursor_shape = Control.CURSOR_ARROW if link.disabled else Control.CURSOR_POINTING_HAND
+		link.accessibility_name = Ui.text(CAPTIONS[key])
+		link.queue_redraw()
+
+func activate(button: Button) -> void:
+	var index := choices.find(button)
+	if panel.visible and index >= 0:
+		var id := seat_id
+		dismiss()
+		answered.emit(id,index)
+
+func body_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		focus_selection.call_deferred()
+
+# Let RichTextLabel handle the platform copy shortcut, only after a selection.
+func focus_selection() -> void:
+	if panel.visible and not body.get_selected_text().is_empty():
+		panel.unfocusable = false
+		panel.grab_focus()
+		body.grab_focus()
+
+func dismiss() -> void:
+	var old := seat_id
+	clear_content()
+	dismissed = old
+
+# Keep the current student while the pointer crosses the gap or travels
+# left across other members in an expanded row. Stopping releases the lock.
+func retain(pointer: Vector2i, now: int) -> bool:
+	var delta := pointer-last_pointer
+	last_pointer = pointer
+	if not panel.visible or panel.mouse_passthrough:
+		return false
+	var bounds := Rect2i(panel.position,panel.size)
+	if bounds.has_point(pointer) or (entry.visible and entry.has_focus() and panel.has_focus()):
+		hold_until = now+180
+		return true
+	if delta.x < 0 and pointer.x >= bounds.end.x and pointer.y >= bounds.position.y and pointer.y < bounds.end.y:
+		hold_until = now+180
+	return now < hold_until
+
+func reset_reading() -> void:
+	hold_until = 0
+	body.deselect()
+	body.release_focus()
+	entry.release_focus()
+	entry.clear()
+	panel.unfocusable = true
+	scroll.scroll_vertical = 0
 
 func clear_content() -> void:
+	reset_reading()
+	seat_id = ""
+	entry.hide()
+	set_documents([])
+	set_choices([])
+	set_actions([],"")
+	dismissed = ""
 	text = ""
+	header = {}
 	heading.text = ""
+	count.text = ""
+	agent.text = ""
 	body.text = ""
 	measured_width = 0
 	hide()
 	panel.hide()
 
-func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: float, section := "", detail := "") -> void:
+func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: float, info: Dictionary = {}, detail := "", id := "", options: Array = [], keys: Array = [], token := "") -> void:
+	if id != dismissed:
+		dismissed = ""
+	elif not id.is_empty():
+		return
 	var room := anchor.x-area.position.x
 	visible = not content.is_empty() and room >= 100
 	if not visible:
-		panel.hide()
+		if panel.visible or not seat_id.is_empty():
+			clear_content()
 		return
+	var multiple := "submit" in keys
+	var reset_options := multiple != ("submit" in action_keys) or (multiple and (seat_id != id or event_token != token or body.text != detail))
+	if seat_id != id:
+		reset_reading()
+		seat_id = id
+		measured_width = 0
+	var actions_changed: bool = event_token != token or action_keys != keys or header.get("navigation",false) != info.get("navigation",false)
+	if actions_changed:
+		set_actions(keys,token,info.get("navigation",false))
+		measured_width = 0
 	var detailed := not detail.is_empty()
-	var title := content+"\n"+section if detailed else content
-	if heading.text != title or body.text != detail:
+	var title := content if info.is_empty() else single_line(content)
+	if reset_options or actions_changed or header != info or heading.text != title or body.text != detail or answers != options:
+		if reset_options or body.text != detail or answers != options:
+			reset_reading()
+		if header.get("artifacts",[]) != info.get("artifacts",[]):
+			set_documents(info.get("artifacts",[]))
+		entry.visible = info.get("entry",false)
+		entry.placeholder_text = Ui.text("追加一句…" if info.get("kind") == "follow" else ("输入回答…" if options.is_empty() else "或输入其他答案…"))
+		if reset_options or answers != options:
+			set_choices(options,multiple)
+		panel.mouse_passthrough = not detailed and keys.is_empty()
+		scroll.visible = detailed
 		text = content
+		header = info
+		count.visible = not header.is_empty()
+		agent.visible = count.visible
+		count.text = header.get("count","")
+		agent.text = single_line(header.get("agent",""))
 		heading.text = title
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if detailed else HORIZONTAL_ALIGNMENT_CENTER
-		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if detailed else TextServer.AUTOWRAP_OFF
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if header.is_empty() else HORIZONTAL_ALIGNMENT_LEFT
 		body.text = detail
 		body.visible = detailed
 		measured_width = 0
 	var inset := ceili(3.*scale_factor)
 	var tail := ceili(11.*scale_factor)
-	var limit := 240. if not detailed else (440. if detail.length() > 160 else 336.)
+	var limit := 240. if header.is_empty() else (440. if detail.length() > 160 else 336.)
 	var width := mini(room,roundi(limit*scale_factor))
 	fit(width-tail-2*inset,floori(area.size.y*MAX_HEIGHT_FRACTION)-2*inset,scale_factor)
 	width = ceili(size.x)+tail+2*inset
@@ -150,8 +534,47 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 	if not panel.visible:
 		panel.show()
 
+func single_line(value: String) -> String:
+	return " ".join(value.split("\n",false)).replace("\r"," ").replace("\t"," ").strip_edges()
+
+# Vector marks use the same desktop scale as the header on both platforms.
+func draw_header() -> void:
+	var r := pixels*.6
+	var ink := Color("542c1d")
+	var p := person_center
+	draw_circle(p-Vector2(0,r*.45),r*.4,ink,true,-1,true)
+	draw_arc(p+Vector2(0,r*.82),r*.55,PI,TAU,20,ink,r*.37,true)
+	var c := status_center
+	var color: Color = {"wait":Color("c46a13"),"write":Color("317bb0"),"done":Color("328259"),
+		"error":Color("c84b37"),"idle":Color("8a735d"),"sleep":Color("656394")}.get(header.mode,Color("847f78"))
+	draw_circle(c,r,color,true,-1,true)
+	var w := r*.18
+	match header.mode:
+		"wait":
+			draw_arc(c-Vector2(0,r*.26),r*.3,PI,TAU+1.28,18,Color.WHITE,w,true)
+			draw_line(c+Vector2(r*.09,0),c+Vector2(0,r*.23),Color.WHITE,w,true)
+			draw_circle(c+Vector2(0,r*.52),w*.68,Color.WHITE,true,-1,true)
+		"write":
+			draw_line(c+Vector2(-.34,.34)*r,c+Vector2(.46,-.46)*r,Color.WHITE,r*.36,true)
+			draw_colored_polygon(PackedVector2Array([c+Vector2(-.52,.28)*r,c+Vector2(-.28,.52)*r,c+Vector2(-.61,.61)*r]),Color.WHITE)
+		"done":
+			draw_polyline(PackedVector2Array([c+Vector2(-.55,0)*r,c+Vector2(-.14,.4)*r,c+Vector2(.56,-.4)*r]),Color.WHITE,w*1.3,true)
+		"error":
+			draw_line(c-Vector2(0,r*.59),c+Vector2(0,r*.18),Color.WHITE,w*1.4,true)
+			draw_circle(c+Vector2(0,r*.51),w*.75,Color.WHITE,true,-1,true)
+		"idle":
+			for x in [-.25,.25]:
+				draw_line(c+Vector2(x,-.43)*r,c+Vector2(x,.43)*r,Color.WHITE,w*1.4,true)
+		"sleep":
+			draw_circle(c,r*.63,Color.WHITE,true,-1,true)
+			draw_circle(c+Vector2(.28,-.28)*r,r*.56,color,true,-1,true)
+		_:
+			draw_line(c-Vector2(r*.52,0),c+Vector2(r*.52,0),Color.WHITE,w,true)
+
 func _draw() -> void:
 	draw_style_box(paper,Rect2(Vector2.ZERO,size))
+	if not header.is_empty():
+		draw_header()
 	var a := Vector2(size.x-paper.border_width_right*.5,tail_y)
 	var reach := maxi(10,roundi(pixels*.8))
 	var tip := a+Vector2(reach,1)
