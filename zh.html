@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 一小 · 省下来的时间，归你。</title>
+<meta name="description" content="屏幕右边一列小同学，余光就能看见编程 Agent 的进展。需要你时再接手。免费开源，支持 macOS 和 Windows。">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<header><a class="brand" href="#top"><img width="42" height="42" src="icon.svg" alt="">AI 一小</a>
+<nav><a class="optional" href="#support">兼容性</a><a class="optional" href="#download">下载</a><a href="index.html">English</a><a href="https://github.com/sanitor/ai_1st_pri">GitHub ↗</a></nav></header>
+<main id="top">
+<section class="hero">
+<div class="intro">
+<small>免费开源　 /　 v0.7.0 Beta</small>
+<h1>省下来的时间，<br><em>归你。</em></h1>
+<p>编程 Agent 在屏幕右边坐成一列。谁在忙，谁等你拿主意，余光一扫就知道。剩下的屏幕，留给你想做的事。</p>
+<div class="actions"><a class="button" href="#download">下载 Beta ↓</a><a href="#reply">试着答一题 ↘</a></div>
+</div>
+<div class="class" role="img" aria-label="Kite 举笔亮灯，Atlas、Bloom、Dawn 和 Pico 还在写">
+<span></span><span></span><span></span><span></span><span></span>
+</div>
+</section>
+<section id="film">
+<div><small>01　 /　 留意进展</small>
+<h2>测试还在跑，<br>包可以慢慢挑。</h2>
+<p>Kite 在跑订单测试。你可以先逛逛，看看芥末黄和湖蓝哪个更好看。亮灯时，悬停读结果，需要细看时再点「打开会话」。</p>
+<p class="note">窗口和会话为虚构演示。入座是影片转场。开启悬停摘录后可查看回复。</p></div>
+<img src="slow.webp" alt="浏览商品时，Kite 举笔亮灯">
+</section>
+<section id="reply">
+<div><small>02　 /　 互动演示</small>
+<h2>答完这一句，<br>接着做自己的事。</h2>
+<p>Atlas 想知道封面要导出什么格式。试着在气泡里选一个，点「提交」。等结果出来，可以打开文件、标记已读，或再交代一句。</p>
+<p class="note">在应用设置中开启「悬停任务摘录」和「气泡操作 · 实验版」后即可试用。应用内提交会发送到真实会话。<a href="https://github.com/sanitor/ai_1st_pri/blob/main/docs/orca-questions.md">查看支持范围 ↗</a></p></div>
+<div class="sample">
+<div class="scene">
+<div class="bubble">
+<strong><span id="status">?</span> Atlas　·　Codex CLI</strong>
+<form id="question">
+<fieldset><legend>新版封面需要导出成哪种格式？</legend>
+<label><input type="radio" name="format" value="png" required> PNG · 保留透明背景</label>
+<label><input type="radio" name="format" value="jpg"> JPG · 文件更小，方便分享</label>
+</fieldset>
+<button disabled>提交</button></form>
+<div id="result" hidden><p role="status">封面已导出为 <b id="file"></b></p>
+<p>新封面准备好了，可以接着挑包啦。</p>
+<button id="again">再试一次</button></div>
+</div>
+<img id="student" loading="lazy" src="waiting-desktop.webp" alt="等待答复">
+</div>
+<div class="note">网页模拟演示 · 不会发送真实消息</div>
+</div>
+</section>
+<section class="flip">
+<div><small>03　 /　 屏幕右边</small><h2>一个项目，一张桌牌。</h2>
+<p>头顶冒问号的同学在等你回答。点小人展开同项目的所有同学。再点一位，整排收起，留下你选的那位。项目多了，还可以只看需要你关注的。</p></div>
+<img loading="lazy" src="hero.webp" alt="展开 Kite 小组，查看待回答的问题">
+</section>
+<section>
+<div><small>04　 /　 认出每位同学</small><h2>戴耳机那位，<br>一眼就认得。</h2>
+<p>按项目挑校服款式和颜色。给每位同学从 18 款发型中挑一款，再配上眼镜、口罩或耳机。你给他们挑的造型，都会保存在这台电脑上。</p></div>
+<figure><img loading="lazy" id="look" src="editor.webp" alt="学生造型或项目校服演示">
+<div><button data-img="editor.webp" aria-pressed="true">学生造型</button><button data-img="uniform.webp" aria-pressed="false">项目校服</button></div></figure>
+</section>
+<section id="support">
+<small>05　 /　 兼容性</small>
+<h2>支持的系统和 AI 应用</h2>
+<div class="grid"><picture><source media="(max-width: 600px)" srcset="mobile-zh.svg"><img src="support-zh.svg" alt="支持 macOS、Windows 和 Orca。T3 Code、ThinkRail 和 ChatGPT 中的 Codex 为实验接入。计划支持 Ubuntu，Microsoft Copilot 在预研。"></picture>
+<div><p>每次连接一个来源，在设置中切换。Codex 仅显示本地会话。 <a href="https://github.com/sanitor/ai_1st_pri/blob/main/README.zh-CN.md#支持的系统和应用">连接说明 ↗</a></p>
+<p>Ubuntu 已列入计划，Microsoft Copilot 独立桌面版仍在预研。目前都还不能用。</p>
+<p>Orca 里的 Codex CLI、Claude Code 和 OpenCode 都能答题。ThinkRail 支持回答问题和追加任务，T3 Code 支持完成后追加。<a href="https://github.com/sanitor/ai_1st_pri/issues/new">告诉我们你的需求 ↗</a></p></div></div>
+</section>
+<section id="download"><small><a href="https://github.com/sanitor/ai_1st_pri/releases/tag/v0.7.0">v0.7.0 Beta · 更新说明 ↗</a></small><h2>省下来的时间，归你。</h2>
+<div class="actions"><a class="button" href="https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg">macOS · Apple Silicon ↓</a>
+<a class="button" href="https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip">Windows · x64 ↓</a></div>
+<p class="note">macOS 14+ 需要 Metal，采用 ad hoc 签名，未经公证。Windows x64 需要 Vulkan，安装包未签名。 <a href="https://github.com/sanitor/ai_1st_pri/releases/tag/v0.7.0">SHA-256 ↗</a></p></section>
+</main>
+<footer>AI First Pri · Apache 2.0 <a href="https://github.com/sanitor/ai_1st_pri">在 GitHub 上给个 Star ↗</a></footer>
+<script>
+const question=document.querySelector('#question')
+const result=document.querySelector('#result')
+const student=document.querySelector('#student')
+const again=document.querySelector('#again')
+const submit=question.querySelector('button')
+const waiting=student.alt
+function showResult(done){
+  question.hidden=done
+  result.hidden=!done
+  student.src=done?'done-desktop.webp':'waiting-desktop.webp'
+  student.alt=done?'结果已就绪':waiting
+  document.querySelector('#status').textContent=done?'✓':'?'
+}
+question.onchange=()=>{submit.disabled=!question.format.value}
+question.onsubmit=event=>{
+  event.preventDefault()
+  document.querySelector('#file').textContent='cover.'+question.format.value
+  showResult(true)
+  again.focus({preventScroll:true})
+}
+again.onclick=()=>{
+  question.reset()
+  submit.disabled=true
+  showResult(false)
+  question.querySelector('input').focus({preventScroll:true})
+}
+
+for(const button of document.querySelectorAll('[data-img]'))button.onclick=()=>{
+ document.getElementById('look').src=button.dataset.img
+ for(const option of document.querySelectorAll('[data-img]'))option.setAttribute('aria-pressed',String(option===button))
+}
+</script>
+</html>
