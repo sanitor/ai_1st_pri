@@ -6,13 +6,13 @@ Orca 和 AI 一小可以按任意顺序启动。离线时会自动重试。请�
 无需安装 Godot、Python 或 Node。
 在 PowerShell 运行 & ".\AI First Pri.exe" --demo 可以使用虚构数据试用。
 
-点小人前置 Orca 并定位成员标签页。点木质桌牌展开或收起多人项目。
+点小人向左展开同项目成员，再点任一成员收起，选中的小人留在主列。要回到对应的 AI 应用，点气泡底部的「打开会话」。
 齿轮打开设置，按项目换装或选成员编辑造型。右键小人可直达造型页。
 在设置标题旁点 English 或中文切换语言。点齿轮旁的 × 或按 Ctrl + 右键退出。
 任务摘录默认关闭。开启后可能显示私密内容，共享屏幕前请关闭。
 在设置的「来源」行用左右箭头切换。默认 Orca，一次连接一个来源。
 T3 Code（实验）请先启动桌面版，添加已注册的项目目录。点击目录名轮换，减号只移除监控。
-ThinkRail（实验）请启动 Windows 桌面稳定版。若无法唯一匹配聊天，点小人会前置窗口并提示手动选择。
+ThinkRail（实验）请启动 Windows 桌面稳定版。若无法唯一匹配聊天，点「打开会话」会前置窗口并提示手动选择。
 Codex（实验）只读本地 CODEX_HOME 的会话索引。点击打开 ChatGPT 桌面会话，未安装时复制 codex resume 命令。
 
 Extract the entire archive and keep the runtime folder. Run AI First Pri.exe.
@@ -20,7 +20,7 @@ Start Orca with its CLI enabled in either order. The classroom retries automatic
 For custom installations add Orca's resources\bin directory to PATH.
 Requires Windows x64 and a Vulkan-capable display driver.
 Use & ".\AI First Pri.exe" --demo in PowerShell for an offline classroom. Right-click to customize a student.
-Click a student to focus their Orca tab. Click the wooden sign to expand or fold a group.
+Click a student to expand their project. Click any member to fold the row and keep that student in view. Use Open session in the hover bubble to return to the AI app.
 Use the gear for project uniforms and student appearance. The adjacent X quits the app.
 Select English or 中文 in Settings to switch languages. Ctrl + right-click also quits. Excerpts are off by default.
 Switch sources with the arrows in Settings. Only the selected source is polled.

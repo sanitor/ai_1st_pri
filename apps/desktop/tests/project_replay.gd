@@ -69,11 +69,6 @@ func run(study,live,path: String) -> void:
 	var before := study.root.get_texture().get_image().get_region(Rect2i(0,0,main_width,study.overlay.row_step)) as Image
 	event.position = Vector2(study.root.size.x*.67,hit_y)
 	live.click(study,event)
-	assert(live.feed.pending_focus == "6" and projects.expanded.is_empty())
-	live.feed.pending_focus = ""
-	live.until = 0
-	event.position = sign.get_rect().get_center()
-	live.click(study,event)
 	assert(projects.expanded == "p1" and live.feed.pending_focus.is_empty())
 	await RenderingServer.frame_post_draw
 	var offset: int = study.root.size.x-main_width
@@ -153,10 +148,22 @@ func run(study,live,path: String) -> void:
 	assert(live.visible_rows[2].projectName == live.label.heading.text)
 	assert(live.label.visible and live.label.heading.text == "小课堂" and live.label.header == {"mode":"write","count":"2/6","agent":"demo"})
 	var panel: Window = live.label.panel
-	assert(panel.visible and panel.mouse_passthrough and panel.unfocusable)
-	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH,panel.get_window_id()))
+	assert(panel.visible and not panel.mouse_passthrough and panel.unfocusable)
+	assert(not DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH,panel.get_window_id()))
 	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS,panel.get_window_id()))
 	assert(panel.position.x+panel.size.x == study.root.position.x and Vector2(study.root.size) == size)
+	assert(live.label.links.focus.visible and not live.controls.summaries)
+	live.label.links.focus.button_down.emit()
+	live.visible_rows[2].revision = "updated"
+	live.label.links.focus.pressed.emit()
+	assert(live.feed.pending_focus.is_empty())
+	await render(study,live,2)
+	preload("res://tests/bubble_input.gd").click(live.label,live.label.links.focus)
+	assert(live.feed.pending_focus == "1" and live.feed.revision == "updated")
+	assert(projects.expanded == "p1")
+	live.feed.pending_focus = ""
+	live.until = 0
+	live.label.clear_content()
 	live.feed.next_poll = Time.get_ticks_msec()+5000
 	live.online = false
 	await render(study,live,2)
@@ -193,11 +200,6 @@ func run(study,live,path: String) -> void:
 	study.overlay.test_point = Vector2(-1,-1)
 	await render(study,live,2)
 	assert(not live.label.visible and not panel.visible)
-	for i in 5:
-		event.position = Vector2(size.x*(4.5-i)/5.,hit_y)
-		live.click(study,event)
-		assert(live.feed.pending_focus == ["6","1","7","8","9"][i])
-		live.feed.pending_focus = ""
 	event.position = projects.pager.get_rect().get_center()
 	live.click(study,event)
 	await render(study,live,4)
@@ -222,8 +224,10 @@ func run(study,live,path: String) -> void:
 	assert(not projects.pager.visible and projects.member_page == 0)
 	assert(not projects.turn(true) and projects.pinned == "6")
 	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = projects.signs[1].get_rect().get_center()
+	event.position = Vector2(main_width*.5,hit_y)
+	assert(live.visible_rows[live.seat_at(study,event.position)].id == "10")
 	live.click(study,event)
+	assert(projects.chosen_leads.p1 == "10" and live.feed.pending_focus.is_empty())
 	assert(projects.expanded == "p1" and live.close_from == 1.)
 	var close_strip := Image.create(study.root.size.x,study.overlay.seat_height*3,false,before.get_format())
 	var close_width: int = study.root.size.x
@@ -622,6 +626,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 		live.accept(study,finished)
 		await render(study,live,4)
 		assert(bubble.entry.visible and bubble.documents.size() == 1 and bubble.links.read.visible)
+		assert(bubble.links.focus.visible and bubble.links.focus.get_rect().end.x <= bubble.links.read.position.x)
 		assert(not bubble.links.read.get_rect().intersects(bubble.links.submit.get_rect()))
 		assert(bubble.documents[0].get_rect().end.y < bubble.entry.position.y)
 		input.click(bubble,bubble.entry)

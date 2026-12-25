@@ -1,7 +1,8 @@
 extends Control
 
 const Ui := preload("res://classroom/language.gd")
-const CAPTIONS := {"read":"我看过了","submit":"提交","prev":"上一位","next":"下一位"}
+var focus_revision := ""
+const CAPTIONS := {"focus":"打开会话","read":"我看过了","submit":"提交","prev":"上一位","next":"下一位"}
 signal action(id: String, token: String, key: String)
 var links := {}
 var action_keys := []
@@ -180,7 +181,7 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 		measured_width = maxi(measured_width,ceili(regular.get_multiline_string_size(body.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x)+4)
 	var footer := 0
 	var action_width := 0
-	for footer_key in ["read","submit"]:
+	for footer_key in ["focus","read","submit"]:
 		if footer_key not in action_keys:
 			continue
 		var link: Button = links[footer_key]
@@ -225,10 +226,14 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 		contents.custom_minimum_size.y = height
 		scroll.size = Vector2(inner,mini(height,limit))
 		total += roundi(scroll.size.y)
-	if "read" in action_keys:
-		links.read.position = Vector2(inset,total-inset+roundi(pixels*.38)*2)
+	var footer_y := total-inset+roundi(pixels*.38)*2
+	var footer_left := inset
+	for key in ["focus","read"]:
+		if key in action_keys:
+			links[key].position = Vector2(footer_left,footer_y)
+			footer_left += ceili(links[key].size.x)+roundi(pixels*.38)
 	if "submit" in action_keys:
-		links.submit.position = Vector2(inset+inner-links.submit.size.x,total-inset+roundi(pixels*.38)*2)
+		links.submit.position = Vector2(inset+inner-links.submit.size.x,footer_y)
 	size = Vector2(inner+2*inset,total+footer)
 
 # Keep the question and every answer in one scroll region below the heading.
@@ -371,10 +376,10 @@ func attach(root: Window) -> void:
 
 # A poll between button down and up must not redirect the click.
 func arm_action(key: String) -> void:
-	pressed_action = [seat_id,event_token,key]
+	pressed_action = [seat_id,event_token,key,focus_revision if key == "focus" else ""]
 
 func on_action(key: String) -> void:
-	var armed := pressed_action == [seat_id,event_token,key]
+	var armed := pressed_action == [seat_id,event_token,key,focus_revision if key == "focus" else ""]
 	pressed_action = []
 	if armed and panel.visible and key in action_keys:
 		action.emit(seat_id,event_token,key)
@@ -392,6 +397,7 @@ func set_actions(keys: Array, token: String, navigation := false) -> void:
 	event_token = token
 	pressed_action = []
 	links.submit.visible = "submit" in keys
+	links.focus.visible = "focus" in keys
 	links.read.visible = "read" in keys
 	for key in ["prev","next"]:
 		var link: Button = links[key]

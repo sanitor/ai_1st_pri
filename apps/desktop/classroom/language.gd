@@ -59,7 +59,7 @@ const EN := {
 	"编辑这位同学的造型  ›":"Edit student appearance  ›", "仅显示需关注":"Needs attention only",
 	"最近回复":"Latest reply", "任务":"Task", "悬停任务摘录":"Task excerpts on hover", "开":"On", "关":"Off", "大小  %d%%":"Zoom  %d%%",
 	"上一页":"Previous", "下一页":"Next", "%d / %d 个项目     第 %d / %d 页":"Projects  %d / %d     Page  %d / %d",
-	"暂无待办 · 查看全部":"Show all", "收起 ":"Fold ", "  %d人待关注":"  ·  %d pending",
+	"暂无待办 · 查看全部":"Show all", "打开会话":"Open session", "  %d人待关注":"  ·  %d pending",
 	"上衣":"Shirt", "裤子":"Pants", "鞋子":"Shoes", "橄榄绿":"Olive", "浅蓝":"Blue", "砖红":"Brick",
 	"海军蓝":"Navy", "松绿":"Pine", "姜黄":"Gold", "丁香紫":"Lilac", "卡其":"Khaki", "牛仔蓝":"Denim",
 	"藏青":"Midnight", "苔绿":"Moss", "棕皮鞋":"Brown leather", "帆布鞋":"Canvas",

@@ -15,6 +15,7 @@ var attention_counts := {}
 var expanded := ""
 var pinned := ""
 var waiting_leads := {}
+var chosen_leads := {}
 var page := 0
 var member_page := 0
 var seats := []
@@ -175,7 +176,11 @@ func priority(seat: Dictionary) -> int:
 		return 3
 	return 0 if seat.attention else (1 if seat.mode == "write" else 2)
 
-# Swap the representative in place. Only the nameplate can expand a row.
+# Keep the explicit choice across polls. Queue navigation overrides it temporarily.
+func choose(seat: Dictionary) -> void:
+	chosen_leads[seat.projectId] = seat.id
+	waiting_leads.erase(seat.projectId)
+
 func show_waiting(seat: Dictionary) -> void:
 	var project: String = seat.projectId
 	var target_page := floori(float(project_ids.find(project))/row_limit)
@@ -189,7 +194,7 @@ func show_waiting(seat: Dictionary) -> void:
 
 func representative(members: Array) -> Dictionary:
 	var best: Dictionary = members[0]
-	var preferred: String = pinned if best.projectId == expanded else waiting_leads.get(best.projectId,"")
+	var preferred: String = pinned if best.projectId == expanded else waiting_leads.get(best.projectId,chosen_leads.get(best.projectId,""))
 	for seat in members:
 		if seat.id == preferred:
 			return seat
@@ -217,6 +222,9 @@ func update(rows: Array) -> void:
 		if fresh[id].is_empty():
 			fresh.erase(id)
 	groups = fresh
+	for project in chosen_leads.keys():
+		if not groups.get(project,[]).any(func(s): return s.id == chosen_leads[project]):
+			chosen_leads.erase(project)
 	for project in waiting_leads.keys():
 		var id: String = waiting_leads[project]
 		if not groups.get(project,[]).any(func(s): return s.id == id and s.linked and s.attention and s.mode == "wait"):
@@ -277,9 +285,8 @@ func layout(study, online: bool) -> void:
 		var student: Node3D = study.classmates[i][0].head.get_parent()
 		if cell.x == 0:
 			var sign: Board = signs[cell.y]
-			var prefix := Ui.text("收起 ") if expanded == seat.projectId else ("▸ " if groups[seat.projectId].size()>1 else "")
-			var compact := prefix.strip_edges() if expanded == seat.projectId else str(seat.projectName)
-			sign.display(prefix+str(seat.projectName),false,compact)
+			var prefix := "▸ " if groups[seat.projectId].size()>1 and expanded != seat.projectId else ""
+			sign.display(prefix+str(seat.projectName),false,str(seat.projectName))
 			sign.follow(student,study.camera,study.overlay.ui_scale())
 		elif cell.x == 1 and member_pages > 1:
 			var alert := online and hidden_attention
@@ -300,17 +307,11 @@ func turn(member: bool, direction := 1) -> bool:
 	rebuild()
 	return true
 
-func on_collapse_sign(index: int, pos: Vector2) -> bool:
-	var cell: Vector2i = cells[index]
-	return expanded == seats[index].projectId and cell.x == 0 and signs[cell.y].get_rect().has_point(pos)
-
 func toggle(index: int, pos: Vector2) -> bool:
 	var seat: Dictionary = seats[index]
 	if groups[seat.projectId].size() == 1:
 		return false
 	if expanded != seat.projectId:
-		if cells[index].x != 0 or not signs[cells[index].y].get_rect().has_point(pos):
-			return false
 		expanded = seat.projectId
 		pinned = seat.id
 		member_page = 0

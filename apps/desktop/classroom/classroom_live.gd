@@ -490,10 +490,18 @@ func refresh_attention(study) -> void:
 		arrange(study)
 
 func local_action(id: String, token: String, key: String, study) -> void:
-	if not online or not controls.summaries or id != label.seat_id or not feed.pending_focus.is_empty():
+	if not online or id != label.seat_id or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
+		return
+	if key == "focus":
+		for seat in visible_rows:
+			if seat.id == id and seat.linked and seat.get("canFocus",true) and seat.get("revision","") == label.focus_revision:
+				focus_seat(seat)
+				break
+		return
+	if not controls.summaries:
 		return
 	var event: String = attention.events.get(id,{}).get("token","")
-	if not feed.pending_answer.is_empty() or token.get_slice("/",0) != event:
+	if token.get_slice("/",0) != event:
 		return
 	if key.begins_with("file/") or (key == "submit" and feed.questions):
 		var index := rows.find_custom(func(s): return s.id == id and s.linked)
@@ -665,10 +673,6 @@ func click(study, event: InputEventMouseButton) -> void:
 	if slide_targets.has(index) or index < 0 or not online or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
 		return
 	var seat: Dictionary = visible_rows[index]
-	if not slide_targets.is_empty() and seat.projectId == projects.expanded:
-		# Only the stationary collapse sign is unambiguous during the slide.
-		if not projects.signs[cell_at(index).y].get_rect().has_point(event.position):
-			return
 	# The pointer can move between two async samples. Check the exact
 	# button-down pixel and refuse a seat reassigned since the last draw.
 	if presented_size != study.root.size or index >= presented_ids.size() or presented_ids[index] != seat.id:
@@ -687,35 +691,35 @@ func click(study, event: InputEventMouseButton) -> void:
 					until = Time.get_ticks_msec()+2400
 				study.overlay.invalidate()
 				return
-			if projects.on_collapse_sign(index,event.position):
-				start_close(study)
+			if demo and event.alt_pressed:
+				demo.cycle(study,self,seat.id)
 				return
 			var expanding: bool = projects.expanded != seat.projectId
+			preview_id = ""
+			label.clear_content()
 			if projects.toggle(index,event.position):
 				arrange(study,expanding)
-				return
-			if not seat.linked:
-				notice_id = seat.id
-				message = "终端未连接"
-				until = Time.get_ticks_msec()+2400
-				return
+			elif not expanding:
+				projects.choose(seat)
+				start_close(study)
+			return
 		if event.shift_pressed:
 			outfits[seat.id] = not outfits.get(seat.id,default_blue)
 			study.overlay.invalidate()
 			return
-		label.clear_content()
-		notice_id = seat.id
-		if demo:
-			demo.cycle(study,self,seat.id)
-			return
-		if not seat.get("canFocus",true):
-			message = "会话没有可用链接"
-			until = Time.get_ticks_msec()+2400
-			return
-		feed.pending_focus = seat.id
-		feed.revision = seat.get("revision","")
-		message = "正在定位…"
-		until = Time.get_ticks_msec()+3000
+		focus_seat(seat)
+
+func focus_seat(seat: Dictionary) -> void:
+	label.dismiss()
+	notice_id = seat.id
+	if not seat.get("canFocus",true):
+		message = "会话没有可用链接"
+		until = Time.get_ticks_msec()+2400
+		return
+	feed.pending_focus = seat.id
+	feed.revision = seat.get("revision","")
+	message = "正在定位…"
+	until = Time.get_ticks_msec()+3000
 
 func poll(study, now: int) -> void:
 	var result := feed.poll(now,rows,controls != null and controls.summaries)
@@ -844,6 +848,10 @@ func tick(study, dt: float) -> void:
 					elif feed.questions and seat.has("hint"):
 						var hint := Ui.text("缺少等待钩子或唯一可写终端，请回原会话" if seat.hint == "hook" else "请回原会话处理当前请求")
 						detail = hint if detail.is_empty() else detail+"\n\n"+hint
+			if not demo and seat.linked and seat.get("canFocus",true):
+				id = seat.id
+				label.focus_revision = seat.get("revision","")
+				keys.append("focus")
 		elif seat.has("projectId"):
 			total = 0
 			pending = 0

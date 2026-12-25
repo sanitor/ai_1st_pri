@@ -47,15 +47,16 @@ func run() -> void:
 	board.display("long project ".repeat(30))
 	assert(board.caption.text.ends_with("…"))
 	assert(board.caption.font.get_string_size(board.caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,board.caption.font_size).x*board.caption.pixel_size <= size.x)
-	# A normal click is routed to the agent even in a closed multi-member row.
-	board.hit = Rect2(65,122,60,18)
-	assert(not projects.toggle(0,Vector2(82,63)) and projects.expanded.is_empty())
-	assert(projects.toggle(0,board.hit.get_center()))
+	# Select the second student, retain across polls and fall back on removal.
+	assert(projects.toggle(0,Vector2(82,63)))
 	assert(projects.expanded == "one" and projects.pinned == "a")
-	assert(not projects.on_collapse_sign(1,board.hit.get_center()))
-	assert(projects.on_collapse_sign(0,board.hit.get_center()))
+	projects.choose(b)
 	projects.collapse()
-	projects.rebuild()
+	projects.update([a,b,c])
+	assert(projects.seats[0].id == "b")
+	projects.update([a,c])
+	assert(projects.seats[0].id == "a" and projects.chosen_leads.is_empty())
+	projects.update([a,b,c])
 	assert(projects.page_count == 2 and projects.width == 1)
 	# Uniform scope uses project identity even when display names collide.
 	projects.path = "user://test-uniform-%d.cfg"%OS.get_process_id()

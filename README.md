@@ -56,8 +56,8 @@ Open Settings and use the arrows beside **Source**. The classroom displays one s
 
 | AI desktop app | Tested version | Connection and navigation |
 | --- | --- | --- |
-| Orca | 1.4.314 | Enable the Orca CLI. Click a student to focus the matching terminal. The classroom reconnects if you start Orca later. |
-| T3 Code (experimental) | 0.1.17 | Add folders already opened in T3 Code. Click a student to open the desktop thread. |
+| Orca | 1.4.314 | Enable the Orca CLI. Use **Open session** to focus the matching terminal. The classroom reconnects if you start Orca later. |
+| T3 Code (experimental) | 0.1.17 | Add folders already opened in T3 Code. Use **Open session** to open the desktop thread. |
 | ThinkRail (experimental) | 0.5.0 | Start the stable desktop app. The classroom reads its built-in interface and prompts you to select a chat if it cannot verify a unique match. |
 | Codex in ChatGPT (experimental) | ChatGPT 26.1215.5372.0 | Reads local Codex sessions. Click to open the thread or copy a resume command when the desktop protocol is unavailable. |
 
@@ -77,7 +77,7 @@ We’re also collecting requests for Claude Code, Cursor, Gemini CLI and OpenCod
 
 - **Hover for context.** The header shows the status, project and agent name, with the project’s attention count on the right. Turn on **Task excerpts on hover** to read the question or latest reply when available. Move into the bubble to scroll. Drag to select text and press ⌘C or Ctrl+C to copy it. Move away to dismiss. Open supported project files in the system viewer. Enable [Bubble actions · Beta](docs/orca-questions.md) to answer questions and send short follow-ups in supported sessions. Claude Code in Orca also supports one-time approval for narrowly scoped text file creation. Zooming out keeps bubble and desk label text at the same size.
 - **Manage alerts from the desktop.** With excerpts enabled, mark a result read or use the arrows in a waiting bubble to browse agents waiting for your reply. The counter between the arrows shows your position in that queue. The student and bubble change together without expanding the project. These actions only affect this desktop.
-- **Click to return.** Click a student to return to the linked desktop session. The wooden nameplate expands the project to the left. Click it again to fold the row.
+- **Choose who stays visible.** Click a student to expand their project. Click any member to fold the row and keep that student in view. Use **Open session** in the hover bubble to return to the AI app.
 - **Keep your workspace clear.** The classroom stays in one column until you expand a project. Transparent areas pass clicks through. Scroll to resize. Pages appear only when the column runs out of room.
 - **Find the next decision.** Enable **Needs attention only** to show projects with waiting agents, unread results or interruptions. The page indicator highlights activity on other pages.
 - **Switch languages.** The app starts in Chinese on Chinese systems and English elsewhere. Use **中文** or **English** beside the settings title to switch instantly. The × beside the gear quits the app.

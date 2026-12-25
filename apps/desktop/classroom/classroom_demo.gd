@@ -82,11 +82,13 @@ func check(study,live) -> void:
 	assert(live.projects.expanded == "demo-0" and live.slide_targets.is_empty())
 	var initial: String = live.visible_rows[0].mode
 	press.position = Vector2(study.root.size.x-float(study.root.size.x)/study.overlay.columns*.33,study.overlay.header+study.overlay.seat_height*.32)
+	press.alt_pressed = true
 	for i in MODES.size():
 		var previous: String = live.visible_rows[0].mode
 		study.root.window_input.emit(press)
 		await RenderingServer.frame_post_draw
 		assert(live.visible_rows[0].mode != previous and live.feed.pending_focus.is_empty())
+	press.alt_pressed = false
 	assert(live.visible_rows[0].mode == initial)
 	assert(live.visible_rows[0].has("reply"))
 	await check_question(study,live,press.position)
