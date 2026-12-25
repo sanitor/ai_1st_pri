@@ -264,9 +264,10 @@ func test_bubble_actions() -> void:
 	bubble.choices[0].button_pressed = true
 	assert(bubble.checked_indices() == [0])
 	bubble.entry.insert_text_at_caret("继续")
-	bubble.entry.text_changed.emit(bubble.entry.text)
+	bubble.entry.text_changed.emit()
 	assert(bubble.checked_indices().is_empty() and not bubble.links.submit.disabled)
-	bubble.entry.text_changed.emit("/exit")
+	bubble.entry.text = "/exit"
+	bubble.entry.text_changed.emit()
 	assert(bubble.links.submit.disabled)
 	bubble.present("Project",Vector2i(880,350),area,1.,info,"Format","two",["PNG","JPG"],["submit"],"second")
 	assert(bubble.entry.text.is_empty() and bubble.links.submit.disabled)

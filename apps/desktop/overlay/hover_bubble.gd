@@ -25,7 +25,7 @@ var person_center := Vector2.ZERO
 var speaker := Label.new()
 var detail_text := ""
 var body := RichTextLabel.new()
-var entry := LineEdit.new()
+var entry := TextEdit.new()
 var plain_text := RegEx.new()
 var documents: Array[Button] = []
 var scroll := ScrollContainer.new()
@@ -91,6 +91,10 @@ func _init() -> void:
 	contents.add_child(body)
 	entry.hide()
 	entry.context_menu_enabled = false
+	entry.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	entry.scroll_fit_content_height = false
+	entry.add_theme_constant_override("line_spacing",0)
 	plain_text.compile(r"^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,!?，。？！、；：“”‘’（）()《》_+…-]*$")
 	entry.add_theme_font_override("font",regular)
 	entry.add_theme_color_override("font_color",Color("542c1d"))
@@ -100,27 +104,15 @@ func _init() -> void:
 	field.bg_color = Color("fffbef")
 	field.border_color = EDGE
 	field.border_width_bottom = 1
+	field.content_margin_top = 4
+	field.content_margin_bottom = 4
 	field.content_margin_left = 6
 	field.content_margin_right = 6
 	for state in ["normal","focus"]:
 		entry.add_theme_stylebox_override(state,field)
-	entry.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			panel.unfocusable = false
-			panel.grab_focus()
-			entry.grab_focus()
-	)
-	entry.text_changed.connect(func(value: String):
-		if not value.is_empty():
-			for button in choices:
-				button.set_pressed_no_signal(false)
-		var line := value.strip_edges()
-		var invalid := not value.is_empty() and (line.length() > 96 or plain_text.search(line) == null or line in ["Add notes","Type your own answer","Type something."])
-		entry.tooltip_text = Ui.text("仅支持一句简短的普通文字") if invalid else ""
-		entry.add_theme_color_override("font_color",Color("b33422") if invalid else Color("542c1d"))
-		links.submit.disabled = invalid or (line.is_empty() and checked_indices().is_empty())
-	)
-	contents.add_child(entry)
+	entry.gui_input.connect(entry_input)
+	entry.text_changed.connect(refresh_entry)
+	add_child(entry)
 	for key in CAPTIONS:
 		var link := Button.new()
 		link.focus_mode = Control.FOCUS_NONE
@@ -132,6 +124,16 @@ func _init() -> void:
 		link.add_theme_color_override("font_disabled_color",Color("998975"))
 		link.add_theme_color_override("font_hover_color",Color("542c1d"))
 		link.add_theme_color_override("font_pressed_color",Color("542c1d"))
+		if key == "submit":
+			for state in ["normal","hover","pressed","disabled"]:
+				var fill := StyleBoxFlat.new()
+				fill.bg_color = {"normal":Color("22725e"),"hover":Color("185948"),"pressed":Color("134436"),"disabled":Color.TRANSPARENT}[state]
+				fill.set_corner_radius_all(8)
+				fill.content_margin_left = 9
+				fill.content_margin_right = 9
+				link.add_theme_stylebox_override(state,fill)
+			for color in ["font_color","font_hover_color","font_pressed_color"]:
+				link.add_theme_color_override(color,Color.WHITE)
 		if key in ["prev","next"]:
 			link.draw.connect(draw_chevron.bind(link,-1 if key == "prev" else 1))
 		link.hide()
@@ -142,6 +144,44 @@ func _init() -> void:
 	paper.bg_color = PAPER
 	paper.border_color = EDGE
 	paper.shadow_color = Color("632a1644")
+
+func entry_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		panel.unfocusable = false
+		panel.grab_focus()
+		entry.grab_focus()
+	if not (event is InputEventKey and event.pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]):
+		return
+	entry.accept_event()
+	if not entry.has_focus() or event.echo or entry.has_ime_text() or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
+		return
+	if event.alt_pressed:
+		if header.get("multiline",true):
+			entry.insert_text_at_caret("\n")
+		return
+	if not entry.text.strip_edges().is_empty():
+		arm_action("submit")
+		on_action("submit")
+
+func refresh_entry() -> void:
+	if not entry.visible:
+		return
+	var value := entry.text.strip_edges()
+	if not value.is_empty():
+		for button in choices:
+			button.set_pressed_no_signal(false)
+	var invalid := value.length() > 96 or value in ["Add notes","Type your own answer","Type something."]
+	for line in value.split("\n"):
+		if line.contains("\t") or (not line.strip_edges().is_empty() and not plain_text.search(line.strip_edges())):
+			invalid = true
+	var hint := "最多 96 字，每行以文字或数字开头" if invalid else "回车发送，Alt + 回车换行"
+	if not header.get("multiline",true) and (not invalid or value.contains("\n")):
+		hint = "此问题仅支持单行回答"
+		invalid = value.contains("\n")
+	entry.tooltip_text = Ui.text(hint)
+	entry.add_theme_color_override("font_color",Color("b33422") if invalid else Color("542c1d"))
+	links.submit.disabled = invalid or (value.is_empty() and checked_indices().is_empty())
+	measured_width = 0
 
 # Layout is in desktop points, independent of character zoom.
 func fit(width: int, available: int, scale_factor: float) -> void:
@@ -191,7 +231,10 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 		if footer_key not in action_keys:
 			continue
 		var link: Button = links[footer_key]
-		link.text = Ui.text("发送" if footer_key == "submit" and header.get("kind") == "follow" else CAPTIONS[footer_key])
+		var caption: String = CAPTIONS[footer_key]
+		if footer_key == "submit":
+			caption = {"follow":"发送","expand":"查看选项"}.get(header.get("kind",""),caption)
+		link.text = Ui.text(caption)
 		link.add_theme_font_size_override("font_size",roundi(pixels*.93))
 		link.size = link.get_combined_minimum_size()+Vector2(gap,0)
 		action_width += ceili(link.size.x)+gap
@@ -225,13 +268,29 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 		gap = roundi(pixels*.52)
 		total += gap
 		scroll.position = Vector2(inset,total-inset)
+		# Reserve the reply field before capping the scrollable transcript.
+		var entry_space := 0
+		if entry.visible:
+			entry.add_theme_font_size_override("font_size",pixels)
+			entry.size.x = inner
+			var rows := clampi(entry.get_total_visible_line_count(),1,4)
+			entry.size.y = maxf(pixels*2.35,rows*entry.get_line_height()+10)
+			entry_space = ceili(entry.size.y)+gap
 		var height := layout_content(inner,gap)
-		var limit := maxi(pixels*2,available-total-footer)
+		var limit := maxi(pixels*2,available-total-footer-entry_space)
 		if height > limit:
 			height = layout_content(maxi(1,inner-ceili(scroll.get_v_scroll_bar().get_combined_minimum_size().x)-gap),gap)
+		var bar := scroll.get_v_scroll_bar()
+		var at_end := bar.visible and bar.value > 0 and bar.value+bar.page >= bar.max_value-1
 		contents.custom_minimum_size.y = height
 		scroll.size = Vector2(inner,mini(height,limit))
+		if at_end and entry.visible and entry.has_focus():
+			# Keep the last line visible when the reply field grows.
+			scroll.set_deferred("scroll_vertical",maxi(0,height-roundi(scroll.size.y)))
 		total += roundi(scroll.size.y)
+		if entry.visible:
+			entry.position = Vector2(inset,total-inset+gap)
+			total += entry_space
 	var footer_y := total-inset+roundi(pixels*.38)*2
 	var footer_left := inset
 	for key in ["focus","read"]:
@@ -271,11 +330,6 @@ func layout_content(width: int, gap: int) -> int:
 		doc.position.y = offset+gap
 		doc.size = Vector2(width,pixels*2)
 		offset += ceili(doc.size.y)+gap
-	if entry.visible:
-		entry.add_theme_font_size_override("font_size",pixels)
-		entry.position.y = offset+gap
-		entry.size = Vector2(width,pixels*2.35)
-		offset += ceili(entry.size.y)+gap
 	return offset
 
 func set_documents(items: Array) -> void:
@@ -332,6 +386,7 @@ func checked_indices() -> Array[int]:
 func toggle_option(enabled: bool, button: Button) -> void:
 	if enabled and header.get("single",false):
 		entry.clear()
+		entry.clear_undo_history()
 		for other in choices:
 			if other != button:
 				other.set_pressed_no_signal(false)
@@ -391,6 +446,11 @@ func arm_action(key: String) -> void:
 func on_action(key: String) -> void:
 	var armed := pressed_action == [seat_id,event_token,key,focus_revision if key == "focus" else ""]
 	pressed_action = []
+	if key == "submit" and entry.visible:
+		# TextEdit may defer text_changed until after this input event.
+		refresh_entry()
+		if links.submit.disabled or entry.has_ime_text():
+			return
 	if armed and panel.visible and key in action_keys:
 		action.emit(seat_id,event_token,key)
 
@@ -461,6 +521,7 @@ func reset_reading() -> void:
 	body.release_focus()
 	entry.release_focus()
 	entry.clear()
+	entry.clear_undo_history()
 	panel.unfocusable = true
 	scroll.scroll_vertical = 0
 
@@ -514,12 +575,17 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 			set_documents(info.get("artifacts",[]))
 		entry.visible = info.get("entry",false)
 		entry.placeholder_text = Ui.text("追加一句…" if info.get("kind") == "follow" else ("输入回答…" if options.is_empty() else "或输入其他答案…"))
+		if not info.get("multiline",true):
+			entry.placeholder_text = Ui.text("单行回答…")
 		if reset_options or answers != options:
 			set_choices(options,multiple)
+			if info.get("kind") == "expand":
+				links.submit.disabled = false
 		panel.mouse_passthrough = not detailed and keys.is_empty()
 		scroll.visible = detailed
 		text = content
 		header = info
+		refresh_entry()
 		count.visible = not header.is_empty()
 		agent.visible = count.visible
 		count.text = header.get("count","")

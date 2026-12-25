@@ -525,9 +525,14 @@ func local_action(id: String, token: String, key: String, study) -> void:
 			var value := label.entry.text.strip_edges() if label.entry.visible else ""
 			if token != event+"/"+prompt.token or feed.attempted.get(id) == prompt.token:
 				return
-			if value.is_empty() and (indices.is_empty() or (not prompt.multiple and indices.size() != 1)):
+			if prompt.get("kind") != "expand" and value.is_empty() and (indices.is_empty() or (not prompt.multiple and indices.size() != 1)):
 				return
 			feed.pending_answer = {"id":id,"token":prompt.token,"indices":indices}
+			if prompt.get("kind") == "expand":
+				feed.pending_answer.expand = true
+				notice_id = id
+				label.links.submit.disabled = true
+				return
 			if not value.is_empty():
 				feed.pending_answer.text = value
 			message = "正在提交…"
@@ -743,6 +748,10 @@ func poll(study, now: int) -> void:
 		var path: String = result.file
 		message = "已打开文件" if path.is_absolute_path() and OS.shell_open(path) == OK else "无法打开文件"
 		until = now+2400
+	elif result.has("expanded"):
+		if not result.expanded:
+			message = "无法展开选项，请查看原会话"
+			until = now+2400
 	elif result.has("answered"):
 		for seat in rows:
 			if seat.id == notice_id:
@@ -815,7 +824,7 @@ func tick(study, dt: float) -> void:
 		text = feed.offline_text()
 	elif rows.is_empty():
 		text = Ui.text("暂无会话")
-	elif now < until or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
+	elif now < until or not feed.pending_focus.is_empty() or (not feed.pending_answer.is_empty() and not feed.pending_answer.has("expand")):
 		text = Ui.text(message)
 		hovered = visible_rows.find_custom(func(s): return s.id == notice_id)
 	elif hovered >= 0:
@@ -885,6 +894,7 @@ func tick(study, dt: float) -> void:
 			header.single = not seat.prompt.multiple
 			header.kind = seat.prompt.get("kind","question")
 			header.entry = seat.prompt.get("custom",false) or header.kind in ["input","follow"]
+			header.multiline = seat.prompt.get("multiline",true)
 		if seat.mode == "wait" and id in attention.queue:
 			header.navigation = true
 			header.count = "%d/%d"%[attention.queue.find(id)+1,attention.queue.size()]

@@ -118,8 +118,8 @@ test('ThinkRail binds a dialog to one session, rechecks before sending and verif
   assert.deepEqual(writes,[{response:{id:'one',value:'JPG'}}])
   Object.assign(state,{execution:'idle',completion:{completionId:'done',outcome:'succeeded'},queuedCount:0,backgroundWork:false})
   const [follow]=await source.snapshot(true,id)
-  assert.ok((await source.answer({id,token:follow.prompt.token,text:'继续',indices:[]})).ok)
-  assert.deepEqual(writes[1],{sessionId:'s',text:'继续'})
+  assert.ok((await source.answer({id,token:follow.prompt.token,text:'继续\n第二行',indices:[]})).ok)
+  assert.deepEqual(writes[1],{sessionId:'s',text:'继续\n第二行'})
 })
 
 test('T3 binds follow-ups to the last completed run, writes via stdin and refuses pending questions',async()=>{
@@ -134,7 +134,7 @@ test('T3 binds follow-ups to the last completed run, writes via stdin and refuse
   })
   const [{id}]=await source.snapshot(false)
   const [{prompt}]=await source.snapshot(true,id)
-  const answer={id,token:prompt.token,text:'请继续',indices:[]}
+  const answer={id,token:prompt.token,text:'请继续\n是的',indices:[]}
   thread.pendingRequestCount=1
   assert.equal((await source.answer(answer)).ok,false)
   thread.pendingRequestCount=0
@@ -142,7 +142,7 @@ test('T3 binds follow-ups to the last completed run, writes via stdin and refuse
   assert.equal((await source.answer(answer)).ok,false)
   thread.latestRunId='r'
   assert.ok((await source.answer(answer)).ok)
-  assert.deepEqual(sends,[[['thread','send','s','-','--json'],'请继续']])
+  assert.deepEqual(sends,[[['thread','send','s','-','--json'],'请继续\n是的']])
 })
 
 test('ThinkRail structured question uses the exact tool ID, original labels and one live call',()=>{
@@ -198,4 +198,10 @@ test('Markdown images expose a host, revalidate before opening, and never auto-f
   assert.deepEqual(await get({artifact}),{ok:true,imageUrl:url})
   a.lastAssistantMessage='changed'
   assert.equal((await get({artifact})).ok,false)
+})
+
+test('multiline replies validate every line and the total length',()=>{
+  assert.ok(sentence('继续\n\n  保留透明背景',true))
+  for(const text of ['one\r\ntwo','one\n /exit','one\n!run','one\n\tmore','one\n\x1b[B','one\n'+'a'.repeat(93)])
+    assert.ok(!sentence(text,true))
 })

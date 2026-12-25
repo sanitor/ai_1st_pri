@@ -38,6 +38,11 @@ function editor(client,frame,menu,text='') {
   return same(parse(client,{...frame,tail,draft:''}),{...menu,cursor:client==='opencode'?-1:0})
 }
 
+// A scrolled Codex transcript still accepts typing. Never issue a navigation key.
+function inHistory(frame) {
+  return /^(?:New activity · )?enter\/esc latest · \? shortcuts(?:\s|$)/.test(frame.tail.at(-1)?.trim())
+}
+
 function composer(client,frame,text='') {
   const a=frame.tail.map(s=>s.trim())
   if (client==='opencode') {
@@ -52,7 +57,7 @@ function composer(client,frame,text='') {
   if (client==='claude') return /^─+$/.test(a.at(-4)) && a.at(-3)==='❯' &&
     /^─+$/.test(a.at(-2)) && /(?:\/effort|\? for shortcuts)$/.test(a.at(-1))
   return client==='codex' && a.at(-3)===(text?'›':'› Ask Codex to do anything') &&
-    /^\S+ .+ · .+/.test(a.at(-2)) && (!!text || a.at(-1)?.includes('? for shortcuts'))
+    /^\S+ .+ · .+/.test(a.at(-2)) && (text ? !inHistory(frame) : inHistory(frame) || a.at(-1)?.includes('? for shortcuts'))
 }
 
 // Only a complete, one-page Claude Write prompt for a new plain-text file.

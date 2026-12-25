@@ -31,7 +31,7 @@ def exercise(call, seat, permission, reject):
         answer["indices"] = [int(reject)]
     else:
         answer = prompt("question")
-        answer["text"] = "保留透明 WEBP"
+        answer["text"] = "保留透明 WEBP" if seat.name != "codex" else "保留透明\nWEBP"
     result = dispatch(call,target,answer=answer)
     print(seat.name,"answer",result)
     check(result.get("ok"), "No observed receipt")
@@ -39,11 +39,11 @@ def exercise(call, seat, permission, reject):
     if permission:
         return
     if seat.name == "codex":
-        check(seat.answers == [["None of the above","user_note: 保留透明 WEBP"]], "Missing note")
+        check(seat.answers == [["None of the above","user_note: 保留透明\nWEBP"]], "Missing note")
     else:
         seat.received("WEBP")
     follow = prompt("follow")
-    follow["text"] = "fixture-follow-up"
+    follow["text"] = "第一行\nfixture-follow-up"
     result = dispatch(call,target,answer=follow)
     print(seat.name,"follow",result)
     check(result.get("ok"), "No follow-up receipt")
@@ -51,6 +51,62 @@ def exercise(call, seat, permission, reject):
     seat.wait(lambda f:any("followed "+expected in x for x in f["tail"]), "No follow-up response")
     check(len(seat.answers)==2,"Wrong reply count")
     check(not dispatch(call,target,answer=follow)["ok"],"Stale follow-up accepted")
+
+
+def queued(root):
+    from codex_peer import backend
+    with ExitStack() as stack:
+        call,create = stack.enter_context(isolated_orca(root))
+        _,command,answers = stack.enter_context(backend(root/"queue",direct=True,queued=True))
+        seat = Seat(stack,root,call,create,"codex","async",prepared=("exec "+command,answers))
+        seat.wait(lambda f:any("⇧← to answer" in x for x in f["tail"]), "Missing queued question")
+        target = {seat.term["handle"]}
+        def with_hook(*args):
+            result = call(*args)
+            if args[:2]==("worktree","ps"):
+                # The disposable profile has no managed-account hook. Replay
+                # only its metadata. All reads and gestures use the real TUI.
+                agent, = result["worktrees"][0]["agents"]
+                agent.update(state="waiting",agentWait={"source":"title"},toolName="request_user_input_async",
+                             toolInput="请选择格式",stateStartedAt=123)
+            return result
+        row, = dispatch(with_hook,set())["seats"]
+        shown, = dispatch(with_hook,target,hover=row["id"])["seats"]
+        check(shown.get("prompt",{}).get("options")==["图片 PNG","文档 PDF"],"Missing preview")
+        check(any("⇧← to answer" in x for x in seat.screen()["tail"]),"Hover opened queue")
+        answer = dict(id=row["id"],token=shown["prompt"]["token"],indices=[1])
+        result = dispatch(with_hook,target,answer=answer)
+        print("Async receipt",result,answers)
+        check(result.get("ok") and answers==["文档 PDF"],"Missing or incorrect answer")
+        check(not dispatch(with_hook,target,answer=answer)["ok"],"Stale answer accepted")
+        print("PASS Codex queued question, read-only hover, one selection")
+
+
+def history(root, text="fixture-follow-up"):
+    from codex_peer import backend
+    with ExitStack() as stack:
+        call, create = stack.enter_context(isolated_orca(root))
+        _, command, answers = stack.enter_context(backend(root/"long", direct=True, long_reply=True))
+        seat = Seat(stack,root,call,create,"codex","text",prepared=("exec "+command,answers))
+        seat.menu(0)
+        handle = seat.term["handle"]
+        call("terminal","send","--terminal",handle,"--enter")
+        seat.wait(lambda f:any("Example line 99" in x for x in f["tail"]), "No long reply")
+        time.sleep(1)
+        call("terminal","send","--terminal",handle,"--text","\x1b[5~")
+        time.sleep(.6)
+        seat.wait(lambda f:"enter/esc latest" in f["tail"][-1], "History mode not detected")
+        target = {handle}
+        row, = dispatch(call,set())["seats"]
+        shown, = dispatch(call,target,hover=row["id"])["seats"]
+        check(shown.get("prompt",{}).get("kind")=="follow","Follow-up missing")
+        check("enter/esc latest" in seat.screen()["tail"][-1],"Hover changed scroll position")
+        answer = dict(id=row["id"],token=shown["prompt"]["token"],indices=[],text=text)
+        result = dispatch(call,target,answer=answer)
+        check(result.get("ok"),"Follow-up rejected")
+        seat.wait(lambda f:any("followed PNG" in x for x in f["tail"]), "No follow-up response")
+        check(len(answers)==2,"Unexpected turn count")
+        print("PASS long reply, read-only hover and one follow-up")
 
 
 def race(root):
@@ -106,11 +162,17 @@ def run(root, permission=False, reject=False):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
+    parser.add_argument("--queued",action="store_true")
+    parser.add_argument("--history",action="store_true")
     parser.add_argument("--race",action="store_true")
     parser.add_argument("--permission",choices=["allow","reject"])
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(dir="/tmp",prefix="pri89-") as tmp:
-        if args.race:
+        if args.queued:
+            queued(Path(tmp).resolve())
+        elif args.history:
+            history(Path(tmp).resolve())
+        elif args.race:
             race(Path(tmp).resolve())
         else:
             run(Path(tmp).resolve(),bool(args.permission),args.permission=="reject")

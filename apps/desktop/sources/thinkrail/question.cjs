@@ -46,7 +46,7 @@ function question(messages,wait,instance,id) {
       i>=0 && i<labels.length && (!n || i>indices[n-1]))) return null
     const answer={questionIndex:0,question:item.question}
     if (text!==undefined) {
-      if (multiple || indices.length || !sentence(text)) return null
+      if (multiple || indices.length || !sentence(text,true)) return null
       Object.assign(answer,{kind:'custom',answer:text})
     } else if (multiple && indices.length) {
       Object.assign(answer,{kind:'multi',selected:indices.map(i=>labels[i]),answer:null})

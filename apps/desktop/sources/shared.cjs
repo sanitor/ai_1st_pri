@@ -12,7 +12,11 @@ function key(...values) {
   return createHash('sha256').update(JSON.stringify(values)).digest('hex')
 }
 
-function sentence(value) {
+function sentence(value, multiline=false) {
+  if (multiline && typeof value==='string' && value.includes('\n')) {
+    return value.length<=96 && value===value.trim() &&
+      value.split('\n').every(line=>/^ *$/.test(line) || sentence(line.replace(/^ +| +$/g,'')))
+  }
   // One short line. Avoid command modes, shell operators, paste escapes,
   // option prefixes, bidirectional overrides and agent mention shortcuts.
   return typeof value==='string' && value.length<=96 && value===value.trim() &&

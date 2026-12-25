@@ -142,7 +142,7 @@ function create({options,signal,checkVersion},run) {
     return [...seats.values()]
   }
   return {...browserPlugin(snapshot,desktopLink),async answer(input) {
-    if (!sentence(input.text) || !Array.isArray(input.indices) || input.indices.length) return {ok:false}
+    if (!sentence(input.text,true) || !Array.isArray(input.indices) || input.indices.length) return {ok:false}
     const row=(await snapshot(true,input.id)).find(s=>s.id===input.id)
     if (!row?.prompt || row.prompt.token!==input.token) return {ok:false,changed:true}
     signal.throwIfAborted()

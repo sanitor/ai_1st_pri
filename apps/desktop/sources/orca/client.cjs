@@ -77,6 +77,12 @@ function combine(worktrees,terminals,describe){
           row.waitSince=a.agentWait.since
           if (a.toolName==='Write') Object.assign(row,{root:w.path,toolName:a.toolName,toolInput:a.toolInput})
         }
+        // An async Codex question alternates between title and hook while
+        // tools run. Require the named request AND the live queue in menu.cjs.
+        if (a.agentType==='codex' && status==='waiting_user' && a.toolName==='request_user_input_async' &&
+            ['title','hook'].includes(a.agentWait?.source) && typeof a.toolInput==='string' && a.toolInput.trim()) {
+          Object.assign(row,{waitSince:a.stateStartedAt,toolName:a.toolName,toolInput:a.toolInput.trim()})
+        }
         if (status==='completed' && !a.agentWait)
           row.completion=JSON.stringify([a.orcaSessionId,a.stateStartedAt])
       }

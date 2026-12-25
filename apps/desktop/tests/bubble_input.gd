@@ -23,3 +23,11 @@ static func select_first_words(bubble) -> void:
 	release.position = motion.position
 	release.pressed = false
 	bubble.panel.push_input(release,true)
+
+static func enter(bubble, alt := false, echo := false) -> void:
+	var event := InputEventKey.new()
+	event.pressed = true
+	event.keycode = KEY_ENTER
+	event.echo = echo
+	event.alt_pressed = alt
+	bubble.panel.push_input(event,true)

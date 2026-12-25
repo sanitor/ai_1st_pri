@@ -617,6 +617,28 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 			assert(live.feed.pending_answer == {"id":target,"token":token,"indices":expected})
 			assert(live.feed.pending_focus.is_empty())
 			live.feed.pending_answer = {}
+		var queued := details.duplicate(true)
+		for s in queued:
+			s.mode = "wait"
+			s.attention = true
+			s.eventId = "queue".sha256_text()
+			s.prompt = {"kind":"expand","question":"选择格式","options":[],"multiple":false,"token":"view"}
+		bubble.clear_content()
+		live.accept(study,queued)
+		await render(study,live,4)
+		assert(bubble.links.submit.text == "查看选项" and not bubble.links.submit.disabled)
+		input.click(bubble,bubble.links.submit)
+		assert(live.feed.pending_answer.expand and bubble.panel.visible and bubble.links.submit.disabled)
+		live.feed.pending_answer = {}
+		for s in queued:
+			s.prompt = {"kind":"queued","question":"选择格式","options":["图片 PNG","文档 PDF"],"multiple":false,"token":"expanded"}
+		live.accept(study,queued)
+		await render(study,live,4)
+		assert(bubble.choices.size() == 2 and bubble.links.submit.disabled and not bubble.entry.visible)
+		input.click(bubble,bubble.choices[1])
+		input.click(bubble,bubble.links.submit)
+		assert(live.feed.pending_answer.indices == [1])
+		live.feed.pending_answer = {}
 		var rich := details.duplicate(true)
 		for s in rich:
 			s.mode = "done"
@@ -653,19 +675,55 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 		assert(bubble.entry.visible and bubble.documents.size() == 1 and bubble.links.read.visible)
 		assert(bubble.links.focus.visible and bubble.links.focus.get_rect().end.x <= bubble.links.read.position.x)
 		assert(not bubble.links.read.get_rect().intersects(bubble.links.submit.get_rect()))
-		assert(bubble.documents[0].get_rect().end.y < bubble.entry.position.y)
+		assert(bubble.documents[0].get_global_rect().end.y < bubble.entry.global_position.y)
+		var long_reply := finished.duplicate(true)
+		for s in long_reply:
+			s.reply = excerpt.repeat(90)+"最后一行。"
+		live.accept(study,long_reply)
+		await render(study,live,4)
+		var fixed_y: float = bubble.entry.global_position.y
+		assert(bubble.scroll.get_v_scroll_bar().visible)
+		assert(bubble.scroll.get_global_rect().end.y < fixed_y)
+		bubble.scroll.scroll_vertical = 999999
+		await render(study,live,3)
+		assert(bubble.scroll.scroll_vertical > 0 and bubble.entry.global_position.y == fixed_y)
+		assert(bubble.entry.get_global_rect().end.y < bubble.links.submit.global_position.y)
+		assert(bubble.documents[0].get_global_rect().end.y <= bubble.scroll.get_global_rect().end.y+1)
 		input.click(bubble,bubble.entry)
+		bubble.entry.insert_text_at_caret("继续")
+		input.enter(bubble,true)
+		bubble.entry.insert_text_at_caret("第二行")
+		await render(study,live,4)
+		assert(bubble.entry.get_global_rect().end.y < bubble.links.submit.global_position.y)
+		assert(bubble.documents[0].get_global_rect().end.y <= bubble.scroll.get_global_rect().end.y+1)
+		assert(panel.size.y <= floori(study.overlay.last_area.size.y*.70))
+		if args.has("--summary-save"):
+			var long_path := args[args.find("--summary-save")+1].get_basename()+"-long-follow.png"
+			assert(panel.get_texture().get_image().save_png(long_path) == OK)
+		input.enter(bubble)
+		assert(live.feed.pending_answer.get("text") == "继续\n第二行")
+		live.feed.pending_answer = {}
+		bubble.clear_content()
+		live.accept(study,finished)
+		await render(study,live,4)
+		input.click(bubble,bubble.entry)
+		input.enter(bubble)
+		assert(live.feed.pending_answer.is_empty() and bubble.entry.text.is_empty())
 		bubble.entry.insert_text_at_caret("继续推进")
-		bubble.entry.text_changed.emit(bubble.entry.text)
-		assert(not panel.unfocusable and not bubble.links.submit.disabled)
 		await render(study,live,2)
-		assert(bubble.entry.text == "继续推进")
+		assert(not panel.unfocusable and not bubble.links.submit.disabled)
+		input.enter(bubble,false,true)
+		input.enter(bubble,true)
+		assert(live.feed.pending_answer.is_empty() and bubble.entry.text == "继续推进\n")
+		bubble.entry.insert_text_at_caret("保留透明背景")
+		await render(study,live,3)
+		assert(bubble.entry.text == "继续推进\n保留透明背景")
 		if args.has("--summary-save"):
 			var preview_path := args[args.find("--summary-save")+1].get_basename()+"-follow.png"
 			assert(panel.get_texture().get_image().save_png(preview_path) == OK)
 		var follow_id: String = bubble.seat_id
-		input.click(bubble,bubble.links.submit)
-		assert(live.feed.pending_answer == {"id":follow_id,"token":"turn-one","indices":[],"text":"继续推进"})
+		input.enter(bubble)
+		assert(live.feed.pending_answer == {"id":follow_id,"token":"turn-one","indices":[],"text":"继续推进\n保留透明背景"})
 		live.feed.pending_answer = {}
 		bubble.clear_content()
 		await render(study,live,3)
@@ -689,7 +747,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 		assert(bubble.entry.visible and not bubble.links.read.visible)
 		input.click(bubble,bubble.entry)
 		bubble.entry.insert_text_at_caret("继续")
-		bubble.entry.text_changed.emit(bubble.entry.text)
+		bubble.entry.text_changed.emit()
 		input.click(bubble,bubble.links.submit)
 		assert(live.feed.pending_answer.get("text") == "继续")
 		live.feed.pending_answer = {}

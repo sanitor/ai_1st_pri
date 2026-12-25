@@ -193,11 +193,14 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 			installation = reply.installation
 		if answering:
 			var opening := pending_answer.has("file")
+			var expanding := pending_answer.has("expand")
 			answering = false
 			pending_answer = {}
 			next_poll = 0
 			if reply.get("changed",false):
 				return {"changed":true}
+			if expanding:
+				return {"expanded":reply.get("ok",false) == true}
 			if opening:
 				if reply.get("ok",false) and reply.has("imageUrl"):
 					return {"imageUrl":reply.imageUrl}

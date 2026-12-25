@@ -124,7 +124,7 @@ async function load(socket,signal,checkVersion,summaries,hover,detail,answer,ins
             if (!Array.isArray(a.indices)) return {ok:false}
             const choice=a.indices[0]
             if (options.length ? (a.indices.length!==1 || !Number.isInteger(choice) || !options[choice] || a.text!==undefined)
-                               : (a.indices.length || !sentence(a.text))) return {ok:false}
+                               : (a.indices.length || !sentence(a.text,true))) return {ok:false}
             return verified(await rpc('session.extUiReply',{response:{id:req.id,value:options[choice]??a.text}}))
           }
         } else if (needsInput) seat.hint='unsupported'
@@ -132,7 +132,7 @@ async function load(socket,signal,checkVersion,summaries,hover,detail,answer,ins
                  queuedCount===0 && backgroundWork===false) {
           seat.prompt={kind:'follow',multiple:false,question:'',options:[],token:key(instance,seat.id,completion)}
           send=async a=>{
-            if (!sentence(a.text) || !Array.isArray(a.indices) || a.indices.length) return {ok:false}
+            if (!sentence(a.text,true) || !Array.isArray(a.indices) || a.indices.length) return {ok:false}
             // nudge is reserved for control messages. A user follow-up is
             // a plain prompt, only after checking the idle completion again.
             const fresh=await rpc('session.stateList',{})

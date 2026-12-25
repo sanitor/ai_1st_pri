@@ -201,10 +201,114 @@ test('completed follow-up never confirms a different draft or repeats after a lo
 
 test('a competing answer and invalid custom inputs never reach the terminal',desktop,async()=>{
   const f=fixture(),answer=await f.prompt()
-  for (const data of [{text:'answer'},{text:'/exit',indices:[]},{text:'one\ntwo',indices:[]}]){
+  for (const data of [{text:'answer'},{text:'/exit',indices:[]},{text:'one\n/exit',indices:[]}]){
     assert.equal((await f.get({answer:{...answer,...data}})).ok,false)
   }
   f.a.state='working'
   assert.equal((await f.get({answer})).ok,false)
   assert.deepEqual(f.keys,[])
+})
+
+test('multiline follow-up uses a single Orca paste-and-submit gesture',desktop,async()=>{
+  const f=fixture('claude',['──','❯','──','● high · /effort'])
+  f.a.state='done'
+  delete f.a.agentWait
+  const answer={...await f.prompt(),text:'继续\n保留透明背景',indices:[]}
+  f.onKey=()=>{f.a.state='working'}
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text',answer.text,'--enter']])
+})
+
+test('Claude question editor rejects multiple lines before moving the cursor',desktop,async()=>{
+  const f=fixture('claude',claude)
+  const answer={...await f.prompt(),text:'one\ntwo',indices:[]}
+  assert.equal((await f.get({answer})).ok,false)
+  assert.deepEqual(f.keys,[])
+})
+
+test('scrolled Codex answers allow follow-up without moving history or replacing drafts',desktop,async()=>{
+  for(const prefix of ['', 'New activity · ']){
+    const footer=prefix+'enter/esc latest · ? shortcuts     ⚠ 2 warnings · f2 to view'
+    const lines=['older output','› Ask Codex to do anything','GPT-5 medium · demo',footer]
+    const f=fixture('codex',lines)
+    f.a.state='done'
+    delete f.a.agentWait
+    const answer={...await f.prompt(),indices:[],text:'继续'}
+    assert.deepEqual(f.keys,[])
+    f.screen.draft='existing draft'
+    await assert.rejects(f.get({answer}),/Screen unavailable/)
+    assert.deepEqual(f.keys,[])
+    delete f.screen.draft
+    f.onKey=()=>{
+      if(f.keys.length===1) {
+        f.screen.draft=answer.text
+        f.screen.tail=['latest','›','GPT-5 medium · demo','? for shortcuts']
+      } else f.a.state='working'
+    }
+    assert.equal((await f.get({answer})).ok,true)
+    assert.deepEqual(f.keys,[['--text',answer.text],['--enter']])
+  }
+})
+
+test('Codex folds a wrapped title and aligns descriptions by Han display width',()=>{
+  const lines=[codex[0],'  导出时请考虑文件大小，','  选择格式',
+    '  › 1. 图片  保留透明',' '.repeat(13)+'背景','    2. JPG   照片',...codex.slice(-2)]
+  const menu=parse('codex',frame(lines))
+  assert.equal(menu.question,'导出时请考虑文件大小，选择格式')
+  assert.deepEqual(menu.options,['图片 · 保留透明背景','JPG · 照片'])
+})
+
+const queue='• Queued follow-up inputs'
+const collapsed=['? 请选择格式','  • 图片 PNG','  • 文档 PDF','• Working (2s • esc to interrupt)',queue,
+  '  ? 1 question','    ⇧← to answer','› Ask Codex to do anything','  model · project','  ← for agents · ? for shortcuts']
+const expanded=[queue,'  请选择格式','  › 1. 图片 PNG','    2. 文档 PDF','    3. Other','  enter submit   ⌃] skip   ⇧→ main prompt']
+function queuedFixture(lines=collapsed) {
+  const f=fixture('codex',lines)
+  Object.assign(f.a,{toolName:'request_user_input_async',toolInput:'请选择格式',agentWait:{source:'title'}})
+  return f
+}
+
+test('Codex queue is read-only on hover and reconciles the expanded choices before Enter',desktop,async()=>{
+  const f=queuedFixture()
+  const answer=await f.prompt()
+  assert.deepEqual(f.keys,[])
+  f.a.agentWait={source:'hook',since:47}
+  f.screen.latestCursor++
+  f.screen.tail=collapsed.map(s=>s.replace('2s','8s'))
+  f.onKey=()=>{
+    if(f.keys.length===1)f.screen.tail=expanded
+    if(f.keys.length===2)f.screen.tail=expanded.map(s=>s.replace('› 1.','  1.').replace('  2.','› 2.'))
+    if(f.keys.length===3)f.screen.tail=['↪ Re: 请选择格式','  文档 PDF']
+  }
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text','\x1b[1;2D'],['--text','\x1b[B'],['--enter']])
+  assert.equal((await f.get({answer})).ok,false)
+  assert.equal(f.keys.length,3)
+})
+
+test('Codex never submits a stale transcript preview or opens a different queue',desktop,async()=>{
+  for(const lines of [expanded.slice(0,-1),expanded.map(s=>s.replace('图片','其他')),expanded.map(s=>s.replace('格式','文件'))]){
+    const f=queuedFixture(),answer=await f.prompt()
+    f.onKey=()=>f.screen.tail=lines
+    assert.equal((await f.get({answer})).ok,false)
+    assert.deepEqual(f.keys,[['--text','\x1b[1;2D']])
+  }
+  for(const change of [f=>f.a.toolName='other',f=>f.a.toolInput='其他',f=>f.screen.draft='unsent',
+    f=>f.screen.tail=collapsed.map(s=>s.replace('1 question','2 questions')),f=>f.a.stateStartedAt++]){
+    const f=queuedFixture(),answer=await f.prompt()
+    change(f)
+    assert.equal((await f.get({answer}).catch(()=>({ok:false}))).ok,false)
+    assert.deepEqual(f.keys,[])
+  }
+})
+
+test('Codex hidden choices need an explicit expand click, with no answer sent',desktop,async()=>{
+  const f=queuedFixture(collapsed.slice(3))
+  const answer=await f.prompt()
+  assert.equal((await f.get({answer})).ok,false)
+  f.onKey=()=>f.screen.tail=expanded
+  assert.equal((await f.get({answer:{...answer,indices:[],expand:true}})).ok,true)
+  const next=await f.prompt()
+  assert.notEqual(next.token,answer.token)
+  assert.deepEqual(f.keys,[['--text','\x1b[1;2D']])
 })

@@ -40,7 +40,10 @@ class Fixture(BaseHTTPRequestHandler):
                    and i.get("call_id") == "call_format"]
         response_id = "resp_" + str(time.monotonic_ns())
         event("created", response=dict(id=response_id, status="in_progress"))
-        if tools and "fixture" in json.dumps(inputs[-1]) and not outputs:
+        if self.server.queued and inputs[-1].get("role")=="user" and inputs[-1]["content"][0].get("text")=="fixture":
+            item = dict(type="function_call", name="request_user_input_async", call_id="call_format",
+                        arguments=json.dumps(dict(questions=[dict(title="请选择格式",options=["图片 PNG","文档 PDF"])])), id="fc_format")
+        elif tools and "fixture" in json.dumps(inputs[-1]) and not outputs:
             question = dict(id="format", **format_question(self.server.localized))
             if self.server.multi:
                 question["question"] = "Choose formats (select all that apply)"
@@ -51,7 +54,15 @@ class Fixture(BaseHTTPRequestHandler):
                     question="Choose formats",options=["PNG","JPG"],multiple=True)))
         else:
             text = "fixture"
-            if outputs:
+            if self.server.queued:
+                # Leave the turn active while the question is pending.
+                if "<send_user_message_question_reply>" in json.dumps(inputs[-1]):
+                    self.server.answers.append(json.loads(inputs[-1]["content"][0]["text"].splitlines()[1])[0]["answer"])
+                    self.server.resumed.set()
+                elif outputs:
+                    self.server.resumed.wait(90)
+                    return
+            elif outputs:
                 if self.server.mcp:
                     parts = outputs[-1]["output"]
                     answer = json.loads(parts[-1]["text"])["answers"]
@@ -60,6 +71,8 @@ class Fixture(BaseHTTPRequestHandler):
                 self.server.answers.append(answer)
                 follow = "fixture-follow-up" in json.dumps(inputs[-1])
                 text = ("followed " if follow else "received ") + ("+".join(answer) if self.server.multi else answer[0])
+                if self.server.long_reply and not follow:
+                    text += "\n" + "\n".join(f"Example line {i}" for i in range(100))
             item = dict(type="message", role="assistant", id="msg_fixture",
                         content=[dict(type="output_text", text=text)])
         event("output_item.added", output_index=0, item=item)
@@ -77,18 +90,21 @@ def wait_until(condition, why):
 
 
 @contextmanager
-def backend(root, localized=False, direct=False, multi=False, mcp=None):
+def backend(root, localized=False, direct=False, multi=False, mcp=None, long_reply=False, queued=False):
     root.mkdir(mode=0o700)
     env = dict(HOME=str(root), TMPDIR=str(root), CODEX_HOME=str(root),
                SHELL="/bin/sh", PATH=os.environ["PATH"], USER="fixture", TERM="xterm-256color")
     sock = root / "app.sock"
     server = ThreadingHTTPServer(("127.0.0.1", 0), Fixture)
     server.localized = localized
+    server.queued = queued
+    server.resumed = threading.Event()
+    server.long_reply = long_reply
     server.multi = multi
     server.mcp = mcp
     server.answers = []
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    (root / "config.toml").write_text(f'''model = "gpt-5.4"
+    (root / "config.toml").write_text(f'''model = "{'gpt-6.3-astra' if queued else 'gpt-5.4'}"
 model_provider = "fixture"
 [model_providers.fixture]
 name = "fixture"
@@ -99,6 +115,8 @@ default_mode_request_user_input = true
 ''')
     codex = shutil.which("codex")
     prefix = ["env", "-i", *(k + "=" + v for k, v in env.items()), codex]
+    if queued:
+        prefix.append("--no-daemon")
     if direct:
         try:
             # Only trust the empty Git repository created by isolated_orca.
