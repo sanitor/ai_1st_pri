@@ -53,3 +53,30 @@ h1{font-size:clamp(36px,9.4vw,60px)}
 .button{padding:12px 17px}
 footer{font-size:13px;gap:8px}
 }
+.sample{background:#dfefe2;border-radius:22px;padding:clamp(14px,2vw,32px)}
+.scene{display:grid;grid-template-columns:1fr 29%;gap:5%;align-items:center;min-height:295px}
+.sample .note{text-align:center;color:#406457;margin-top:14px}
+.bubble{background:#fff4d8;border:2px solid #aa5c24;border-radius:20px;padding:clamp(14px,1.6vw,24px);color:#542c1d;position:relative;box-shadow:0 5px #69391714}
+.bubble:after{content:"";position:absolute;top:35%;right:-10px;width:16px;height:16px;transform:rotate(45deg);border:solid #aa5c24;border-width:2px 2px 0 0;background:#fff4d8}
+#status{display:inline-block;text-align:center;border-radius:50%;width:24px;line-height:24px;color:white;background:#b65309}
+.bubble:has(#question[hidden]) #status{background:#087660}
+fieldset{margin:12px 0;padding:0;border:0;min-width:0}
+legend{padding:0;margin-bottom:6px}
+.bubble label{display:block;cursor:pointer;padding:5px 0}
+.bubble input{margin:0 6px 0 0;accent-color:#a84b0e}
+.bubble button{display:block;margin-left:auto;background:none;color:#9c410b;font-weight:700;padding:8px}
+.bubble button:hover:enabled{text-decoration:underline}
+.bubble button:disabled{color:#846e58;cursor:default}
+.bubble p{color:inherit}
+@media(max-width:560px){
+.scene{grid-template-columns:1fr 22%;gap:4%}
+.bubble{font-size:14px;padding:12px}
+.bubble strong{font-size:13px}
+#student{width:115%;margin-left:-8%}
+}
+@media(max-width:380px){
+.scene{gap:6%}
+#student{width:100%;margin:0}
+.bubble label{display:flex;align-items:baseline}
+.bubble input{flex-shrink:0}
+}

@@ -37,3 +37,5 @@ gh workflow run desktop.yml --ref "v$(cat VERSION)" -f publish_beta=true
 ```
 
 发布时直接下载已验收的草稿文件，不重新构建。发布脚本核对标签提交、草稿归属和全部四个上传文件的摘要。已发布版本或其他来源的草稿不会被覆盖。发布后用 GitHub Release 页面核对下载链接。
+
+双语宣传页在安装包公开后按[站点发布步骤](../marketing/site/README.md#发布到-github-pages)更新，确保入口对应已发布的版本。
