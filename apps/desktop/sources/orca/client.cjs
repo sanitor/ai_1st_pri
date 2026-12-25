@@ -84,7 +84,10 @@ function combine(worktrees,terminals,describe){
         JSON.stringify([id,a.orcaSessionId,a.stateStartedAt,status])).digest('hex')
       if(typeof a.displayName==='string')row.agentName=a.displayName.trim()
       // Excerpts stay outside the HTTP view and are opt-in for the desktop bridge.
-      if(describe&&handle)Object.assign(row,describe(a))
+      if(describe&&handle){
+        Object.assign(row,describe(a))
+        row.conversation=require('../seat_summary.cjs').caption(a.conversationName,a.displayName,a.taskTitle,a.prompt,terminal.title)
+      }
       rows.set(id,row)
     }
   }

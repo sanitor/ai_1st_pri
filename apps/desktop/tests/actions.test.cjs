@@ -176,3 +176,26 @@ test('Windows-style worktree names cannot redirect an artifact to another volume
     assert.deepEqual(artifacts({mode:'idle',linked:true,root,lastAssistantMessage:'report.txt'}),[])
   }
 })
+
+test('Markdown images expose a host, revalidate before opening, and never auto-fetch',async t=>{
+  const root=directory(t)
+  fs.writeFileSync(path.join(root,'封面.png'),'image')
+  const url='https://images.example.org/export?id=123'
+  const a={paneKey:'t:l',agentType:'codex',state:'working',
+    lastAssistantMessage:'![封面](封面.png) ![效果]('+url+') ![拒绝](file:///tmp/a.png) ![凭据](https://u:p@example.org/x.png)'}
+  const run=async cmd=>cmd==='status'?{runtime:{reachable:true,appVersion:'1.4.319'}}:
+    cmd==='worktree'?{worktrees:[{worktreeId:'w',path:root,agents:[a]}]}:
+      {terminals:[{worktreeId:'w',connected:true,handle:'h',tabId:'t',leafId:'l'}]}
+  const get=extra=>dispatch({source:'orca',summaries:true,...extra},undefined,{run})
+  const {seats:[{id}]}=await get({})
+  const {seats:[row]}=await get({hover:id})
+  assert.equal(row.artifacts.length,2)
+  assert.equal(row.artifacts[0].name,'封面.png')
+  assert.equal(row.artifacts[1].external,true)
+  assert.equal(row.artifacts[1].name,'images.example.org · export')
+  assert(!JSON.stringify(row).includes('?id=123'))
+  const artifact={id,token:row.artifacts[1].token}
+  assert.deepEqual(await get({artifact}),{ok:true,imageUrl:url})
+  a.lastAssistantMessage='changed'
+  assert.equal((await get({artifact})).ok,false)
+})

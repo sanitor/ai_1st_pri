@@ -22,6 +22,8 @@ var agent := Label.new()
 var header := {}
 var status_center := Vector2.ZERO
 var person_center := Vector2.ZERO
+var speaker := Label.new()
+var detail_text := ""
 var body := RichTextLabel.new()
 var entry := LineEdit.new()
 var plain_text := RegEx.new()
@@ -83,6 +85,9 @@ func _init() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	scroll.add_child(contents)
+	speaker.add_theme_font_override("font",bold)
+	speaker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contents.add_child(speaker)
 	contents.add_child(body)
 	entry.hide()
 	entry.context_menu_enabled = false
@@ -148,6 +153,7 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 			label.add_theme_constant_override("outline_size",maxi(1,roundi(pixels*.045)))
 			label.add_theme_font_size_override("font_size",pixels)
 			label.add_theme_constant_override("line_spacing",0)
+		speaker.add_theme_font_size_override("font_size",roundi(pixels*.92))
 		body.add_theme_font_size_override("normal_font_size",pixels)
 		body.add_theme_constant_override("line_separation",0)
 		var stroke := maxi(1,roundi(pixels*.1))
@@ -178,7 +184,7 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 	measured_width = project_width if header.is_empty() else project_width+reserved+agent_width
 	if body.visible:
 		var regular := body.get_theme_font("normal_font")
-		measured_width = maxi(measured_width,ceili(regular.get_multiline_string_size(body.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x)+4)
+		measured_width = maxi(measured_width,ceili(regular.get_multiline_string_size(detail_text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x)+4)
 	var footer := 0
 	var action_width := 0
 	for footer_key in ["focus","read","submit"]:
@@ -191,7 +197,7 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 		action_width += ceili(link.size.x)+gap
 		footer = maxi(footer,ceili(link.size.y)+gap*2)
 	measured_width = maxi(measured_width,action_width)
-	if choices.is_empty() and not entry.visible and documents.is_empty():
+	if choices.is_empty() and not entry.visible and documents.is_empty() and not detail_text.contains("|"):
 		inner = mini(inner,measured_width)
 	var title_height := heading.get_line_height()*heading.get_line_count()
 	heading.position = Vector2(inset,inset)
@@ -238,9 +244,11 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 
 # Keep the question and every answer in one scroll region below the heading.
 func layout_content(width: int, gap: int) -> int:
+	speaker.size.x = width
+	body.position.y = speaker.get_minimum_size().y+gap*.4 if speaker.visible else 0.
 	body.size.x = width
 	body.size.y = body.get_content_height()+2
-	var offset := ceili(body.size.y)
+	var offset := ceili(body.position.y+body.size.y)
 	for button in choices:
 		button.add_theme_font_size_override("font_size",pixels)
 		var style := StyleBoxEmpty.new()
@@ -277,7 +285,9 @@ func set_documents(items: Array) -> void:
 	documents.clear()
 	for item in items:
 		var doc := Button.new()
-		doc.text = Ui.text("打开文件")+"  "+item.name
+		var ext := str(item.name).get_extension().to_lower()
+		var caption := "打开图片" if ext in ["png","jpg","jpeg","bmp","webp","gif"] else "打开文件"
+		doc.text = Ui.text("图片链接" if item.get("external",false) else caption)+"  "+item.name
 		doc.tooltip_text = item.name
 		doc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		doc.clip_text = true
@@ -467,6 +477,8 @@ func clear_content() -> void:
 	heading.text = ""
 	count.text = ""
 	agent.text = ""
+	detail_text = ""
+	body.clear()
 	body.text = ""
 	measured_width = 0
 	hide()
@@ -484,7 +496,7 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 			clear_content()
 		return
 	var multiple := "submit" in keys
-	var reset_options := multiple != ("submit" in action_keys) or (multiple and (seat_id != id or event_token != token or body.text != detail))
+	var reset_options := multiple != ("submit" in action_keys) or (multiple and (seat_id != id or event_token != token or detail_text != detail))
 	if seat_id != id:
 		reset_reading()
 		seat_id = id
@@ -495,8 +507,8 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 		measured_width = 0
 	var detailed := not detail.is_empty()
 	var title := content if info.is_empty() else single_line(content)
-	if reset_options or actions_changed or header != info or heading.text != title or body.text != detail or answers != options:
-		if reset_options or body.text != detail or answers != options:
+	if reset_options or actions_changed or header != info or heading.text != title or detail_text != detail or answers != options:
+		if reset_options or detail_text != detail or answers != options:
 			reset_reading()
 		if header.get("artifacts",[]) != info.get("artifacts",[]):
 			set_documents(info.get("artifacts",[]))
@@ -514,7 +526,12 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 		agent.text = single_line(header.get("agent",""))
 		heading.text = title
 		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if header.is_empty() else HORIZONTAL_ALIGNMENT_LEFT
-		body.text = detail
+		speaker.text = info.get("speaker","")
+		speaker.visible = not speaker.text.is_empty()
+		speaker.add_theme_color_override("font_color",Color("216958") if speaker.text == Ui.text("AI 回复") else EDGE)
+		if detail_text != detail:
+			detail_text = detail
+			preload("res://overlay/bubble_table.gd").render(body,detail)
 		body.visible = detailed
 		measured_width = 0
 	var inset := ceili(3.*scale_factor)

@@ -278,6 +278,8 @@ func control_action(key: String,study) -> void:
 				feed.invalidate()
 				for seat in rows:
 					seat.erase("summary")
+					seat.erase("conversation")
+					seat.erase("summaryRole")
 					seat.erase("reply")
 					seat.erase("prompt")
 					seat.erase("hint")
@@ -440,6 +442,8 @@ func accept(study, incoming: Array) -> void:
 		# A poll started before the user disabled excerpts may finish later.
 		if not controls or not controls.summaries or not entry.linked:
 			entry.erase("summary")
+			entry.erase("conversation")
+			entry.erase("summaryRole")
 			entry.erase("reply")
 			entry.erase("prompt")
 		if not controls or not controls.summaries or not entry.linked or (not replay and entry.id != feed.hover_target):
@@ -731,6 +735,10 @@ func poll(study, now: int) -> void:
 		preview_id = ""
 		online = false
 		until = 0
+	elif result.has("imageUrl"):
+		var url: String = result.imageUrl
+		message = "已打开图片链接" if url.begins_with("https://") and OS.shell_open(url) == OK else "无法打开文件"
+		until = now+2400
 	elif result.has("file"):
 		var path: String = result.file
 		message = "已打开文件" if path.is_absolute_path() and OS.shell_open(path) == OK else "无法打开文件"
@@ -800,6 +808,7 @@ func tick(study, dt: float) -> void:
 	var text := ""
 	var header := {}
 	var detail := ""
+	var speaker := ""
 	if filtered_empty:
 		text = ""
 	elif not online:
@@ -822,12 +831,16 @@ func tick(study, dt: float) -> void:
 				if demo and seat.mode == "wait":
 					options = demo.options()
 				detail = seat.get("reply","")
-				if detail.is_empty():
+				if not detail.is_empty():
+					speaker = "AI 回复"
+				else:
 					detail = seat.get("summary","")
+					if not detail.is_empty():
+						speaker = "你" if seat.get("summaryRole") == "user" else "任务摘要"
 				if attention.events.has(id):
 					keys = attention.actions(id)
 					token = attention.events[id].token
-				if not demo and not controls.panel.visible and seat.mode in ["wait","idle","done"]:
+				if not demo and not controls.panel.visible:
 					question_target = id
 					for item in seat.get("artifacts",[]):
 						keys.append("file/"+item.token)
@@ -840,9 +853,11 @@ func tick(study, dt: float) -> void:
 								if detail.is_empty():
 									detail = Ui.text("可以继续这段会话")
 							"create":
+								speaker = "请求确认"
 								detail = Ui.text("允许新建这个文件吗？")+"\n"+prompt.question
 								options = [Ui.text("仅允许这一次"),Ui.text("拒绝")]
 							_:
+								speaker = "AI 提问"
 								detail = prompt.question + (Ui.text("（可多选）") if prompt.multiple else "")
 						keys.append("submit")
 					elif feed.questions and seat.has("hint"):
@@ -860,7 +875,11 @@ func tick(study, dt: float) -> void:
 					total += 1
 					pending += int(member.get("attention",false))
 		header = {"mode":seat.mode if seat.linked else "unlinked","count":"%d/%d"%[pending,total],"agent":seat.agent}
-		if question_target == id and not id.is_empty() and seat.has("artifacts"):
+		if controls and controls.summaries and seat.linked:
+			header.agent = seat.get("conversation",seat.agent)
+		if not speaker.is_empty():
+			header.speaker = Ui.text(speaker)
+		if speaker == "AI 回复" and question_target == id and not id.is_empty() and seat.has("artifacts"):
 			header.artifacts = seat.artifacts
 		if "submit" in keys:
 			header.single = not seat.prompt.multiple
@@ -877,10 +896,7 @@ func tick(study, dt: float) -> void:
 				row.erase("hint")
 		feed.hover(question_target,now)
 	var cell := cell_at(maxi(0,hovered))
-	var left: int = study.overlay.columns-1
-	while left > 0 and cell_index(left,cell.y) < 0:
-		left -= 1
-	var x := roundi((study.overlay.columns-1-left)*size.x/study.overlay.columns)
+	var x := roundi((study.overlay.columns-1-cell.x)*size.x/study.overlay.columns)
 	var y := roundi(study.overlay.header+study.overlay.row_step*cell.y+height*.38)
 	if controls and controls.panel.visible:
 		text = ""

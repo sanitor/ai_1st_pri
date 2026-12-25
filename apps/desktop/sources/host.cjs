@@ -26,6 +26,8 @@ function present(row, summaries, questions) {
   if (attention && typeof row.eventId==='string' && /^[a-f0-9]{64}$/.test(row.eventId)) view.eventId=row.eventId
   if (questions && linked && row.hint) view.hint=row.hint
   if (questions && linked && row.prompt) view.prompt = row.prompt
+  if (summaries && linked && row.conversation) view.conversation=row.conversation
+  if (summaries && linked && row.summary && row.summaryRole==='user') view.summaryRole='user'
   if (summaries && linked && row.reply) view.reply = row.reply
   if (summaries && linked && row.summary) view.summary = row.summary
   return view
@@ -45,7 +47,8 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
       if (input.summaries!==true || input.focus || input.answer || !/^[a-f0-9]{64}$/.test(id)) return {ok:false}
       const matches=(await source.snapshot(true,null,id)).filter(row=>row.id===id)
       const file=matches.length===1 && artifacts(matches[0]).find(item=>item.token===token)
-      return file?{ok:true,file:file.file}:{ok:false,changed:true}
+      if (!file) return {ok:false,changed:true}
+      return file.imageUrl?{ok:true,imageUrl:file.imageUrl}:{ok:true,file:file.file}
     }
     if (Object.hasOwn(input,'answer')) {
       if (!questions || input.focus || !input.answer || !/^[a-f0-9]{64}$/.test(input.answer.id)) return {ok:false}
@@ -60,7 +63,7 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
     const seats = (await source.snapshot(summaries,questions?hover:null,hover)).map(row=>{
       const view=present(row,summaries,questions)
       if (row.id===hover) {
-        const files=artifacts(row).map(({name,token})=>({name,token}))
+        const files=artifacts(row).map(({name,token,imageUrl})=>imageUrl?{name,token,external:true}:{name,token})
         if(files.length) view.artifacts=files
       }
       return view

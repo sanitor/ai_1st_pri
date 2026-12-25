@@ -277,7 +277,7 @@ func layout_options(projects, seat: Dictionary, colors: Array, blouse: bool, loo
 			avatar.texture = preview.get_texture()
 		preview.display([look],warm)
 		place(avatar,Rect2(125,195,150,150),15,1.)
-		member_caption.text = "%d/%d  %s · %s"%[members.find(seat)+1,members.size(),seat.agent,seat.workspace]
+		member_caption.text = "%d/%d  %s · %s"%[members.find(seat)+1,members.size(),seat.get("conversation",seat.agent),seat.workspace]
 		place(member_caption,Rect2(60,346,280,36),15,1.)
 		buttons.portrait.text = Ui.text("编辑这位同学的造型  ›")
 		place(buttons.portrait,Rect2(16,401,368,43),17,1.)

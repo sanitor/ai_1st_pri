@@ -1,5 +1,5 @@
 const {createHash} = require('node:crypto')
-const {hoverDetails} = require('./seat_summary.cjs')
+const {hoverDetails,caption} = require('./seat_summary.cjs')
 
 class SourceError extends Error {
   constructor(code) { super(code); this.code = code }
@@ -27,7 +27,12 @@ function linkedSession({source,instance='local',project,name,space,workspace,ses
   const id = key(projectId,required(space),required(session))
   const row = {id,projectId,projectName:required(name),agent,workspace,mode,linked:true,
     attention:['wait','done','error'].includes(mode),canFocus:!!url,revision:url?key(url):'',url}
-  if (summaries) Object.assign(row,hoverDetails({taskTitle:title,prompt,lastAssistantMessage}))
+  if (summaries) {
+    Object.assign(row,hoverDetails({taskTitle:title,prompt,lastAssistantMessage}))
+    if (lastAssistantMessage) Object.defineProperty(row,'lastAssistantMessage',{value:lastAssistantMessage,writable:true})
+    const conversation=caption(title,prompt)
+    if (conversation) row.conversation=conversation
+  }
   return row
 }
 

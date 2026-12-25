@@ -39,7 +39,7 @@ test('Windows CLI discovery handles custom PATH, GUI folder and system installat
   assert.equal(lookup(),system)
 })
 
-test('desktop agent names prefer explicit names and never infer one from a conversation',()=>{
+test('without excerpts the agent field only uses explicit names',()=>{
   const named=displayName=>first(snapshot({...w,agents:[{...agent,agentType:'codex',displayName,conversationName:'private'}]}))
   assert.equal(named('  Atlas  ').agent,'Atlas')
   assert.equal(named('  ').agent,'codex')
@@ -114,7 +114,7 @@ test('keep the decision or caveat, not fenced code, URLs, tool data or control c
   const excerpt=a=>hoverDetails(a).reply||hoverDetails(a).summary||''
   const reply='# **请确认** [布局](https://invalid.example)\n```js\nsecret\n```\n- 下一步'
   for(const state of ['waiting','blocked'])
-    assert.equal(excerpt({state,prompt:'prompt',lastAssistantMessage:reply}),'请确认 布局 下一步')
+    assert.equal(excerpt({state,prompt:'prompt',lastAssistantMessage:reply}),'请确认 布局\n\n下一步')
   assert.equal(excerpt({state:'done',lastAssistantMessage:'已完成。验证通过。尚未测试多屏。'}),'已完成。验证通过。尚未测试多屏。')
   assert.equal(excerpt({state:'working',prompt:'\x1b[31m任务\x1b[0m'}),'任务')
   assert.equal(excerpt({toolArguments:'secret',terminal:'secret'}),'')
@@ -210,4 +210,26 @@ test('Orca attention identifies a new state without exposing the session or prom
   assert.equal((await read(1)).eventId,row.eventId)
   assert.notEqual((await read(2)).eventId,row.eventId)
   assert.equal((await read(null)).eventId,undefined)
+})
+
+test('opt-in captions use the conversation, prompt or matched tab without changing identity',async()=>{
+  const {request}=require('../sources/orca/index.cjs')
+  const a={...agent,agentType:'codex',conversationName:'  Export cover  ',prompt:'请'.repeat(40)}
+  const run=async cmd=>cmd==='worktree'?{worktrees:[{...w,agents:[a]}]}:{terminals:[{...t,title:'Cover tab'}]}
+  const read=async summaries=>(await request(undefined,run,summaries)).seats[0]
+  const privateSeat=await read(false)
+  assert.equal(privateSeat.conversation,undefined)
+  const seat=await read(true)
+  assert.equal(seat.agent,'codex')
+  assert.equal(seat.conversation,'Export cover')
+  assert.equal(seat.summaryRole,'user')
+  delete a.conversationName
+  assert.equal((await read(true)).conversation,'请'.repeat(25)+'…')
+  delete a.prompt
+  assert.equal((await read(true)).conversation,'Cover tab')
+  a.lastAssistantMessage='结果\n| A | B |\n| --- | --- |\n| 1 | 2 |'
+  const done=await read(true)
+  assert.equal(done.reply,a.lastAssistantMessage)
+  assert.equal(done.summaryRole,undefined)
+  assert.equal(done.id,privateSeat.id)
 })

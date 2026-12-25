@@ -8,9 +8,11 @@ func render(study,live,n: int) -> void:
 func capture(root: Window, panel: Window) -> Image:
 	var scene := root.get_texture().get_image()
 	var bubble := panel.get_texture().get_image()
-	var canvas := Image.create(scene.get_width()+bubble.get_width(),scene.get_height(),false,scene.get_format())
-	canvas.blit_rect(scene,Rect2i(Vector2i.ZERO,scene.get_size()),Vector2i(bubble.get_width(),0))
-	canvas.blit_rect(bubble,Rect2i(Vector2i.ZERO,bubble.get_size()),Vector2i(0,panel.position.y-root.position.y))
+	var delta := panel.position-root.position
+	var origin := Vector2i(maxi(0,-delta.x),maxi(0,-delta.y))
+	var canvas := Image.create(scene.get_width()+origin.x,maxi(origin.y+scene.get_height(),origin.y+delta.y+bubble.get_height()),false,scene.get_format())
+	canvas.blit_rect(scene,Rect2i(Vector2i.ZERO,scene.get_size()),origin)
+	canvas.blend_rect(bubble,Rect2i(Vector2i.ZERO,bubble.get_size()),origin+delta)
 	return canvas
 
 func check_axis(study,live) -> void:
@@ -151,7 +153,7 @@ func run(study,live,path: String) -> void:
 	assert(panel.visible and not panel.mouse_passthrough and panel.unfocusable)
 	assert(not DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH,panel.get_window_id()))
 	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS,panel.get_window_id()))
-	assert(panel.position.x+panel.size.x == study.root.position.x and Vector2(study.root.size) == size)
+	assert(panel.position.x+panel.size.x == study.root.position.x+roundi(study.root.size.x*.6) and Vector2(study.root.size) == size)
 	assert(live.label.links.focus.visible and not live.controls.summaries)
 	live.label.links.focus.button_down.emit()
 	live.visible_rows[2].revision = "updated"
@@ -180,7 +182,7 @@ func run(study,live,path: String) -> void:
 	study.overlay.zoom(-3)
 	await render(study,live,4)
 	check_axis(study,live)
-	assert(live.label.visible and panel.position.x+panel.size.x == study.root.position.x)
+	assert(live.label.visible and panel.position.x+panel.size.x == study.root.position.x+roundi(study.root.size.x*.6))
 	assert(study.overlay.last_area.encloses(Rect2i(panel.position,panel.size)))
 	assert(live.label.count.text == "2/6" and live.label.heading.get_line_count() == 1)
 	assert(live.label.heading.text == live.visible_rows[2].projectName and live.label.agent.text.length() > 40)
@@ -615,6 +617,29 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 			assert(live.feed.pending_answer == {"id":target,"token":token,"indices":expected})
 			assert(live.feed.pending_focus.is_empty())
 			live.feed.pending_answer = {}
+		var rich := details.duplicate(true)
+		for s in rich:
+			s.mode = "done"
+			s.attention = true
+			s.conversation = "新版封面导出"
+			s.reply = "两种尺寸都已导出。\n\n| 版本 | 尺寸 | 状态 |\n| --- | ---: | --- |\n| 横屏 | 1920 × 1080 | 完成 |\n| 竖屏 | 1080 × 1920 | 完成 |\n\n请选择要发布的版本。"
+			s.artifacts = [{"name":"docs/封面.png","token":"image"},{"name":"example.org · cover.jpg","token":"web","external":true}]
+		bubble.clear_content()
+		live.accept(study,rich)
+		await render(study,live,5)
+		assert(bubble.agent.text == "新版封面导出" and bubble.speaker.text == "AI 回复")
+		assert(bubble.documents.size() == 2 and "图片链接" in bubble.documents[1].text)
+		assert("竖屏" in bubble.body.get_parsed_text() and "---" not in bubble.body.get_parsed_text())
+		if args.has("--summary-save"):
+			var rich_path := args[args.find("--summary-save")+1].get_basename()+"-table.png"
+			assert(panel.get_texture().get_image().save_png(rich_path) == OK)
+		for s in rich:
+			s.erase("reply")
+			s.erase("artifacts")
+			s.summaryRole = "user"
+		live.accept(study,rich)
+		await render(study,live,3)
+		assert(bubble.speaker.text == "你" and bubble.body.text == "修改布局")
 		var finished := details.duplicate(true)
 		for s in finished:
 			s.mode = "done"

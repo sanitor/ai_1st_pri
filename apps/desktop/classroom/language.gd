@@ -17,6 +17,8 @@ const EN := {
 	"发送":"Send","已发送":"Sent","追加一句…":"Follow up…","输入回答…":"Type an answer…",
 	"或输入其他答案…":"Or type another answer…","可以继续这段会话":"Continue this conversation",
 	"允许新建这个文件吗？":"Create this file once?","仅允许这一次":"Allow once","拒绝":"Reject",
+	"AI 回复":"AI reply","你":"You","任务摘要":"Task summary","AI 提问":"AI question","请求确认":"Approval request",
+	"打开图片":"Open image","图片链接":"Image link","已打开图片链接":"Image link opened",
 	"打开文件":"Open file","正在打开文件…":"Opening file…","已打开文件":"File opened","无法打开文件":"Unable to open file",
 	"缺少等待钩子或唯一可写终端，请回原会话":"No wait hook or unique writable terminal. Open the original session.",
 	"请回原会话处理当前请求":"Open the original session for this request",

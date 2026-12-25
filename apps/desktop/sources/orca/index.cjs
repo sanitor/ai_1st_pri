@@ -32,9 +32,11 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca,questio
   return {ok:true,seats:await Promise.all(Array.from(rows.values(),async row=>{
     const result=seat(row)
     if(row.eventId)result.eventId=row.eventId
-    if (summaries && row.root && row.lastAssistantMessage) {
+    if (summaries && row.lastAssistantMessage) {
       Object.defineProperties(result,{root:{value:row.root},lastAssistantMessage:{value:row.lastAssistantMessage}})
     }
+    if(summaries&&row.conversation)result.conversation=row.conversation
+    if(summaries&&row.summaryRole)result.summaryRole=row.summaryRole
     if(summaries&&row.reply)result.reply=row.reply
     if(summaries&&row.summary)result.summary=row.summary
     if(questions && summaries){

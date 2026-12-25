@@ -42,7 +42,7 @@ def main():
                      "portrait-hair","portrait-fit","portrait-skull","portrait-flower","portrait-phones","portrait-mask",
                      *(f"styles-{i}" for i in range(7)),
                      "single", "grid", "projects", "hover-preview", "orca-axis",
-                     "orca-slide", "orca-close", "orca-settings", "orca-summary", "orca-summary-follow", "orca-summary-permission", "question", "attention"):
+                     "orca-slide", "orca-close", "orca-settings", "orca-summary", "orca-summary-table", "orca-summary-follow", "orca-summary-permission", "question", "attention"):
             image = dest / f"{name}.png"
             if not image.is_file() or image.stat().st_size < 1000:
                 sys.exit(f"Missing or empty preview: {name}")

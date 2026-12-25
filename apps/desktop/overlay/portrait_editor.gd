@@ -65,7 +65,7 @@ func setup(study, face: Font, window: Window) -> void:
 
 func open(study, seat: Dictionary, value: Dictionary, skin: bool, controls) -> void:
 	target = seat.id
-	title = str(seat.projectName)+"  /  "+str(seat.agent)+"  ·  "+str(seat.workspace)
+	title = str(seat.projectName)+"  /  "+str(seat.get("conversation",seat.agent))+"  ·  "+str(seat.workspace)
 	undo_stack.clear()
 	redo_stack.clear()
 	look = value.duplicate()

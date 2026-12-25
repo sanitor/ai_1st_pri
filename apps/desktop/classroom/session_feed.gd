@@ -199,6 +199,8 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 			if reply.get("changed",false):
 				return {"changed":true}
 			if opening:
+				if reply.get("ok",false) and reply.has("imageUrl"):
+					return {"imageUrl":reply.imageUrl}
 				return {"file":reply.get("file","") if reply.get("ok",false) else ""}
 			return {"answered":reply.get("ok",false) == true}
 		if focusing:
