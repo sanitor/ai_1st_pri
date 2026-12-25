@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.6.2 Beta" src="https://img.shields.io/badge/v0.6.2-Beta-E88B38">
+  <img alt="v0.7.0 Beta" src="https://img.shields.io/badge/v0.7.0-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
@@ -13,7 +13,7 @@
 </p>
 <p align="center">
   English · <a href="README.zh-CN.md">简体中文</a> &nbsp; | &nbsp;
-  <a href="#download">Download</a> · <a href="#meet-your-agents">Customize</a> · <a href="#supported-systems-and-apps">Compatibility</a> · <a href="#development">Build</a>
+  <a href="https://sanitor.github.io/ai_1st_pri/">Interactive demo</a> · <a href="#download">Download</a> · <a href="#meet-your-agents">Customize</a> · <a href="#supported-systems-and-apps">Compatibility</a> · <a href="#development">Build</a>
 </p>
 
 <h2 align="center">The time you save is yours.</h2>
@@ -22,20 +22,20 @@
 
 ![Five agents move from the task list to desks on the right. Kite raises a pencil while the developer shops. She checks the results and returns to the bag.](docs/screenshots/slow.webp)
 
-One column of desks leaves the rest of your screen free. Explore a technical idea, make weekend plans with a friend, or take your time choosing between mustard yellow and lake blue. When a light bulb comes on, hover for context and click to return to the session. Then get back to picking a color.
+One column of desks leaves the rest of your screen free. Explore a technical idea, make weekend plans with a friend, or take your time choosing between mustard yellow and lake blue. When an agent asks which format to export, choose PNG in the bubble and get back to picking a color.
 
-*The film uses the app’s 3D students and hover bubble. The flight to the desks is a film transition. The sessions and surrounding windows are fictional. Approvals happen in the original app.*
+*The film uses the app’s 3D students and hover bubble. The flight to the desks is a film transition. The sessions and surrounding windows are fictional. The film shows a review in the original app.*
 
 ## Download
 
-**AI First Pri v0.6.2 Beta** · [Release notes](docs/releases/v0.6.2.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.7.0 Beta** · [Release notes](docs/releases/v0.7.0.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
 
-**Recommended update for Mac users.** This release fixes a buildup of zombie processes during polling. Quit the previous version before opening the new one.
+**Upgrading?** Click a student to expand a project, then click a member to keep them visible. Use **Open session** in the bubble to switch apps. Quit the previous version first.
 
 | Platform | Download | Verify |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip.sha256) |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip.sha256) |
 
 Both packages include Godot and Node.js. Verify the matching SHA-256 before installing.
 
@@ -43,6 +43,21 @@ Both packages include Godot and Node.js. Verify the matching SHA-256 before inst
 - **Windows** — Extract the whole archive, keep the `runtime` folder and double-click `AI First Pri.exe`. The Windows build is unsigned.
 
 **Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell from the extracted folder. The demo leaves your sessions and preferences untouched.
+
+## Answer from the desktop
+
+1. **Check the result.** In Settings → App Settings, enable **Task excerpts on hover**. Read the latest reply and open supported project files such as images and PDFs in your system viewer.
+2. **Reply in place.** Enable **Bubble actions · Beta** for your source. Choose an answer or type one when available, then submit. After completion, try a follow-up like “Export another copy with a transparent background.”
+3. **Get back to your day.** Mark the result read locally or step through waiting agents with the arrows.
+
+| Source | Answer in the bubble | Follow up after completion |
+| --- | --- | --- |
+| Orca · Codex CLI, Claude Code, OpenCode | Depends on question type | Yes |
+| ThinkRail | One question, single or multiple choices | Yes |
+| T3 Code | Return to thread | Yes |
+| Local Codex index | Read-only | Read-only |
+
+Both settings default to off. Sending affects real sessions and may use model credits. Use trusted sessions and avoid typing in the terminal during submission. One-time approval is limited to certain new text files in Claude Code through Orca. Windows device testing of bubble actions is pending. [Try the interactive example](https://sanitor.github.io/ai_1st_pri/#reply)
 
 ## Supported systems and apps
 
@@ -65,7 +80,7 @@ No separate browser service is required. Codex only shows local sessions. A runn
 
 **What’s next?** Ubuntu is our first Linux target. We’ll start with edge placement, click-through and switching back to sessions. We’re investigating access to Cowork tasks in the standalone [Microsoft Copilot desktop app](docs/orchestrators.md#microsoft-copilot-桌面版预研), a separate product from GitHub Copilot. Neither has a release date.
 
-We’re also collecting requests for Claude Code, Cursor, Gemini CLI and OpenCode. These are candidates with no scheduled work. [Tell us your OS, app and the status you most want to see.](https://github.com/sanitor/ai_1st_pri/issues/new)
+Claude Code and OpenCode work through Orca. [Request a standalone integration for either client, Cursor or Gemini CLI.](https://github.com/sanitor/ai_1st_pri/issues/new)
 
 ## Read the room
 
@@ -75,7 +90,7 @@ We’re also collecting requests for Claude Code, Cursor, Gemini CLI and OpenCod
 
 ![Five animated students beside a code editor. Atlas pauses to ask about units. Hovering reveals the question, then the Kite team folds and expands.](docs/screenshots/hero.webp)
 
-- **Hover for context.** The header shows the status, project and agent name, with the project’s attention count on the right. Turn on **Task excerpts on hover** to read the question or latest reply when available. Move into the bubble to scroll. Drag to select text and press ⌘C or Ctrl+C to copy it. Move away to dismiss. Open supported project files in the system viewer. Enable [Bubble actions · Beta](docs/orca-questions.md) to answer questions and send short follow-ups in supported sessions. Claude Code in Orca also supports one-time approval for narrowly scoped text file creation. Zooming out keeps bubble and desk label text at the same size.
+- **Hover for context.** See the status, project, agent and count. Scroll in the bubble, select text and press ⌘C or Ctrl+C to copy. Bubble and desk label text stays the same size as you zoom.
 - **Manage alerts from the desktop.** With excerpts enabled, mark a result read or use the arrows in a waiting bubble to browse agents waiting for your reply. The counter between the arrows shows your position in that queue. The student and bubble change together without expanding the project. These actions only affect this desktop.
 - **Choose who stays visible.** Click a student to expand their project. Click any member to fold the row and keep that student in view. Use **Open session** in the hover bubble to return to the AI app.
 - **Keep your workspace clear.** The classroom stays in one column until you expand a project. Transparent areas pass clicks through. Scroll to resize. Pages appear only when the column runs out of room.

@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.6.2 Beta" src="https://img.shields.io/badge/v0.6.2-Beta-E88B38">
+  <img alt="v0.7.0 Beta" src="https://img.shields.io/badge/v0.7.0-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
@@ -13,7 +13,7 @@
 </p>
 <p align="center">
   <a href="README.md">English</a> · 简体中文 &nbsp; | &nbsp;
-  <a href="#下载">下载</a> · <a href="#给每位同学捏张脸">捏脸</a> · <a href="#支持的系统和应用">兼容性</a> · <a href="#开发与测试">开发</a>
+  <a href="https://sanitor.github.io/ai_1st_pri/zh.html">互动演示</a> · <a href="#下载">下载</a> · <a href="#给每位同学捏张脸">捏脸</a> · <a href="#支持的系统和应用">兼容性</a> · <a href="#开发与测试">开发</a>
 </p>
 
 <h2 align="center">省下来的时间，归你。</h2>
@@ -22,20 +22,20 @@
 
 ![《省下来的时间，归你。》片段。五位同学从任务列表移到屏幕右侧。逛商城时 Kite 举笔亮灯，她查看测试结果，确认后继续挑包。](docs/screenshots/slow.webp)
 
-屏幕只用留出一列课桌。剩下的地方，你可以研究下一个技术方向，和朋友约周末，或者再想想，那个包到底买芥末黄还是湖蓝。看到小灯泡亮了，悬停看进展，点一下回到会话。处理完，接着挑。
+屏幕只用留出一列课桌。剩下的地方，你可以研究下一个技术方向，和朋友约周末，或者再想想，那个包到底买芥末黄还是湖蓝。同学举手问封面要导出什么格式？选好 PNG，点「提交」，接着挑。
 
-*短片使用应用里的 3D 小人和气泡。入座动画是影片转场，工作区、购物页和会话均为虚构演示。确认操作在原应用里完成。*
+*短片使用应用里的 3D 小人和气泡。入座动画是影片转场，工作区、购物页和会话均为虚构演示。片中展示的是回原应用确认的流程。*
 
 ## 下载
 
-**AI First Pri v0.6.2 Beta** · [更新说明](docs/releases/v0.6.2.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.7.0 Beta** · [更新说明](docs/releases/v0.7.0.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
 
-**建议 Mac 用户升级。** 此版本修复了持续轮询时僵尸进程不断累积的问题。请先退出旧版，再打开新版。
+**升级提示**　点小人展开项目，再点任一成员收起并留下他。要回 AI 应用，点气泡里的「打开会话」。请先退出旧版。
 
 | 平台 | 下载 | 校验 |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.6.2/AI-First-Pri-v0.6.2-Windows-x64.zip.sha256) |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip.sha256) |
 
 两个版本均内置 Godot 和 Node.js。安装前请核对 SHA-256。
 
@@ -43,6 +43,23 @@
 - **Windows** 完整解压，保留 `runtime` 目录，双击 `AI First Pri.exe`。Windows 包未签名。
 
 **先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，或在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`。演示不读取真实会话或个人设置。
+
+## 这一问，在气泡里就能答
+
+![封面已完成，气泡里可打开文件、标记已读、回到原会话或追加任务](docs/screenshots/classroom/orca-summary-follow.png)
+
+1. **看结果。** 在「设置 → 应用设置」打开「悬停任务摘录」。悬停读最近回复，点文件名用系统查看器打开项目里的图片、PDF 等产物。
+2. **答一句。** 再开启「气泡操作 · 实验版」。在支持的会话里选答案或自填，确认后提交。任务完成后还能追加一句，比如「再导出一份透明背景的」。
+3. **接着忙自己的。** 点「我看过了」熄灯，或者用箭头切到下一位等你回答的同学。
+
+| 来源 | 气泡答题 | 完成后追加 |
+| --- | --- | --- |
+| Orca · Codex CLI、Claude Code、OpenCode | 支持，题型因客户端而异 | 支持 |
+| ThinkRail | 单个问题，支持单选和多选 | 支持 |
+| T3 Code | 回原线程 | 支持 |
+| 本地 Codex 索引 | 只读 | 只读 |
+
+两项开关默认关闭。提交会操作真实会话，可能消耗模型额度。仅在可信会话试用，提交时不要同时操作原终端。Orca 中的 Claude Code 仅对部分新建文本文件提供单次授权。Windows 气泡操作仍待真机验证。[查看支持范围和限制](docs/orca-questions.md)
 
 ## 支持的系统和应用
 
@@ -65,7 +82,7 @@
 
 **接下来想接什么？** Ubuntu 是下一步的 Linux 目标，先验证桌面贴边、点击穿透和会话跳转。[Microsoft Copilot 独立桌面版](docs/orchestrators.md#microsoft-copilot-桌面版预研)还在研究如何获取 Cowork 任务，和 GitHub Copilot 是两个产品。Ubuntu 和 Microsoft Copilot 的接入都还没有发布日期。
 
-也在收集 Claude Code、Cursor、Gemini CLI 和 OpenCode 的需求。这些是候选方向，尚未排期。[告诉我们你用什么系统和应用，最想看到哪种状态。](https://github.com/sanitor/ai_1st_pri/issues/new)
+通过 Orca 已可使用 Claude Code 和 OpenCode。我们也在收集独立接入它们以及 Cursor、Gemini CLI 的需求。[告诉我们你最想接入的应用。](https://github.com/sanitor/ai_1st_pri/issues/new)
 
 ## 一眼看懂六种状态
 
@@ -75,7 +92,7 @@
 
 ![编辑器旁有五位小学生。Atlas 抬头冒问号，悬停就看见它在问距离单位。点击 Kite 桌牌，三位同学收起后再展开。](docs/screenshots/hero.webp)
 
-- **悬停看问题。** 气泡左上角显示状态、项目名和 Agent 名称，右侧显示项目待关注人数及总人数。打开「悬停任务摘录」，还可查看来源提供的问题或最近回复。移入气泡可滚动阅读，拖选文字后按 ⌘C 或 Ctrl+C 复制，移开自动收起。点回复里的文件入口可用系统默认查看器打开本地产物。开启[气泡操作 · 实验版](docs/orca-questions.md)后，可在支持的会话里答题、追加一句任务。Orca 下的 Claude Code 还支持小范围的新建文本文件授权。缩小小人时气泡和桌牌文字仍保持原有字号。
+- **悬停看问题。** 气泡显示状态、项目名、Agent 和人数。移入气泡滚动阅读，拖选后按 ⌘C 或 Ctrl+C 复制。缩小小人时气泡和桌牌文字仍保持原有字号。
 - **留在桌面处理提醒。** 开启摘录后，点「我看过了」让完成的小人熄灯。等待答复时，右上角改为「‹ 当前序号/等待人数 ›」。点箭头前后切换，主桌和气泡同步更新，项目保持折叠。这些操作只影响本机显示。
 - **选择常看的成员。** 点小人向左展开同项目成员，再点任一成员收起，选中的小人留在主列。要回到对应的 AI 应用，点气泡底部的「打开会话」。
 - **给桌面留空间。** 默认只占屏幕右侧一列，透明区域的点击会落到下方应用。滚轮调整大小，桌面高度放不下时才翻页。
