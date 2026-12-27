@@ -3,6 +3,7 @@ const {createHash}=require('node:crypto')
 const {statSync}=require('node:fs')
 const {win32}=require('node:path')
 const exec=require('node:util').promisify(execFile)
+const {inspect:dshInspect}=require('./dsh.cjs')
 // Explorer does not inherit the PATH Orca adds to its own terminals. Resolve
 // again on every attempt, including when Orca was installed after startup.
 function windowsCli(env, isFile=file=>statSync(file,{throwIfNoEntry:false})?.isFile()){
@@ -67,12 +68,24 @@ function combine(worktrees,terminals,describe){
       if(handle && matches[0].incarnationId && terminals.filter(t=>t.handle===handle).length===1)
         row.incarnationId=matches[0].incarnationId
       const terminal=matches[0]
+      const dsh=a.agentType==='dsh'
       if (describe && handle && (!w.environment || w.environment.id==='local')) {
         row.root=w.path
-        row.lastAssistantMessage=a.lastAssistantMessage
+        if(dsh){
+          const info=dshInspect(w.path,a.prompt,status)
+          if(info.activity)row.activity=info.activity
+          row.lastAssistantMessage=info.reply
+        }else row.lastAssistantMessage=a.lastAssistantMessage
       }
       if(row.incarnationId && terminal.agentIdentity===a.agentType && terminal.writable===true &&
          terminal.verdict==='live' && a.stateStartedAt && (!w.environment || w.environment.id==='local')) {
+        // A follow-up key ties the bubble input to one local terminal and session.
+        if (a.orcaSessionId && ['codex','claude','opencode','dsh'].includes(a.agentType) &&
+            ['working','completed'].includes(status) && !a.agentWait)
+          row.followKey=createHash('sha256').update(JSON.stringify([id,row.incarnationId,a.orcaSessionId,a.agentType])).digest('hex')
+        // Codex and DSH queue a message with Tab while a turn is still running.
+        if (a.orcaSessionId && ['codex','dsh'].includes(a.agentType) && status==='working' && !a.agentWait)
+          row.queue=JSON.stringify([a.orcaSessionId,a.stateStartedAt])
         if (a.agentWait?.source==='hook' && a.agentWait.since) {
           row.waitSince=a.agentWait.since
           if (a.toolName==='Write') Object.assign(row,{root:w.path,toolName:a.toolName,toolInput:a.toolInput})
@@ -91,7 +104,7 @@ function combine(worktrees,terminals,describe){
       if(typeof a.displayName==='string')row.agentName=a.displayName.trim()
       // Excerpts stay outside the HTTP view and are opt-in for the desktop bridge.
       if(describe&&handle){
-        Object.assign(row,describe(a))
+        Object.assign(row,describe(dsh?{...a,lastAssistantMessage:row.lastAssistantMessage}:a))
         row.conversation=require('../seat_summary.cjs').caption(a.conversationName,a.displayName,a.taskTitle,a.prompt,terminal.title)
       }
       rows.set(id,row)

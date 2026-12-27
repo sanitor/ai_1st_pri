@@ -271,6 +271,21 @@ func test_bubble_actions() -> void:
 	assert(bubble.links.submit.disabled)
 	bubble.present("Project",Vector2i(880,350),area,1.,info,"Format","two",["PNG","JPG"],["submit"],"second")
 	assert(bubble.entry.text.is_empty() and bubble.links.submit.disabled)
+	var queued := {"mode":"write","kind":"queue","followKey":"a","entry":true,"multiline":false,"agent":"Demo"}
+	bubble.present("Project",Vector2i(880,350),area,1.,queued,"Working","one",[],["submit"])
+	assert(bubble.entry.visible and bubble.entry.size.y > 0)
+	bubble.entry.text = "继续"
+	bubble.refresh_entry()
+	assert(not bubble.links.submit.disabled)
+	bubble.present("Project",Vector2i(880,350),area,1.,queued,"Progress","one",[],["submit"])
+	assert(bubble.entry.text == "继续" and not bubble.links.submit.disabled)
+	var ready := queued.merged({"kind":"follow","mode":"idle","multiline":true},true)
+	bubble.present("Project",Vector2i(880,350),area,1.,ready,"Done","one",[],["submit"],"/verified")
+	assert(bubble.entry.text == "继续" and not bubble.links.submit.disabled)
+	bubble.present("Project",Vector2i(880,350),area,1.,queued,"Working","one",[],["submit"])
+	bubble.entry.text = "另一句"
+	bubble.present("Project",Vector2i(880,350),area,1.,queued.merged({"followKey":"b"},true),"Working","one",[],["submit"])
+	assert(bubble.entry.text.is_empty() and bubble.links.submit.disabled)
 	bubble.clear_content()
 	bubble.panel.queue_free()
-	print("PASS bubble actions: preferences, expired request, short input and draft isolation")
+	print("PASS bubble actions: preferences, expired request, short input and queue input")

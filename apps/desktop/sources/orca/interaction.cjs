@@ -60,6 +60,120 @@ function composer(client,frame,text='') {
     /^\S+ .+ · .+/.test(a.at(-2)) && (text ? !inHistory(frame) : inHistory(frame) || a.at(-1)?.includes('? for shortcuts'))
 }
 
+// Codex keeps its busy status and composer visible while a turn runs. Tab queues
+// the typed message for after that turn; any question, permission or unknown
+// layout must block the keys. Never infer this box from a reply.
+function queueComposer(frame, text='') {
+  if (!composer('codex', frame, text)) return false
+  const rows=frame.tail.map(s=>s.trim())
+  if (!rows.some(s=>/^• Working \(.+ • esc to interrupt\)$/.test(s))) return false
+  if (rows.some(s=>/^\? \d+ questions?$/.test(s) || /^(?:⇧←|shift\s*\+\s*←)\s+to answer$/i.test(s))) return false
+  if (rows.some(s=>/^enter submit\s+⌃\] skip\s+⇧→ main prompt$/.test(s))) return false
+  return !parse('codex',{...frame,draft:''})
+}
+
+// Only the block between the queue header and the composer, excluding timers
+// and streaming output. It changes exactly when the queue itself changes.
+function queueRows(frame) {
+  const rows=frame.tail.map(s=>s.trim())
+  const start=rows.lastIndexOf('• Queued follow-up inputs')
+  if (start<0) return null
+  const end=rows.findIndex((s,i)=>i>start && /^›(?:\s|$)/.test(s))
+  if (end<0) return null
+  return rows.slice(start,end)
+}
+function queueBlock(frame) {
+  return queueRows(frame)?.join('\n') ?? ''
+}
+function queuedFollow(frame, text) {
+  if (typeof text!=='string' || !text) return false
+  const rows=queueRows(frame)
+  if (!rows) return false
+  const body=rows.slice(1)
+  if (body.some(s=>/^\? \d+ questions?$/.test(s) || /^(?:⇧←|shift\s*\+\s*←)\s+to answer$/i.test(s))) return false
+  const entries=body.filter(s=>s.startsWith('↳ ') || s.startsWith('• ')).map(s=>s.slice(2).trim())
+  return entries.some(entry=>{
+    if (entry===text) return true
+    if (!/[\s,，]*(?:\.\.\.|…)$/.test(entry)) return false
+    const prefix=entry.replace(/[\s,，]*(?:\.\.\.|…)$/,'')
+    return prefix.length>=Math.min(8,text.length) && text.startsWith(prefix)
+  })
+}
+
+// DSH keeps a three-row box around its composer and, while a turn runs, a hint
+// row ending in "esc to interrupt". Tab queues the typed message for after the
+// turn; Enter would steer the running turn. Approval and question panels render
+// above the same composer, so their rules and hints must block the keys.
+function dshBox(frame) {
+  if (frame?.source!=='screen' || frame.status!=='running' || !Array.isArray(frame.tail) ||
+      frame.tail.some(s=>typeof s!=='string')) return null
+  const rows=frame.tail.map(s=>s.trim())
+  const bottom=rows.findLastIndex(s=>/^╰─{8,}╯$/.test(s))
+  if(bottom<2) return null
+  const top=rows.findLastIndex((s,i)=>i<bottom && /^╭─{8,}╮$/.test(s))
+  if(top<0) return null
+  const inner=rows.slice(top+1,bottom)
+  if(inner.length!==1) return null
+  const below=rows.slice(bottom+1)
+  if(below.length>6) return null
+  return {rows,top,bottom,inner,below}
+}
+function dshPanel(box) {
+  const {rows,top}=box
+  const above=rows.slice(Math.max(0,top-45),top)
+  if(above.some(s=>/^─+ .* ─+$/.test(s) && /(?:Awaiting approval · |等待审批 · |📋 Question |📋 提问 · 第)/.test(s))) return true
+  if(above.some(s=>/^▸ .*📋 (?:Question |提问)/.test(s) || /^⏸ (?:Waiting for your answer|正在等你回答)/.test(s))) return true
+  const near=rows.slice(Math.max(0,top-4),top)
+  if(near.some(s=>/^↑\/↓(?:\/Tab)? (?:select|选择) · /.test(s))) return true
+  if(near.some(s=>/(?:Enter submit|Enter 提交)/.test(s) && /(?:Esc cancel|Esc 取消|Esc previous|Esc 上一题|Type answer|输入回答|↑\/↓ select|↑\/↓ 选择)/.test(s))) return true
+  return false
+}
+function dshComposer(frame, text='') {
+  const box=dshBox(frame)
+  if(!box) return false
+  const draft=frame.draft||''
+  if(text==='') {
+    if(draft!=='' || !/^⌸ ❯.*⛶$/.test(box.inner[0])) return false
+  } else if(draft!==text || box.inner[0]!=='❯') return false
+  return !dshPanel(box)
+}
+function dshBusyComposer(frame, text='') {
+  if(!dshComposer(frame,text)) return false
+  const {below}=dshBox(frame)
+  return below.length>0 && below.at(-1)==='esc to interrupt' &&
+    !below.some(s=>/esc to return to input|esc 返回输入|interrupting…|中断中…/.test(s))
+}
+function dshIdleComposer(frame, text='') {
+  if(!dshComposer(frame,text)) return false
+  const {below}=dshBox(frame)
+  return !below.some(s=>/^(?:esc\b|interrupting…|中断中…)/.test(s))
+}
+const DSH_QUEUE_LABEL='⏳ Queued · delivered after the turn'
+function dshQueueRows(frame) {
+  const rows=frame.tail.map(s=>s.trim())
+  const start=rows.lastIndexOf(DSH_QUEUE_LABEL)
+  if(start<0) return null
+  let end=rows.findIndex((s,i)=>i>start && /^Alt\+↑ /.test(s))
+  if(end<0) end=rows.findIndex((s,i)=>i>start && /^╭─{8,}╮$/.test(s))
+  if(end<0) return null
+  return rows.slice(start,end)
+}
+function dshQueueBlock(frame) {
+  return dshQueueRows(frame)?.join('\n') ?? ''
+}
+function dshQueuedFollow(frame, text) {
+  if (typeof text!=='string' || !text) return false
+  const rows=dshQueueRows(frame)
+  if (!rows) return false
+  const entries=rows.slice(1).filter(s=>s.startsWith('↳ ')).map(s=>s.slice(2).trim())
+  return entries.some(entry=>{
+    if (entry===text) return true
+    if (!/[\s,，]*(?:\.\.\.|…)$/.test(entry)) return false
+    const prefix=entry.replace(/[\s,，]*(?:\.\.\.|…)$/,'')
+    return prefix.length>=Math.min(8,text.length) && text.startsWith(prefix)
+  })
+}
+
 // Only a complete, one-page Claude Write prompt for a new plain-text file.
 // Never allow overwrite, hidden files, nested paths or persistent permission.
 function creation(row,frame) {
@@ -102,4 +216,5 @@ function rejected(row,frame) {
   return i>=0 && tail[i+1]==='⎿ User rejected write to '+name && composer('claude',frame) &&
     !fs.lstatSync(row.toolInput,{throwIfNoEntry:false})
 }
-module.exports={editor,composer,creation,created,rejected}
+module.exports={editor,composer,queueComposer,queueBlock,queuedFollow,
+  dshComposer,dshBusyComposer,dshIdleComposer,dshQueueBlock,dshQueuedFollow,creation,created,rejected}

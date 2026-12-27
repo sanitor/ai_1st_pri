@@ -1,5 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),zlib=require('node:zlib')
 const {dispatch}=require('../sources/host.cjs')
 const {parse}=require('../sources/orca/menu.cjs')
 
@@ -34,10 +35,11 @@ function fixture(client='codex',lines=codex){
   const a={paneKey:'t:l',state:'waiting',agentType:client,stateStartedAt:42,agentWait:{source:'hook',since:42}}
   const term={worktreeId:'w',tabId:'t',leafId:'l',handle:'private',incarnationId:'one',
     agentIdentity:client,verdict:'live',connected:true,writable:true}
-  const state={a,term,screen:frame(lines),keys:[],reads:0,terms:[term]}
+  const worktree={worktreeId:'w',displayName:'Demo',agents:[a]}
+  const state={a,term,screen:frame(lines),keys:[],reads:0,terms:[term],worktree}
   async function run(cmd,op,...args){
     if(cmd==='status')return {runtime:{appVersion:'1.4.319',reachable:true}}
-    if(cmd==='worktree' && op==='ps')return {worktrees:[{worktreeId:'w',displayName:'Demo',agents:[a]}]}
+    if(cmd==='worktree' && op==='ps')return {worktrees:[state.worktree]}
     if(cmd==='terminal' && op==='list')return {terminals:state.terms}
     assert.deepEqual(args.slice(0,2),['--terminal','private'])
     if(op==='read'){
@@ -172,6 +174,307 @@ test('missing hook shows a local explanation with no terminal read',desktop,asyn
   const {seats:[s]}=await f.get()
   assert.equal((await f.get({hover:s.id})).seats[0].hint,'hook')
   assert.equal(f.reads,0)
+})
+
+const working=['• Working (2s • esc to interrupt)','› Ask Codex to do anything','  gpt-5.4 high · demo','  ← for agents · ? for shortcuts']
+const busyTyped=['• Working (2s • esc to interrupt)','›','  gpt-5.4 high · demo','  ← for agents · tab to queue message']
+const queuedTail=['• Working (4s • esc to interrupt)','• Queued follow-up inputs','↳ 继续','shift + ← edit last queued message',
+  '› Ask Codex to do anything','  gpt-5.4 high · demo','  ← for agents · ? for shortcuts']
+function workingFixture(lines=working) {
+  const f=fixture('codex',lines)
+  Object.assign(f.a,{state:'working',orcaSessionId:'session'})
+  delete f.a.agentWait
+  return f
+}
+
+test('working Codex follow-up is opt-in, bound to the turn and queues with Tab',desktop,async()=>{
+  const f=workingFixture()
+  const [row]=(await f.get()).seats
+  assert.match(row.followKey,/^[a-f0-9]{64}$/)
+  assert.equal((await f.get({terminalQuestions:false})).seats[0].followKey,undefined)
+  assert.equal((await f.get({summaries:false})).seats[0].followKey,undefined)
+  const shown=(await f.get({hover:row.id})).seats[0]
+  assert.equal(shown.prompt.kind,'queue')
+  assert.equal(shown.prompt.multiline,false)
+  assert.equal(shown.prompt.custom,false)
+  assert.deepEqual(shown.prompt.options,[])
+  assert.deepEqual(f.keys,[])
+  const answer={id:row.id,token:shown.prompt.token,text:'继续',indices:[]}
+  f.screen.tail=working.map(s=>s.replace('2s','9s'))
+  assert.equal((await f.get({hover:row.id})).seats[0].prompt.token,shown.prompt.token)
+  f.screen.tail=working
+  for(const invalid of [{text:'',indices:[]},{text:'继续\n第二行',indices:[]},{text:'/exit',indices:[]},{text:'继续',indices:[0]}])
+    assert.equal((await f.get({answer:{...answer,...invalid}})).ok,false)
+  assert.deepEqual(f.keys,[])
+  f.a.stateStartedAt++
+  assert.equal((await f.get({answer})).ok,false)
+  assert.deepEqual(f.keys,[])
+  f.a.stateStartedAt--
+  f.onKey=()=>{
+    if(f.keys.length===1) {
+      f.screen.draft=answer.text
+      f.screen.tail=busyTyped
+    } else {
+      delete f.screen.draft
+      f.screen.tail=queuedTail
+    }
+  }
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text','继续'],['--text','\t']])
+  assert.notEqual((await f.get({hover:row.id})).seats[0].prompt.token,shown.prompt.token)
+  assert.equal((await f.get({answer})).ok,false)
+  assert.equal(f.keys.length,2)
+  f.a.state='done'
+  f.a.stateStartedAt++
+  assert.equal((await f.get()).seats[0].followKey,row.followKey)
+  f.a.orcaSessionId='other'
+  assert.notEqual((await f.get()).seats[0].followKey,row.followKey)
+  f.term.writable=false
+  assert.equal((await f.get()).seats[0].followKey,undefined)
+})
+
+test('working Codex queue stops on drafts, menus, wrong echoes and missing receipts',desktop,async()=>{
+  const f=workingFixture()
+  f.screen.draft='mine'
+  const [row]=(await f.get()).seats
+  assert.equal((await f.get({hover:row.id})).seats[0].prompt,undefined)
+  assert.deepEqual(f.keys,[])
+  delete f.screen.draft
+  f.screen.tail=collapsed
+  assert.equal((await f.get({hover:row.id})).seats[0].prompt,undefined)
+  for (const client of ['claude','opencode']) {
+    const g=fixture(client,['──','❯','──','● high · /effort'])
+    Object.assign(g.a,{state:'working',orcaSessionId:'session'})
+    delete g.a.agentWait
+    const [seat]=(await g.get()).seats
+    assert.equal((await g.get({hover:seat.id})).seats[0].prompt,undefined)
+    assert.deepEqual(g.keys,[])
+  }
+  for (const situation of ['wrong echo','menu','lost receipt']) {
+    const g=workingFixture()
+    const {seats:[seat]}=await g.get()
+    const {seats:[hover]}=await g.get({hover:seat.id})
+    const answer={id:seat.id,token:hover.prompt.token,text:'继续',indices:[]}
+    g.onKey=()=>{
+      if(g.keys.length===1) {
+        if(situation==='wrong echo') g.screen.draft='original'
+        else if(situation==='menu') { delete g.screen.draft; g.screen.tail=codex }
+        else { g.screen.draft=answer.text; g.screen.tail=busyTyped }
+      } else {
+        delete g.screen.draft
+        g.screen.tail=working
+      }
+    }
+    assert.equal((await g.get({answer})).ok,false)
+    // A changed echo or a question menu appearing mid-gesture blocks Tab.
+    assert.deepEqual(g.keys,situation==='lost receipt'?[['--text','继续'],['--text','\t']]:[['--text','继续']])
+  }
+  for (const change of [g=>{g.a.state='done';g.a.stateStartedAt++},g=>g.a.stateStartedAt++]) {
+    const g=workingFixture()
+    const {seats:[seat]}=await g.get()
+    const {seats:[hover]}=await g.get({hover:seat.id})
+    const answer={id:seat.id,token:hover.prompt.token,text:'继续',indices:[]}
+    change(g)
+    assert.equal((await g.get({answer})).ok,false)
+    assert.deepEqual(g.keys,[])
+  }
+})
+
+test('working Codex queue accepts a truncated queue preview as receipt',desktop,async()=>{
+  const f=workingFixture()
+  const {seats:[seat]}=await f.get()
+  const {seats:[hover]}=await f.get({hover:seat.id})
+  const text='把封面的标题改成深绿色并保留插画'
+  const answer={id:seat.id,token:hover.prompt.token,text,indices:[]}
+  f.onKey=()=>{
+    if(f.keys.length===1) { f.screen.draft=text; f.screen.tail=busyTyped }
+    else {
+      delete f.screen.draft
+      f.screen.tail=['• Working (4s • esc to interrupt)','• Queued follow-up inputs','↳ 把封面的标题改成…',
+        'shift + ← edit last queued message','› Ask Codex to do anything','  gpt-5.4 high · demo',
+        '  ← for agents · ? for shortcuts']
+    }
+  }
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text',text],['--text','\t']])
+})
+
+const dshTop='╭'+'─'.repeat(126)+'╮'
+const dshBottom='╰'+'─'.repeat(126)+'╯'
+const dshComposerRow='⌸ ❯'+' '.repeat(124)+'⛶'
+const dshStatus='deepseek-flash · ● 1 · max · cache 98.3%/98.0% · ai_1st_pri · ctx 22% (231k/1.0m)'
+const dshWorking=['  ⏵ 检查当前状态',dshTop,dshComposerRow,dshBottom,'231k/1.0M 22.0%',dshStatus,'esc to interrupt']
+const dshTyped=[dshTop,'❯',dshBottom,'231k/1.0M 22.0%',dshStatus,'esc to interrupt']
+const dshQueued=['⏳ Queued · delivered after the turn','↳ 继续','Alt+↑ Retract · Esc interrupts and holds the queue',
+  dshTop,dshComposerRow,dshBottom,'231k/1.0M 22.0%',dshStatus,'esc to interrupt']
+function dshFixture(lines=dshWorking) {
+  const f=fixture('dsh',lines)
+  Object.assign(f.a,{state:'working',orcaSessionId:'session'})
+  delete f.a.agentWait
+  return f
+}
+
+test('working DSH follow-up is bound to the turn and queues with Tab',desktop,async()=>{
+  const f=dshFixture()
+  const [row]=(await f.get()).seats
+  assert.match(row.followKey,/^[a-f0-9]{64}$/)
+  const shown=(await f.get({hover:row.id})).seats[0]
+  assert.equal(shown.prompt.kind,'queue')
+  assert.equal(shown.prompt.multiline,false)
+  assert.deepEqual(f.keys,[])
+  const answer={id:row.id,token:shown.prompt.token,text:'继续',indices:[]}
+  f.screen.tail=dshWorking.map(s=>s.replace('当前状态','别的事'))
+  assert.equal((await f.get({hover:row.id})).seats[0].prompt.token,shown.prompt.token)
+  f.screen.tail=dshWorking
+  f.a.stateStartedAt++
+  assert.equal((await f.get({answer})).ok,false)
+  assert.deepEqual(f.keys,[])
+  f.a.stateStartedAt--
+  f.screen.draft='mine'
+  assert.equal((await f.get({hover:row.id})).seats[0].prompt,undefined)
+  delete f.screen.draft
+  let tabbed=false
+  f.onKey=()=>{
+    if(!tabbed){ tabbed=true; f.screen.draft=answer.text; f.screen.tail=dshTyped }
+    else { delete f.screen.draft; f.screen.tail=dshQueued }
+  }
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text','继续'],['--text','\t']])
+  assert.notEqual((await f.get({hover:row.id})).seats[0].prompt.token,shown.prompt.token)
+  assert.equal((await f.get({answer})).ok,false)
+  assert.equal(f.keys.length,2)
+})
+
+test('DSH approval and question panels block queue and follow-up keys',desktop,async()=>{
+  for (const extra of [
+    ['──────────────── Awaiting approval · pwsh ────────────────'],
+    ['▸ 📋 Question 1/1 · 选择格式','⏸ Waiting for your answer — ctrl+o to expand'],
+    ['↑/↓ select · Enter confirm · Esc reject'],
+    ['↑/↓ select · Enter submit · Esc cancel']
+  ]) {
+    const f=dshFixture([...extra,...dshWorking])
+    const [row]=(await f.get()).seats
+    assert.equal((await f.get({hover:row.id})).seats[0].prompt,undefined)
+    assert.deepEqual(f.keys,[])
+    const done=fixture('dsh',[...extra,dshTop,dshComposerRow,dshBottom,dshStatus])
+    Object.assign(done.a,{state:'done',orcaSessionId:'session'})
+    delete done.a.agentWait
+    const [seat]=(await done.get()).seats
+    assert.equal((await done.get({hover:seat.id})).seats[0].prompt,undefined)
+    assert.deepEqual(done.keys,[])
+  }
+  const f=dshFixture()
+  const {seats:[seat]}=await f.get()
+  const {seats:[shown]}=await f.get({hover:seat.id})
+  const answer={id:seat.id,token:shown.prompt.token,text:'继续',indices:[]}
+  f.onKey=()=>{ f.screen.draft=answer.text; f.screen.tail=['──── Awaiting approval · pwsh ────',...dshTyped] }
+  assert.equal((await f.get({answer})).ok,false)
+  assert.deepEqual(f.keys,[['--text','继续']])
+})
+
+test('DSH queue never repeats input or confirms a missing or wrong receipt',desktop,async()=>{
+  for (const situation of ['wrong echo','lost','truncated']) {
+    const f=dshFixture()
+    const {seats:[seat]}=await f.get()
+    const {seats:[hover]}=await f.get({hover:seat.id})
+    const text='把封面的标题改成深绿色并保留插画'
+    const answer={id:seat.id,token:hover.prompt.token,text:situation==='truncated'?text:'继续',indices:[]}
+    f.onKey=()=>{
+      if(f.keys.length===1) {
+        if(situation==='wrong echo') f.screen.draft='original'
+        else { f.screen.draft=answer.text; f.screen.tail=dshTyped }
+      } else {
+        delete f.screen.draft
+        f.screen.tail=situation==='truncated'
+          ? ['⏳ Queued · delivered after the turn','↳ 把封面的标题改成…',
+              'Alt+↑ Retract · Esc interrupts and holds the queue',
+              dshTop,dshComposerRow,dshBottom,'231k/1.0M 22.0%',dshStatus,'esc to interrupt']
+          : dshWorking
+      }
+    }
+    const reply=await f.get({answer})
+    assert.equal(reply.ok,situation==='truncated')
+    assert.deepEqual(f.keys,situation==='wrong echo'?[['--text',answer.text]]:[['--text',answer.text],['--text','\t']])
+    if(situation!=='truncated') assert.equal(reply.changed,undefined)
+  }
+})
+
+test('completed DSH follow-up sends a new turn after verifying the idle composer',desktop,async()=>{
+  const idle=[dshTop,dshComposerRow,dshBottom,dshStatus]
+  const f=fixture('dsh',idle)
+  Object.assign(f.a,{state:'done',orcaSessionId:'session'})
+  delete f.a.agentWait
+  const {seats:[seat]}=await f.get()
+  const {seats:[hover]}=await f.get({hover:seat.id})
+  assert.equal(hover.prompt.kind,'follow')
+  assert.equal(hover.prompt.multiline,true)
+  const answer={id:seat.id,token:hover.prompt.token,text:'继续',indices:[]}
+  f.onKey=()=>{
+    if(f.keys.length===1){ f.screen.draft=answer.text; f.screen.tail=[dshTop,'❯',dshBottom,dshStatus] }
+    else { delete f.screen.draft; f.a.state='working'; f.screen.tail=dshWorking }
+  }
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text','继续'],['--enter']])
+  const stale=fixture('dsh',dshWorking)
+  Object.assign(stale.a,{state:'done',orcaSessionId:'session'})
+  delete stale.a.agentWait
+  const [pending]=(await stale.get()).seats
+  assert.equal((await stale.get({hover:pending.id})).seats[0].prompt,undefined)
+})
+
+test('DSH bubble shows current activity while working and the final reply when done',desktop,async()=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsh-test-'))
+  const home=path.join(tmp,'dsh-home'),project=path.join(tmp,'project')
+  const session=path.join(home,'sessions','--ws--','sess-1')
+  fs.mkdirSync(session,{recursive:true})
+  fs.mkdirSync(path.join(home,'storages','session_projcache','sessions'),{recursive:true})
+  fs.mkdirSync(project,{recursive:true})
+  const log=[
+    {type:'session',version:4,id:'sess-1',cwd:project},
+    {type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'旧问题'}]}},
+    {type:'assistant/message',data:{message:{role:'assistant',content:[{type:'text',text:'旧回复'}]}}},
+    {type:'turn/end'},
+    {type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'写点东西'}]}},
+    {type:'assistant/message',data:{message:{role:'assistant',content:[
+      {type:'text',text:'最终回复'},{type:'tool-call',name:'pwsh'}]}}},
+    {type:'tool/call',data:{callId:'call-1',name:'pwsh'}}
+  ].map(value=>JSON.stringify(value)).join('\n')
+  fs.writeFileSync(path.join(session,'session.v4.jsonl.zstd'),zlib.zstdCompressSync(Buffer.from(log)))
+  const trackerFile=path.join(home,'storages','session_projcache','sessions','sess-1.json')
+  const writeTracker=tracker=>fs.writeFileSync(trackerFile,JSON.stringify({record:{rows:{workingActivity:{val:{tracker}}}}}))
+  const oldHome=process.env.DSH_HOME
+  process.env.DSH_HOME=home
+  try {
+    const f=fixture('dsh',dshWorking)
+    f.worktree.path=project
+    Object.assign(f.a,{state:'working',orcaSessionId:'session',prompt:'写点东西',
+      lastAssistantMessage:'工具输出不应显示',toolName:'pwsh'})
+    delete f.a.agentWait
+    writeTracker({phase:'tool',activeTools:[{name:'pwsh'}],doneQueue:[]})
+    let seat=(await f.get()).seats[0]
+    assert.equal(seat.activity,'正在执行命令')
+    assert.equal(seat.reply,undefined)
+    writeTracker({phase:'thinking',activeTools:[],doneQueue:[]})
+    seat=(await f.get()).seats[0]
+    assert.equal(seat.activity,'正在思考…')
+    assert.equal(seat.reply,undefined)
+    fs.rmSync(trackerFile)
+    seat=(await f.get()).seats[0]
+    assert.equal(seat.activity,'正在执行命令')
+    f.a.state='done'
+    seat=(await f.get()).seats[0]
+    assert.equal(seat.reply,'最终回复')
+    assert.equal(seat.activity,undefined)
+    f.a.state='working'
+    f.worktree.path=path.join(tmp,'other')
+    seat=(await f.get()).seats[0]
+    assert.equal(seat.activity,undefined)
+    assert.equal(seat.reply,undefined)
+  } finally {
+    if(oldHome===undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME=oldHome
+    fs.rmSync(tmp,{recursive:true,force:true})
+  }
 })
 
 test('completed follow-up never confirms a different draft or repeats after a lost receipt',desktop,async()=>{

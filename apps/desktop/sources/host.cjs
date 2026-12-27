@@ -24,6 +24,8 @@ function present(row, summaries, questions) {
       [linked,attention,canFocus].some(x=>typeof x!=='boolean')) throw Error('Invalid session')
   const view = {id,projectId,projectName,agent,workspace,mode,linked,attention,canFocus,revision}
   if (attention && typeof row.eventId==='string' && /^[a-f0-9]{64}$/.test(row.eventId)) view.eventId=row.eventId
+  if (questions && linked && row.followKey) view.followKey=row.followKey
+  if (summaries && linked && row.activity) view.activity=row.activity
   if (questions && linked && row.hint) view.hint=row.hint
   if (questions && linked && row.prompt) view.prompt = row.prompt
   if (summaries && linked && row.conversation) view.conversation=row.conversation

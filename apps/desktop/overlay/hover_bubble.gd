@@ -147,9 +147,10 @@ func _init() -> void:
 
 func entry_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		panel.unfocusable = false
-		panel.grab_focus()
-		entry.grab_focus()
+		if panel.unfocusable and OS.get_name() == "Windows":
+			focus_control.call_deferred(entry,seat_id,event_token)
+		else:
+			focus_control(entry,seat_id,event_token)
 	if not (event is InputEventKey and event.pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]):
 		return
 	entry.accept_event()
@@ -163,6 +164,21 @@ func entry_input(event: InputEvent) -> void:
 		arm_action("submit")
 		on_action("submit")
 
+# On Windows, changing the focus or passthrough flags of a visible transparent
+# window can leave the desktop showing its old surface even as the viewport
+# updates. Recreate the native handle only on a flag transition, outside input.
+func focus_control(target: Control, id: String, token: String) -> void:
+	if not panel.visible or not target.is_visible_in_tree() or id != seat_id or token != event_token:
+		return
+	if panel.unfocusable:
+		if OS.get_name() == "Windows":
+			panel.hide()
+		panel.unfocusable = false
+		if not panel.visible:
+			panel.show()
+	panel.grab_focus()
+	target.grab_focus()
+
 func refresh_entry() -> void:
 	if not entry.visible:
 		return
@@ -174,9 +190,11 @@ func refresh_entry() -> void:
 	for line in value.split("\n"):
 		if line.contains("\t") or (not line.strip_edges().is_empty() and not plain_text.search(line.strip_edges())):
 			invalid = true
-	var hint := "最多 96 字，每行以文字或数字开头" if invalid else "回车发送，Alt + 回车换行"
+	var kind: String = header.get("kind","")
+	var hint := "最多 96 字，每行以文字或数字开头" if invalid else ("回车发送，当前任务结束后自动执行" if kind == "queue" else "回车发送，Alt + 回车换行")
 	if not header.get("multiline",true) and (not invalid or value.contains("\n")):
-		hint = "此问题仅支持单行回答"
+		if kind != "queue":
+			hint = "此问题仅支持单行回答"
 		invalid = value.contains("\n")
 	entry.tooltip_text = Ui.text(hint)
 	entry.add_theme_color_override("font_color",Color("b33422") if invalid else Color("542c1d"))
@@ -233,7 +251,7 @@ func fit(width: int, available: int, scale_factor: float) -> void:
 		var link: Button = links[footer_key]
 		var caption: String = CAPTIONS[footer_key]
 		if footer_key == "submit":
-			caption = {"follow":"发送","expand":"查看选项"}.get(header.get("kind",""),caption)
+			caption = {"follow":"发送","queue":"发送","expand":"查看选项"}.get(header.get("kind",""),caption)
 		link.text = Ui.text(caption)
 		link.add_theme_font_size_override("font_size",roundi(pixels*.93))
 		link.size = link.get_combined_minimum_size()+Vector2(gap,0)
@@ -491,9 +509,7 @@ func body_input(event: InputEvent) -> void:
 # Let RichTextLabel handle the platform copy shortcut, only after a selection.
 func focus_selection() -> void:
 	if panel.visible and not body.get_selected_text().is_empty():
-		panel.unfocusable = false
-		panel.grab_focus()
-		body.grab_focus()
+		focus_control(body,seat_id,event_token)
 
 func dismiss() -> void:
 	var old := seat_id
@@ -522,7 +538,10 @@ func reset_reading() -> void:
 	entry.release_focus()
 	entry.clear()
 	entry.clear_undo_history()
-	panel.unfocusable = true
+	if not panel.unfocusable:
+		if OS.get_name() == "Windows":
+			panel.hide()
+		panel.unfocusable = true
 	scroll.scroll_vertical = 0
 
 func clear_content() -> void:
@@ -557,7 +576,9 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 			clear_content()
 		return
 	var multiple := "submit" in keys
-	var reset_options := multiple != ("submit" in action_keys) or (multiple and (seat_id != id or event_token != token or detail_text != detail))
+	var same_input: bool = (seat_id == id and header.get("kind") in ["queue","follow"] and header.has("followKey")
+		and header.followKey == info.get("followKey") and info.get("kind") in ["queue","follow"])
+	var reset_options: bool = header.get("followKey") != info.get("followKey") or multiple != ("submit" in action_keys) or (multiple and (seat_id != id or event_token != token or detail_text != detail))
 	if seat_id != id:
 		reset_reading()
 		seat_id = id
@@ -569,19 +590,26 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 	var detailed := not detail.is_empty()
 	var title := content if info.is_empty() else single_line(content)
 	if reset_options or actions_changed or header != info or heading.text != title or detail_text != detail or answers != options:
-		if reset_options or detail_text != detail or answers != options:
+		if not same_input and (reset_options or detail_text != detail or answers != options):
 			reset_reading()
 		if header.get("artifacts",[]) != info.get("artifacts",[]):
 			set_documents(info.get("artifacts",[]))
 		entry.visible = info.get("entry",false)
-		entry.placeholder_text = Ui.text("追加一句…" if info.get("kind") == "follow" else ("输入回答…" if options.is_empty() else "或输入其他答案…"))
-		if not info.get("multiline",true):
+		var info_kind: String = info.get("kind","")
+		entry.placeholder_text = Ui.text("追加一句…" if info_kind == "follow" else ("输入回答…" if options.is_empty() else "或输入其他答案…"))
+		if info_kind == "queue":
+			entry.placeholder_text = Ui.text("追加一句，稍后发送…")
+		elif not info.get("multiline",true):
 			entry.placeholder_text = Ui.text("单行回答…")
 		if reset_options or answers != options:
 			set_choices(options,multiple)
 			if info.get("kind") == "expand":
 				links.submit.disabled = false
-		panel.mouse_passthrough = not detailed and keys.is_empty()
+		var passthrough := not detailed and keys.is_empty()
+		if panel.mouse_passthrough != passthrough:
+			if OS.get_name() == "Windows":
+				panel.hide()
+			panel.mouse_passthrough = passthrough
 		scroll.visible = detailed
 		text = content
 		header = info

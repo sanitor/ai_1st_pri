@@ -31,6 +31,8 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca,questio
   const rows=await snapshot(run,describe,!!questions)
   return {ok:true,seats:await Promise.all(Array.from(rows.values(),async row=>{
     const result=seat(row)
+    if(summaries && row.followKey)result.followKey=row.followKey
+    if(summaries && row.activity)result.activity=row.activity
     if(row.eventId)result.eventId=row.eventId
     if (summaries && row.lastAssistantMessage) {
       Object.defineProperties(result,{root:{value:row.root},lastAssistantMessage:{value:row.lastAssistantMessage}})

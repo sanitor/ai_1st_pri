@@ -1,14 +1,22 @@
 // Revalidate each input against the same terminal and the expected TUI state.
-const {editor,composer,creation,created,rejected}=require('./interaction.cjs')
+const {editor,composer,queueComposer,queueBlock,queuedFollow,
+  dshBusyComposer,dshIdleComposer,dshQueueBlock,dshQueuedFollow,creation,created,rejected}=require('./interaction.cjs')
 const {setTimeout:delay}=require('node:timers/promises')
 const {isDeepStrictEqual:same}=require('node:util')
 const {key,sentence}=require('../shared.cjs')
 const {snapshot}=require('./client.cjs')
 const {parse,review,queued}=require('./menu.cjs')
 
+const queueInput=(client,frame,text='')=>client==='dsh'?dshBusyComposer(frame,text):queueComposer(frame,text)
+const followInput=(client,frame,text='')=>client==='dsh'?dshIdleComposer(frame,text):composer(client,frame,text)
+const queuePrint=(client,frame)=>client==='dsh'?dshQueueBlock(frame):queueBlock(frame)
+const queueReceipt=(client,frame,text)=>client==='dsh'?dshQueuedFollow(frame,text):queuedFollow(frame,text)
+
 function identity(row) {
-  if (row?.completion && ['codex','claude','opencode'].includes(row.view.agent))
+  if (row?.completion && ['codex','claude','opencode','dsh'].includes(row.view.agent))
     return key(row.view.id,row.view.agent,row.handle,row.incarnationId,row.completion)
+  if (row?.queue && ['codex','dsh'].includes(row.view.agent) && row.handle && row.incarnationId)
+    return key(row.view.id,row.view.agent,row.handle,row.incarnationId,row.queue,'queue')
   if (!row?.handle || !row.eventId || !row.incarnationId || !row.waitSince ||
       row.view.state!=='waiting_user' || !['codex','claude','opencode'].includes(row.view.agent)) return null
   return key(row.view.id,row.view.agent,row.handle,row.incarnationId,row.waitSince,row.eventId,row.toolName,row.toolInput,row.toolName==='Write'?row.root:null)
@@ -24,10 +32,15 @@ async function read(row,run,editing=false) {
 
 function initial(row,frame) {
   const client=row.view.agent
-  const menu=row.completion ? (composer(client,frame)?{kind:'follow',options:[],question:'',multiple:false}:null)
+  const menu=row.completion ? (followInput(client,frame)?{kind:'follow',options:[],question:'',multiple:false}:null)
+    : row.queue ? ((client==='codex'||client==='dsh')&&queueInput(client,frame)?{kind:'queue',options:[],question:'',multiple:false}:null)
     : row.toolName==='request_user_input_async'?queued(frame,row.toolInput)
     : row.toolName==='Write'?creation(row,frame):parse(client,frame)
   if (!menu || menu.cursor>0 || menu.checked?.length) return null
+  // Busy screens change constantly, so bind the queue token to the turn and
+  // the queue block instead of the timer, cursor or streaming output.
+  if (menu.kind==='queue') return {menu,token:key(identity(row),'queue',queuePrint(client,frame))}
+  if (menu.kind==='follow' && client==='dsh') return {menu,token:key(identity(row),'follow')}
   // The timer and unrelated tool output change on every refresh.
   if (menu.kind==='queued' || menu.kind==='expand') return {menu,token:key(identity(row),menu)}
   const token=key(identity(row),frame.latestCursor,frame.tail,menu.kind,menu.question)
@@ -120,9 +133,12 @@ async function submit(answer,run,signal) {
       return {ok:false}
     } else if (expected.kind==='create') {
       await gesture(indices[0]===0?null:'\x1b',frame=>same(creation(row,frame),expected))
+    } else if (expected.kind==='queue') {
+      await gesture(answer.text,frame=>queueInput(client,frame))
+      await gesture('\t',frame=>queueInput(client,frame,answer.text),true)
     } else if (expected.kind==='follow') {
-      await gesture(answer.text,frame=>composer(client,frame))
-      if (!answer.text.includes('\n')) await gesture(null,frame=>composer(client,frame,answer.text),true)
+      await gesture(answer.text,frame=>followInput(client,frame))
+      if (!answer.text.includes('\n')) await gesture(null,frame=>followInput(client,frame,answer.text),true)
     } else if (typed) {
       if (client==='opencode') await gesture(String(expected.options.length+1))
       else {
@@ -148,6 +164,19 @@ async function submit(answer,run,signal) {
     } else {
       await move(indices[0])
       await gesture(null)
+    }
+    if (expected.kind==='queue') {
+      for (let attempt=0;attempt<4 && Date.now()-start<20000;attempt++) {
+        const after=await current()
+        if (after?.handle!==row.handle || after.incarnationId!==row.incarnationId ||
+            after.view.agent!==client || identity(after)!==binding) break
+        try {
+          const frame=await read(row,run,true)
+          if (queueInput(client,frame) && queueReceipt(client,frame,answer.text)) return {ok:true}
+        } catch { break }
+        if (attempt<3) await delay(150,undefined,{signal})
+      }
+      return {ok:false}
     }
     for (let attempt=0;attempt<3 && Date.now()-start<20000;attempt++) {
       const after=await current()

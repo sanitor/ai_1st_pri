@@ -449,7 +449,8 @@ func accept(study, incoming: Array) -> void:
 		if not controls or not controls.summaries or not entry.linked or (not replay and entry.id != feed.hover_target):
 			entry.erase("artifacts")
 			entry.erase("hint")
-		if entry.has("prompt") and (not feed.questions or entry.mode not in ["wait","done","idle"]
+		var queue_prompt: bool = entry.mode == "write" and entry.get("prompt",{}).get("kind") == "queue"
+		if entry.has("prompt") and (not feed.questions or (entry.mode not in ["wait","done","idle"] and not queue_prompt)
 				or (not replay and entry.id != feed.hover_target)
 				or feed.attempted.get(entry.id) == entry.prompt.token):
 			entry.erase("prompt")
@@ -842,6 +843,9 @@ func tick(study, dt: float) -> void:
 				detail = seat.get("reply","")
 				if not detail.is_empty():
 					speaker = "AI 回复"
+				elif not seat.get("activity","").is_empty():
+					detail = Ui.text(seat.activity)
+					speaker = "当前在做"
 				else:
 					detail = seat.get("summary","")
 					if not detail.is_empty():
@@ -861,6 +865,9 @@ func tick(study, dt: float) -> void:
 							"follow":
 								if detail.is_empty():
 									detail = Ui.text("可以继续这段会话")
+							"queue":
+								if detail.is_empty():
+									detail = Ui.text("消息会排到当前任务结束后发送")
 							"create":
 								speaker = "请求确认"
 								detail = Ui.text("允许新建这个文件吗？")+"\n"+prompt.question
@@ -891,10 +898,13 @@ func tick(study, dt: float) -> void:
 		if speaker == "AI 回复" and question_target == id and not id.is_empty() and seat.has("artifacts"):
 			header.artifacts = seat.artifacts
 		if "submit" in keys:
+			var prompt_kind: String = seat.prompt.get("kind","question")
 			header.single = not seat.prompt.multiple
-			header.kind = seat.prompt.get("kind","question")
-			header.entry = seat.prompt.get("custom",false) or header.kind in ["input","follow"]
+			header.kind = prompt_kind
+			header.entry = seat.prompt.get("custom",false) or prompt_kind in ["input","follow","queue"]
 			header.multiline = seat.prompt.get("multiline",true)
+			if prompt_kind in ["follow","queue"] and seat.has("followKey"):
+				header.followKey = seat.followKey
 		if seat.mode == "wait" and id in attention.queue:
 			header.navigation = true
 			header.count = "%d/%d"%[attention.queue.find(id)+1,attention.queue.size()]
