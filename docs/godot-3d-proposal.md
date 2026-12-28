@@ -129,7 +129,7 @@ Orca 当前公开能力与本项目需求直接对应：
 | 工作／等待／完成 | `agents[].state = working/blocked/waiting/done` |
 | 任务和气泡摘要 | `displayName`、`taskTitle`、`prompt`、`toolName`、`toolInput`、`lastAssistantMessage` |
 | 层级和子 agent | `paneKey`、`parentPaneKey`；Orca orchestration 维护 dispatch 拓扑 |
-| attention | `worktree.unread`、`status`、agent waiting/blocked/done |
+| attention | 按 Agent 判断等待、异常和完成未读。完成优先读取 `agents[].activity.unread`，缺少该字段且仅一人完成时才使用 `worktree.unread` |
 | 精确打开 session | `orca terminal switch --terminal <handle> --json` |
 | 完整 TUI | Orca terminal + PTY + scrollback + session restore |
 | 创建 worktree/agent | `orca worktree create --agent ... --prompt ...` |

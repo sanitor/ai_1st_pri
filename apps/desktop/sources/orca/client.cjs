@@ -51,6 +51,9 @@ function combine(worktrees,terminals,describe){
   const rows=new Map()
   for(const w of worktrees){
     if(w.isArchived)continue
+    // Older Orca builds only report worktree unread. It can identify a
+    // completion only when there is a single candidate in that worktree.
+    const finished=w.agents.filter(a=>state(a)==='completed')
     for(const a of w.agents){
       if(!w.worktreeId||!a.paneKey)continue
       const id=createHash('sha256').update(JSON.stringify([w.worktreeId,a.paneKey])).digest('hex')
@@ -61,7 +64,8 @@ function combine(worktrees,terminals,describe){
       const repo=typeof w.repo==='string'?w.repo.split(/[\\/]/).pop():''
       const view={id,agent:a.agentType||'agent',workspace:[repo,w.displayName].filter(Boolean).join(' · ')||'未命名工作区',
         state:status,linked:!!handle,attention:status==='waiting_user'||status==='failed'||
-        (status==='completed'&&!!w.unread)}
+        (status==='completed' && (typeof a.activity?.unread==='boolean'
+          ? a.activity.unread : finished.length===1 && !!w.unread))}
       const key=w.repoId?['repoId',w.repoId]:w.repo?['repo',w.repo]:['worktree',w.worktreeId]
       const projectId=createHash('sha256').update(JSON.stringify(key)).digest('hex')
       const row={view,handle,tabId:matches[0]?.tabId,leafId:matches[0]?.leafId,worktreeId:w.worktreeId,projectId,projectName:repo||w.displayName||'未命名项目'}

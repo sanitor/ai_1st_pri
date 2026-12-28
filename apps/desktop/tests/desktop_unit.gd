@@ -29,6 +29,7 @@ func run() -> void:
 			assert(Ui.text(label) != label)
 	Ui.locale = "zh"
 	assert(Ui.text("等待") == "等待")
+	test_completion_leads()
 	test_initial_styles()
 	test_attention()
 	test_bubble_actions()
@@ -289,3 +290,32 @@ func test_bubble_actions() -> void:
 	bubble.clear_content()
 	bubble.panel.queue_free()
 	print("PASS bubble actions: preferences, expired request, short input and queue input")
+
+func test_completion_leads() -> void:
+	var projects := Projects.new()
+	var a := seat("a","one")
+	var b := seat("b","one")
+	var c := seat("c","one")
+	c.mode = "idle"
+	projects.update([a,b,c])
+	projects.choose(a)
+	b.merge({"mode":"done","attention":true,"eventId":"first"},true)
+	projects.update([a,b,c])
+	assert(projects.seats[0] == b and projects.attention_counts.one == 1)
+	assert(projects.toggle(0,Vector2.ZERO))
+	assert(projects.seats.map(func(s): return s.mode) == ["done","write","idle"])
+	a.merge({"mode":"done","attention":true,"eventId":"second"},true)
+	projects.update([a,b,c])
+	assert(projects.seats.map(func(s): return s.id) == ["b","a","c"])
+	assert(projects.seats.map(func(s): return s.mode) == ["done","done","idle"])
+	projects.choose(c)
+	projects.collapse()
+	projects.update([a,b,c])
+	assert(projects.seats[0] == c)
+	b.eventId = "third"
+	projects.update([a,b,c])
+	assert(projects.seats[0] == b)
+	a.eventId = "fourth"
+	b.eventId = "fifth"
+	projects.update([a,b,c])
+	assert(projects.seats[0] == b)

@@ -16,6 +16,7 @@ var expanded := ""
 var pinned := ""
 var waiting_leads := {}
 var chosen_leads := {}
+var completed_events := {}
 var page := 0
 var member_page := 0
 var seats := []
@@ -176,7 +177,7 @@ func priority(seat: Dictionary) -> int:
 		return 3
 	return 0 if seat.attention else (1 if seat.mode == "write" else 2)
 
-# Keep the explicit choice across polls. Queue navigation overrides it temporarily.
+# Keep the choice across polls until a new result arrives or the user selects again.
 func choose(seat: Dictionary) -> void:
 	chosen_leads[seat.projectId] = seat.id
 	waiting_leads.erase(seat.projectId)
@@ -209,6 +210,8 @@ func collapse() -> void:
 
 func update(rows: Array) -> void:
 	var fresh := {}
+	var completed := {}
+	var new_results := {}
 	attention_counts.clear()
 	for id in groups:
 		fresh[id] = []
@@ -218,6 +221,16 @@ func update(rows: Array) -> void:
 		fresh[seat.projectId].append(seat)
 		if seat.attention:
 			attention_counts[seat.projectId] = attention_counts.get(seat.projectId,0)+1
+		if seat.linked and seat.attention and seat.mode == "done":
+			var stamp: String = seat.get("eventId","")
+			completed[seat.id] = stamp
+			if completed_events.get(seat.id) != stamp and seat.projectId != expanded:
+				# When several agents finish in one poll, keep the current one if it finished too.
+				if not new_results.has(seat.projectId) or seats.any(func(s): return s.id == seat.id):
+					new_results[seat.projectId] = seat
+	completed_events = completed
+	for seat in new_results.values():
+		choose(seat)
 	for id in fresh.keys():
 		if fresh[id].is_empty():
 			fresh.erase(id)

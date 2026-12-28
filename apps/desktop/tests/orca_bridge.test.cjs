@@ -233,3 +233,15 @@ test('opt-in captions use the conversation, prompt or matched tab without changi
   assert.equal(done.summaryRole,undefined)
   assert.equal(done.id,privateSeat.id)
 })
+
+test('worktree unread never lights up sibling agents',()=>{
+  const agents=[false,true,false].map((unread,i)=>({...agent,paneKey:'tab:'+i,state:'done',activity:{unread}}))
+  const terms=agents.map((_,i)=>({...t,leafId:String(i),handle:'term'+i}))
+  const modes=unread=>[...snapshot({...w,agents,unread},terms).values()].map(row=>seat(row).mode)
+  assert.deepEqual(modes(true),['idle','done','idle'])
+  assert.deepEqual(modes(false),['idle','done','idle'])
+  for(const a of agents)delete a.activity
+  assert.deepEqual(modes(true),['idle','idle','idle'])
+  agents[0].state=agents[2].state='working'
+  assert.deepEqual(modes(true),['write','done','write'])
+})
