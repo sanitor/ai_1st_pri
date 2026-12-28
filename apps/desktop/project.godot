@@ -4,6 +4,7 @@ config/name="AI 1st Pri Clay Study"
 boot_splash/show_image=false
 run/max_fps=30
 [display]
+window/energy_saving/keep_screen_on=false
 window/per_pixel_transparency/allowed=true
 window/dpi/allow_hidpi=true
 [rendering]
