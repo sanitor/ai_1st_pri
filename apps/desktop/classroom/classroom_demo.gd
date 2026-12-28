@@ -252,7 +252,7 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 		var pointer := InputEventMouseButton.new()
 		pointer.button_index = MOUSE_BUTTON_LEFT
 		pointer.pressed = true
-		pointer.position = editor.hits["tab/"+str(i)].get_center()
+		pointer.position = editor.position+editor.hits["tab/"+str(i)].get_center()
 		editor.panel.push_input(pointer,true)
 		pointer.pressed = false
 		editor.panel.push_input(pointer,true)
@@ -333,7 +333,7 @@ func check_editor(study,live,press: InputEventMouseButton) -> void:
 	editor.select("front")
 	editor.select("save")
 	await settle()
-	assert(editor.panel == live.controls.panel and editor.panel.visible and not editor.visible and live.controls.page.visible and live.visible_rows[0].mode == pose)
+	assert(editor.panel == live.controls.panel and editor.panel.visible and editor.visible and live.controls.page.visible and live.visible_rows[0].mode == pose)
 	assert(live.projects.settings.get_value("portraits",id).eyes == 4)
 	assert(live.projects.appearance(live.visible_rows[0],live.default_blue)[0] == uniform)
 	assert(study.classmates[0][0].head.get_node("Frames").visible)
@@ -460,12 +460,12 @@ func review_fit(editor,folder: String) -> void:
 		var sample := preload("res://render/portrait.gd").defaults(false)
 		sample.hair = style
 		editor.main.display([sample],false)
-		await RenderingServer.frame_post_draw
+		await settle()
 		var bare := editor.main.get_texture().get_image() as Image
 		sample.headset = 1
 		editor.main.display([sample],false)
 		editor.main.heads[0].head.get_node("Headphones").hide()
-		await RenderingServer.frame_post_draw
+		await settle()
 		var fitted := editor.main.get_texture().get_image() as Image
 		assert(bare.get_data() == fitted.get_data())
 	# Compare the underlying head and cap at the same scale without accessories.
@@ -478,7 +478,7 @@ func review_fit(editor,folder: String) -> void:
 			editor.refresh()
 			editor.main.heads[0].head.get_node("Crop").visible = row == 1
 			await settle()
-			var frame := editor.panel.get_texture().get_image() as Image
+			var frame := editor.panel.get_texture().get_image().get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
 			profile.blit_rect(frame,Rect2i(27,151,332,250),Vector2i(332*col,250*row))
 	assert(profile.save_png(folder.path_join("portrait-skull.png")) == OK)
 	var eyes := Image.create(7*216,2*118,false,Image.FORMAT_RGBA8)
@@ -489,7 +489,7 @@ func review_fit(editor,folder: String) -> void:
 			editor.look.eyes = col
 			editor.main.display([editor.look],false)
 			await settle()
-			var face := editor.panel.get_texture().get_image() as Image
+			var face := editor.panel.get_texture().get_image().get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
 			eyes.blit_rect(face,Rect2i(85,247,216,118),Vector2i(col*216,row*118))
 	assert(eyes.save_png(folder.path_join("portrait-eyes.png")) == OK)
 	editor.look = saved.duplicate()
@@ -501,7 +501,7 @@ func review_fit(editor,folder: String) -> void:
 			editor.yaw = [0.,-.75,-PI*.5,PI][col]
 			editor.refresh()
 			await settle()
-			var image := editor.panel.get_texture().get_image() as Image
+			var image := editor.panel.get_texture().get_image().get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
 			sheet.blit_rect(image,Rect2i(27,94,332,312),Vector2i(332*col,312*row))
 	assert(sheet.save_png(folder.path_join("portrait-fit.png")) == OK)
 	editor.look = saved

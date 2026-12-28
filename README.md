@@ -67,7 +67,7 @@ Tested on Apple Silicon and Windows 11 x64. Some Mac session jumps and minimized
 
 Settings checks the selected app and its dependencies. Hover over **Show location** to see paths, or click it to reveal the installation in Finder or File Explorer. If the app is missing, open its official download page and choose **Check again** after installing.
 
-Open Settings and use the arrows beside **Source**. The classroom displays one source at a time, starts with Orca and remembers your last choice. The table lists tested versions. Minimum compatible versions have yet to be established.
+Open Settings, select **Source** in the sidebar and choose an app on the right. The classroom displays one source at a time, starts with Orca and remembers your last choice. The table lists tested versions. Minimum compatible versions have yet to be established.
 
 | AI desktop app | Tested version | Connection and navigation |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ Claude Code and OpenCode work through Orca. [Request a standalone integration fo
 - **Choose who stays visible.** Click a student to expand their project. Click any member to fold the row and keep that student in view. Use **Open session** in the hover bubble to return to the AI app.
 - **Keep your workspace clear.** The classroom stays in one column until you expand a project. Transparent areas pass clicks through. Scroll to resize. Pages appear only when the column runs out of room.
 - **Find the next decision.** Enable **Needs attention only** to show projects with waiting agents, unread results or interruptions. The page indicator highlights activity on other pages.
-- **Switch languages.** The app starts in Chinese on Chinese systems and English elsewhere. Use **中文** or **English** beside the settings title to switch instantly. The × beside the gear quits the app.
+- **Switch languages.** The app starts in Chinese on Chinese systems and English elsewhere. Use **中文** or **English** at the bottom of the settings sidebar to switch instantly. The × beside the gear quits the app.
 
 > **Sharing your screen?** Task excerpts are off by default. Project labels, workspaces and agent states can still be visible. Quit the overlay if those details are sensitive.
 

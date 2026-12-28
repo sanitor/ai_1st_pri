@@ -98,16 +98,17 @@ func run() -> void:
 		editor.add_child(preview)
 		preview.add_child(preview.camera)
 	var events := []
-	editor.back.connect(func(): events.append("settings"))
 	editor.saved.connect(func(id,look): events.append([id,look]))
 	editor.target = "a"
 	editor.look = {"eyes":2}
-	editor.select("cancel")
-	assert(events == ["settings"] and editor.target.is_empty() and not editor.visible)
+	editor.leave()
+	assert(editor.drafts.a.look.eyes == 2 and editor.target.is_empty() and not editor.visible)
 	editor.target = "b"
+	editor.look = {"eyes":3}
 	editor.select("save")
 	editor.look.eyes = 4
-	assert(events == ["settings",["b",{"eyes":2}],"settings"])
+	assert(events == [["b",{"eyes":3}]] and editor.original.eyes == 3)
+	assert(editor.drafts.a.look.eyes == 2)
 	editor.free()
 	var controls := Controls.new()
 	for width in [68,136,204,320]:

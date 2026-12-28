@@ -153,18 +153,16 @@ func studio() -> void:
 		if keys.has(i):
 			live.controls.buttons[keys[i]].pressed.emit()
 		await settle(2)
-		var canvas := Image.create(960,688,false,Image.FORMAT_RGBA8)
+		var canvas := Image.create(1664,728,false,Image.FORMAT_RGBA8)
 		canvas.fill(Color("fff4df"))
-		paste(canvas,panel,Vector2i(16,112))
-		paste(canvas,root,Vector2i(434,11))
+		paste(canvas,panel,Vector2i(16,16))
+		paste(canvas,root,Vector2i(1140,11))
 		var target := Vector2(226,525)
 		for frame in keys:
-			var center: Vector2 = live.controls.buttons[keys[frame]].get_rect().get_center()+Vector2(16,112)
+			var center: Vector2 = live.controls.buttons[keys[frame]].get_rect().get_center()+Vector2(16,16)
 			target = target.lerp(center,smoothstep(frame-7.,frame,i))
 		save_frame(canvas,"uniform",i,target)
 	live.control_action("scope/1",self)
-	await settle(3)
-	live.controls.buttons.portrait.pressed.emit()
 	await settle(6)
 	var editor = live.editor
 	var steps := {7:"page/1",14:"hair/8",21:"tint/3",28:"page/2",35:"hair/17",
@@ -176,16 +174,16 @@ func studio() -> void:
 			if i <= frame:
 				var action: String = steps[frame]
 				if editor.hits.has(action):
-					var goal: Vector2 = editor.hits[action].get_center()
+					var goal: Vector2 = editor.position+editor.hits[action].get_center()
 					point = point.lerp(goal,1./(frame-i+1.))
 					if i == frame:
 						editor.select(action)
 				break
 		if i > 119:
-			point = point.lerp(Vector2(177,382),smoothstep(119.,127.,i))
+			point = point.lerp(editor.position+Vector2(177,382),smoothstep(119.,127.,i))
 			var turn := smoothstep(127.,154.,i)*TAU
 			editor.main.rotate_preview(sin(turn)*.94)
-			point.x = 177+sin(turn)*67
+			point.x = editor.position.x+177+sin(turn)*67
 		await settle(2)
 		save_frame(panel.get_texture().get_image(),"editor",i,point)
 
@@ -270,13 +268,11 @@ func dress_film() -> void:
 		var ratio := Vector2(panel_shot.get_size()) / Vector2(panel.content_scale_size)
 		save_frame(panel_shot,folder,200+i,target*ratio)
 	live.control_action("scope/1",self)
-	await settle(3)
-	live.controls.buttons.portrait.pressed.emit()
 	await settle(10)
 	var editor = live.editor
 	for i in 4:
 		var action: String = ["hair/4","hair/1","hair/2","hair/3"][i]
-		var cursor_at: Vector2 = editor.hits[action].get_center()
+		var cursor_at: Vector2 = editor.position+editor.hits[action].get_center()
 		editor.select(action)
 		await settle(7)
 		var texture := panel.get_texture().get_image()

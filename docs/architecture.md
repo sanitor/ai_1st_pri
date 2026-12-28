@@ -120,7 +120,7 @@ sequenceDiagram
 | 配置分区 | 保存内容 |
 | --- | --- |
 | `attention_<来源>` | 本机已读的会话及结果标识，不含正文或选项 |
-| `classroom` | 当前来源、语言、逻辑高度、关注筛选、悬停摘录开关、按来源保存的气泡操作开关、设置页和外观子页 |
+| `classroom` | 当前来源、语言、逻辑高度、关注筛选、悬停摘录开关、按来源保存的气泡操作开关、设置页、外观子页和侧栏展开状态 |
 | 来源 ID | 该来源所需的目录列表，例如 T3 Code 的本地路径 |
 | `uniforms`、`projects` | 分别保存项目的上衣、裤子、鞋子颜色和领型。旧配置只有颜色时按原来的颜色规则推断领型，首次改色时保留该领型 |
 | `portraits`、`initial_portraits`、`seats` | 手工造型、随机初始造型及旧版预设 |
@@ -133,7 +133,7 @@ sequenceDiagram
 
 [建模工具](../apps/desktop/tools/README.md)生成高精度 `dense.bin` 和带法线、遮蔽数据的图集。减面脚本保留 UV，生成三档网格。发布版只带 `lod5000.bin` 和 `lod15000.bin`。Godot 从 `generated/models/` 读取 CLAY 格式，复用首个模型的图集。座位高度降至 135 像素或以下切到低档，升至 155 或以上切回高档，中间维持原档，避免反复切换。
 
-[角色骨架](../apps/desktop/render/student_rig.gd)提供关节变换，场景入口驱动姿势和动作混合。[角色材质](../apps/desktop/render/clay.gdshader)结合造型参数、图集与光照，[SSAO](../apps/desktop/render/ssao.gdshader)补充当前姿势的遮蔽。设置与造型编辑窗口由 [overlay](../apps/desktop/overlay/) 下的独立控件实现。
+[角色骨架](../apps/desktop/render/student_rig.gd)提供关节变换，场景入口驱动姿势和动作混合。[角色材质](../apps/desktop/render/clay.gdshader)结合造型参数、图集与光照，[SSAO](../apps/desktop/render/ssao.gdshader)补充当前姿势的遮蔽。[设置窗口](../apps/desktop/classroom/classroom_controls.gd)使用左侧导航和右侧详情。切换到「外观 → 成员」时按需创建[造型编辑器](../apps/desktop/overlay/portrait_editor.gd)，并复用同一窗口和预览场景。未保存的草稿按成员 ID 在内存中隔离，关闭设置或切换来源时清除。
 
 [共享打包清单](../scripts/desktop_runtime.py)保留运行时目录结构。平台脚本另加启动器、系统助手、引擎、Node 和许可证。测试回放、建模脚本、历史渲染及高精度模型不随包发布。改动资源路径时同时验证源码启动和解包后的运行时。CI 与发布步骤见[打包与发布](releasing.md)。
 

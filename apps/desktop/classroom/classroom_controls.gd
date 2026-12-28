@@ -18,17 +18,17 @@ var project_caption: Label
 var member_caption: Label
 var outfit_labels := []
 var outfit_images := []
-const SIZE := Vector2i(400,464)
+const SIDE := 208
+const SIZE := Vector2i(1104,696)
+const DETAIL := Color("fff9ed")
+var expanded := false
+var detail_title: Label
+var cards := []
 const Garment := preload("res://classroom/garment_icons.gd")
-const Portrait := preload("res://render/portrait.gd")
-const Preview := preload("res://overlay/portrait_preview.gd")
 const TABS := ["来源","应用设置","外观"]
 const ACCENT := Color("226957")
 var tab := 0
 var agent := false
-var study_ref: WeakRef
-var preview: Preview
-var avatar: TextureRect
 var icons := {}
 var section: Label
 var feed: RefCounted
@@ -62,7 +62,6 @@ func box(color: Color, radius: int, border := 1) -> StyleBoxFlat:
 
 func setup(study, face: Font) -> void:
 	var root: Window = study.root
-	study_ref = weakref(study)
 	font = face
 	z_index = 8
 	root.add_child(self)
@@ -78,14 +77,17 @@ func setup(study, face: Font) -> void:
 	root.add_child(panel)
 	panel.add_child(page)
 	page.size = SIZE
-	page.add_theme_stylebox_override("panel",box(PAPER,20,2))
+	page.add_theme_stylebox_override("panel",box(DETAIL,22,1))
+	page.draw.connect(draw_frame)
+	detail_title = caption("")
+	for i in 3:
+		var card := Panel.new()
+		card.add_theme_stylebox_override("panel",box(Color("fffefb"),16,0))
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(card)
+		cards.append(card)
 	section = caption("")
 	section.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	avatar = TextureRect.new()
-	page.add_child(avatar)
-	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	source_caption = caption("")
 	connection = caption("")
 	hint = caption("")
@@ -101,9 +103,11 @@ func setup(study, face: Font) -> void:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_bar = DesktopPopup.add_title_bar(panel,page)
-	title_bar.size = Vector2(218,48)
-	var keys := ["tab/0","tab/1","tab/2","scope/0","scope/1","cut/0","cut/1","location","download","recheck","source_prev","source_next","folder_add","folder_next","folder_remove","language","close","filter","summaries","questions","portrait","minus","reset","plus","prev","next",
+	title_bar.size = Vector2(SIZE.x-76,65)
+	var keys := ["tab/0","tab/1","tab/2","scope/0","scope/1","cut/0","cut/1","location","download","recheck","folder_add","folder_next","folder_remove","language","close","filter","summaries","questions","minus","reset","plus","prev","next",
 		"project_prev","project_next","member_prev","member_next"]
+	for spec in feed.catalog:
+		keys.append("source/"+spec.id)
 	var palette := preload("res://classroom/project_rows.gd").PALETTES
 	for part in palette.size():
 		outfit_labels.append(caption(""))
@@ -127,6 +131,10 @@ func setup(study, face: Font) -> void:
 		button.pressed.connect(emit_action.bind(key))
 		page.add_child(button)
 		buttons[key] = button
+		if key in ["filter","summaries","questions"]:
+			button.draw.connect(draw_switch.bind(button))
+		if key.begins_with("tab/") or key.begins_with("scope/"):
+			button.draw.connect(draw_icon.bind(button,key))
 
 func caption(value: String) -> Label:
 	var item := Label.new()
@@ -173,28 +181,85 @@ func show_page(canvas: Vector2i, extent: Vector2i, root: Window) -> void:
 	else:
 		DesktopPopup.show_centered(panel,root)
 
+func draw_frame() -> void:
+	var sidebar := box(Color("f7ead1"),21,0)
+	sidebar.corner_radius_top_right = 0
+	sidebar.corner_radius_bottom_right = 0
+	page.draw_style_box(sidebar,Rect2(1,1,SIDE-1,SIZE.y-2))
+	page.draw_line(Vector2(SIDE,1),Vector2(SIDE,SIZE.y-1),Color("e4d3b9"))
+	page.draw_line(Vector2(SIDE,66),Vector2(SIZE.x-1,66),Color("ecdfc9"))
+
+func draw_switch(button: Button) -> void:
+	var on: bool = button.get_meta("on",false) == true
+	var pos := Vector2(button.size.x-78,button.size.y/2.-14)
+	var color := ACCENT if on else Color("c7b8a2")
+	button.draw_style_box(box(color if not button.disabled else Color("ded6c8"),14,0),Rect2(pos,Vector2(50,28)))
+	button.draw_circle(pos+Vector2(36 if on else 14,14),11,Color.WHITE,true,-1,true)
+
+func draw_icon(button: Button, key: String) -> void:
+	var c := Vector2(24,button.size.y*.5)
+	var ink := button.get_theme_color("font_color")
+	match key:
+		"tab/0":
+			for y in [-5,5]:
+				button.draw_line(c+Vector2(-9,y),c+Vector2(9,y),ink,2,true)
+				button.draw_circle(c+Vector2(-6,y),3,ink)
+		"tab/1":
+			for i in 3:
+				var y := i*7-7
+				button.draw_line(c+Vector2(-9,y),c+Vector2(9,y),ink,1.5,true)
+				button.draw_circle(c+Vector2(4 if i == 1 else -4,y),3,ink)
+		"tab/2":
+			var arrow := Vector2(165,23)
+			var direction := Vector2.DOWN if expanded else Vector2.RIGHT
+			var delta := direction.orthogonal()*5
+			button.draw_polyline(PackedVector2Array([arrow+delta-direction*2,arrow+direction*3,arrow-delta-direction*2]),ink,2,true)
+			button.draw_circle(c,10,ink,false,1.6,true)
+			for off in [Vector2(-5,0),Vector2(-2,-5),Vector2(4,-4),Vector2(5,3)]:
+				button.draw_circle(c+off,2,ink)
+		"scope/0":
+			button.draw_polyline(PackedVector2Array([c+Vector2(-10,-6),c+Vector2(-3,-6),c+Vector2(0,-3),c+Vector2(10,-3),c+Vector2(10,8),c+Vector2(-10,8),c+Vector2(-10,-6)]),ink,1.8,true)
+		"scope/1":
+			button.draw_circle(c+Vector2(0,-5),4,ink,false,1.8,true)
+			button.draw_arc(c+Vector2(0,9),8,PI,TAU,20,ink,1.8,true)
+
+func navigation(key: String, title: String, selected: bool, y: int, indent := 0) -> void:
+	var button: Button = buttons[key]
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.text = Ui.text(title)
+	for mode in ["normal","hover","pressed"]:
+		var style := box(ACCENT if selected else (Color.TRANSPARENT if mode == "normal" else Color("ffdfaa")),12,0)
+		style.content_margin_left = 44
+		button.add_theme_stylebox_override(mode,style)
+		button.add_theme_color_override("font_"+("" if mode == "normal" else mode+"_")+"color",Color.WHITE if selected else INK)
+	place(button,Rect2(12+indent,y,184-indent,46),16,1.)
+
 func layout_source(online: bool) -> void:
 	var spec: Dictionary = feed.spec()
+	section.text = Ui.text("选择一个桌面应用")
+	place(section,Rect2(256,114,800,36),18,1.)
+	var width: float = 810./feed.catalog.size()
+	for i in feed.catalog.size():
+		var item: Dictionary = feed.catalog[i]
+		var key: String = "source/"+item.id
+		segment(key,item.label,item.id == feed.source,Rect2(256+i*width,168,width-10,58))
+		buttons[key].disabled = is_demo
+	place(cards[0],Rect2(256,254,800,214),16,1.)
 	source_caption.text = spec.label
 	if spec.get("experimental",false):
 		source_caption.text += Ui.text("（实验）")
-	place(source_caption,Rect2(59,153,282,44),21,1.)
-	for key in ["source_prev","source_next"]:
-		var button: Button = buttons[key]
-		button.text = "‹" if key == "source_prev" else "›"
-		button.disabled = is_demo or feed.catalog.size() < 2
-		place(button,Rect2(16 if key == "source_prev" else 344,153,40,44),20,1.)
+	place(source_caption,Rect2(280,276,752,48),24,1.)
 	connection.text = Ui.text("已连接") if online else feed.offline_text()
 	if is_demo:
 		connection.text = Ui.text("演示模式 · 未连接真实项目")
 	elif online and not feed.warning.is_empty():
 		connection.text = Ui.text("已连接 · %s（已测 %s）") % [feed.warning,spec.version]
-	place(connection,Rect2(16,209,368,46),15,1.)
+	place(connection,Rect2(280,327,752,52),15,1.)
 	var can_edit: bool = spec.get("folders",false) and not is_demo
 	connection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.text = Ui.text(spec.help) if not is_demo else Ui.text("演示模式无需安装其他应用")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	place(hint,Rect2(16,259,368,48),15,1.)
+	place(hint,Rect2(280,380,752,58),15,1.)
 	for key in ["folder_add","folder_next","folder_remove"]:
 		buttons[key].visible = can_edit
 	if can_edit:
@@ -209,9 +274,9 @@ func layout_source(online: bool) -> void:
 		buttons.folder_next.text = ("%d/%d  "%[folder_index%count+1,count]+path.get_file()) if count else Ui.text("暂无目录")
 		buttons.folder_next.clip_text = true
 		buttons.folder_next.tooltip_text = path
-		place(buttons.folder_add,Rect2(16,315,100,38),14,1.)
-		place(buttons.folder_next,Rect2(124,315,212,38),14,1.)
-		place(buttons.folder_remove,Rect2(344,315,40,38),18,1.)
+		place(buttons.folder_add,Rect2(256,486,156,44),14,1.)
+		place(buttons.folder_next,Rect2(426,486,566,44),14,1.)
+		place(buttons.folder_remove,Rect2(1006,486,50,44),18,1.)
 
 	layout_installation()
 
@@ -232,11 +297,11 @@ func layout_installation() -> void:
 	buttons.recheck.visible = not is_demo
 	buttons.recheck.text = Ui.text("检测中…" if feed.checking else "重新检测")
 	var count := 1 + int(buttons.location.visible) + int(buttons.download.visible)
-	var width := int((368 - 8*(count-1))/float(count))
-	var x := 16
+	var width := int((630 - 8*(count-1))/float(count))
+	var x := 341
 	for key in ["location","download","recheck"]:
 		if buttons[key].visible:
-			place(buttons[key],Rect2(x,390,width,43),13,1.)
+			place(buttons[key],Rect2(x,568,width,48),13,1.)
 			x += width+8
 
 func segment(key: String, title: String, selected: bool, rect: Rect2) -> void:
@@ -244,7 +309,9 @@ func segment(key: String, title: String, selected: bool, rect: Rect2) -> void:
 	button.text = Ui.text(title)
 	button.add_theme_stylebox_override("normal",box(ACCENT if selected else Color("fffdf6"),12,0))
 	button.add_theme_color_override("font_color",Color.WHITE if selected else INK)
-	place(button,rect,15,1.)
+	button.add_theme_stylebox_override("hover",box(Color("348570") if selected else Color("ffdfaa"),12,0))
+	button.add_theme_color_override("font_hover_color",Color.WHITE if selected else INK)
+	place(button,rect,18,1.)
 
 func garment(shape: int, color: String, width: int) -> ImageTexture:
 	var key := "%d/%s/%d"%[shape,color,width]
@@ -252,39 +319,30 @@ func garment(shape: int, color: String, width: int) -> ImageTexture:
 		icons[key] = Garment.make(shape,color,width)
 	return icons[key]
 
-func layout_options(projects, seat: Dictionary, colors: Array, blouse: bool, look: Dictionary, warm: bool) -> void:
-	var available := not seat.is_empty()
-	var members: Array = projects.groups[seat.projectId] if available else []
-	segment("scope/0","项目服装",not agent,Rect2(16,108,180,35))
-	segment("scope/1","成员造型",agent,Rect2(204,108,180,35))
-	project_caption.text = str(seat.projectName) if available else Ui.text("暂无项目")
-	place(project_caption,Rect2(60,155,280,36),18,1.)
+func layout_options(projects, seat: Dictionary, colors: Array, blouse: bool) -> void:
+	if seat.is_empty():
+		section.text = Ui.text("暂无成员" if agent else "暂无项目")
+		place(section,Rect2(256,300,800,44),18,1.)
+		return
+	var members: Array = projects.groups[seat.projectId]
+	project_caption.text = str(seat.projectName)
+	member_caption.text = "%d/%d  %s"%[members.find(seat)+1,members.size(),seat.get("conversation",seat.agent)]
 	for key in ["project","member"] if agent else ["project"]:
+		var x := (234 if key == "project" else 516) if agent else 386
+		var width := (268 if key == "project" else 336) if agent else 540
+		var label := project_caption if key == "project" else member_caption
+		label.tooltip_text = label.text if key == "project" else label.text+" · "+seat.workspace
+		place(label,Rect2(x+42,86,width-84,40),16 if agent else 19,1.)
 		for side in ["prev","next"]:
 			var button: Button = buttons[key+"_"+side]
 			button.text = "‹" if side == "prev" else "›"
 			button.disabled = (projects.groups.size() if key == "project" else members.size()) <= 1
-			place(button,Rect2(16 if side == "prev" else 344,155 if key == "project" else 346,40,36),20,1.)
-	if not available:
-		section.text = Ui.text("暂无成员")
-		place(section,Rect2(16,272,368,42),16,1.)
-		return
+			place(button,Rect2(x if side == "prev" else x+width-40,86,40,40),21,1.)
 	if agent:
-		if not preview:
-			preview = Preview.new()
-			page.add_child(preview)
-			preview.setup(study_ref.get_ref(),false)
-			avatar.texture = preview.get_texture()
-		preview.display([look],warm)
-		place(avatar,Rect2(125,195,150,150),15,1.)
-		member_caption.text = "%d/%d  %s · %s"%[members.find(seat)+1,members.size(),seat.get("conversation",seat.agent),seat.workspace]
-		place(member_caption,Rect2(60,346,280,36),15,1.)
-		buttons.portrait.text = Ui.text("编辑这位同学的造型  ›")
-		place(buttons.portrait,Rect2(16,401,368,43),17,1.)
 		return
 	for i in 2:
 		var button: Button = buttons["cut/"+str(i)]
-		button.icon = garment(i,projects.PALETTES[0][colors[0]],64)
+		button.icon = garment(i,projects.PALETTES[0][colors[0]],120)
 		button.text = Ui.text("圆领蝴蝶结" if i else "翻领")
 		button.add_theme_constant_override("h_separation",7)
 		var active := int(blouse) == i
@@ -296,14 +354,15 @@ func layout_options(projects, seat: Dictionary, colors: Array, blouse: bool, loo
 			var hot := style.duplicate() as StyleBoxFlat
 			hot.bg_color = Color("ffd28b") if mode == "hover" else ALERT
 			button.add_theme_stylebox_override(mode,hot)
-		place(button,Rect2(16+i*188,205,180,73),15,1.)
+		place(button,Rect2(256+i*410,157,390,145),19,1.)
 	for part in projects.PALETTES.size():
-		var y: int = 296+part*44
+		var y: int = 328+part*88
 		var label: Label = outfit_labels[part]
 		label.text = Ui.text(projects.PARTS[part])
-		outfit_images[part].texture = garment(int(blouse) if part == 0 else part+1,projects.PALETTES[part][colors[part]],34)
-		place(outfit_images[part],Rect2(16,y+2,34,30),15,1.)
-		place(label,Rect2(56,y,57,34),15,1.)
+		outfit_images[part].texture = garment(int(blouse) if part == 0 else part+1,projects.PALETTES[part][colors[part]],64)
+		place(cards[part],Rect2(256,y,800,78),16,1.)
+		place(outfit_images[part],Rect2(284,y+11,64,56),15,1.)
+		place(label,Rect2(378,y,112,78),18,1.)
 		for i in projects.PALETTES[part].size():
 			var button: Button = buttons["uniform/%d/%d"%[part,i]]
 			var selected: bool = colors[part] == i
@@ -313,12 +372,12 @@ func layout_options(projects, seat: Dictionary, colors: Array, blouse: bool, loo
 			for theme in ["font_color","font_hover_color","font_pressed_color"]:
 				button.add_theme_color_override(theme,INK if tint.get_luminance()>.51 else Color.WHITE)
 			for mode in ["normal","hover","pressed"]:
-				var shape := box(tint,16,3 if selected or mode == "hover" else 1)
+				var shape := box(tint,22,3 if selected or mode == "hover" else 1)
 				shape.border_color = INK if selected else (EDGE if mode == "hover" else Color("cda57b"))
 				button.add_theme_stylebox_override(mode,shape)
-			place(button,Rect2(112+i*40,y,32,32),16,1.)
+			place(button,Rect2(508+i*76,y+17,44,44),20,1.)
 	section.text = Ui.text("同项目的所有成员共用这套服装")
-	place(section,Rect2(16,426,368,24),14,1.)
+	place(section,Rect2(256,610,800,40),16,1.)
 
 func layout_tools(width: int, stride: int, height: int, page_count: int) -> void:
 	# Keep controls against the upper right edge as members expand to the left.
@@ -336,9 +395,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	var seat: Dictionary = projects.selected() if tab == 2 and panel.visible and page.visible else {}
 	var colors: Array = projects.outfit(seat.projectId,default_blue) if not agent and not seat.is_empty() else []
 	var blouse: bool = not agent and not seat.is_empty() and projects.blouse(seat.projectId,default_blue)
-	var warm: bool = agent and not seat.is_empty() and projects.appearance(seat,default_blue)[1]
-	var look := Portrait.read(projects.settings,seat.id,warm) if agent and not seat.is_empty() else {}
-	var snapshot := [tab,agent,blouse,warm,look,online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
+	var snapshot := [tab,agent,expanded,blouse,seat.get("conversation",""),online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
 		projects.groups[seat.projectId].map(func(s): return s.id) if not seat.is_empty() else [],root.size,root.position,overlay.last_area,overlay.last_dpi,overlay.logical_height,
 		projects.page,projects.page_count,projects.attention_only,summaries,feed.questions,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
 	if state == snapshot:
@@ -352,62 +409,72 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	if show_empty:
 		empty = Rect2(root.size.x*.06,overlay.header+overlay.seat_height*.61,root.size.x*.88,roundf(unit*29.))
 	queue_redraw()
-	var s := minf(overlay.panel_scale(1.5),minf(overlay.last_area.size.x/float(SIZE.x),overlay.last_area.size.y/float(SIZE.y)))
+	var s := minf(overlay.panel_scale(1.5),minf((overlay.last_area.size.x-24.)/SIZE.x,(overlay.last_area.size.y-24.)/SIZE.y))
 	desired = Vector2i((Vector2(SIZE)*s).round())
 	if not page.visible:
 		return
 	if panel.visible and panel.size != desired:
 		show_page(SIZE,desired,root)
 	for child in page.get_children():
-		if child is Control and child != title_bar:
+		if child is Control and child != title_bar and not child.is_in_group("member_editor"):
 			child.hide()
 	panel.title = Ui.text("AI 一小 · 教室设置")
 	heading.text = Ui.text("教室设置 · 演示" if is_demo else "教室设置")
-	place(heading,Rect2(16,9,202,34),18,1.)
+	place(heading,Rect2(23,12,180,42),19,1.)
+	detail_title.text = Ui.text(TABS[tab] if tab != 2 else ("成员造型" if agent else "项目服装"))
+	place(detail_title,Rect2(234,10,730,46),23,1.)
 	buttons.language.text = "中文" if Ui.locale == "en" else "English"
-	place(buttons.language,Rect2(270,10,74,32),14,1.)
+	place(buttons.language,Rect2(22,SIZE.y-70,164,44),15,1.)
 	buttons.close.text = "×"
-	place(buttons.close,Rect2(352,10,32,32),19,1.)
+	place(buttons.close,Rect2(SIZE.x-58,14,38,38),22,1.)
 	for i in TABS.size():
-		segment("tab/"+str(i),TABS[i],tab == i,Rect2(16+i*125,55,118,40))
+		navigation("tab/"+str(i),TABS[i],tab == i and (i != 2 or not expanded),86+i*54)
+	if expanded:
+		navigation("scope/0","项目",tab == 2 and not agent,246,20)
+		navigation("scope/1","成员",tab == 2 and agent,298,20)
 	if tab == 0:
-		section.text = Ui.text("选择一个桌面应用")
-		place(section,Rect2(16,110,368,32),15,1.)
 		layout_source(online)
 	elif tab == 1:
 		layout_app(projects,overlay)
 	else:
-		layout_options(projects,seat,colors,blouse,look,warm)
+		layout_options(projects,seat,colors,blouse)
 
 func layout_app(projects,overlay) -> void:
-	buttons.filter.text = Ui.text("仅显示需关注")+"     "+Ui.text("开" if projects.attention_only else "关")
-	buttons.summaries.text = Ui.text("悬停任务摘录")+"     "+Ui.text("开" if summaries else "关")
-	for key in ["filter","summaries"]:
-		var on: bool = projects.attention_only if key == "filter" else summaries
-		buttons[key].add_theme_stylebox_override("normal",box(ALERT if on else Color("ffe6b4"),12))
-		place(buttons[key],Rect2(16,127 if key == "filter" else 185,368,45),16,1.)
-	if not is_demo and feed.source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows"]:
-		buttons.questions.disabled = not summaries
-		buttons.questions.text = Ui.text("气泡操作 · 实验版")+"     "+Ui.text("开" if feed.questions and summaries else "关")
-		buttons.questions.tooltip_text = Ui.text("悬停读取当前请求。提交会答题、追加消息或处理一次性授权。请勿输入敏感信息。")
-		buttons.questions.add_theme_stylebox_override("normal",box(ALERT if feed.questions else Color("ffe6b4"),12))
-		place(buttons.questions,Rect2(16,240,368,42),15,1.)
+	var labels := ["仅显示需关注","悬停任务摘录","气泡操作 · 实验版"]
+	var keys := ["filter","summaries","questions"]
+	var values := [projects.attention_only,summaries,feed.questions and summaries]
+	buttons.questions.disabled = not summaries
+	buttons.questions.tooltip_text = Ui.text("悬停读取当前请求。提交会答题、追加消息或处理一次性授权。请勿输入敏感信息。")
+	for i in keys.size():
+		if i == 2 and (is_demo or feed.source not in ["orca","thinkrail","t3code"] or OS.get_name() not in ["macOS","Windows"]):
+			continue
+		var button: Button = buttons[keys[i]]
+		button.text = Ui.text(labels[i])
+		button.accessibility_name = button.text+" "+Ui.text("开" if values[i] else "关")
+		button.set_meta("on",values[i])
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for mode in ["normal","hover","pressed","disabled"]:
+			var style := box(Color("fffefb") if mode in ["normal","disabled"] else Color("ffebc6"),15,0)
+			style.content_margin_left = 26
+			button.add_theme_stylebox_override(mode,style)
+		place(button,Rect2(276,115+i*84,760,72),18,1.)
+		button.queue_redraw()
 	buttons.minus.text = "−"
 	buttons.reset.text = Ui.text("大小  %d%%")%roundi(overlay.logical_height/1.8)
 	buttons.plus.text = "+"
 	buttons.minus.disabled = overlay.logical_height <= 90
 	buttons.plus.disabled = overlay.logical_height >= 320
-	place(buttons.minus,Rect2(16,293,46,42),18,1.)
-	place(buttons.reset,Rect2(70,293,260,42),15,1.)
-	place(buttons.plus,Rect2(338,293,46,42),18,1.)
+	place(buttons.minus,Rect2(276,403,66,55),18,1.)
+	place(buttons.reset,Rect2(354,403,604,55),15,1.)
+	place(buttons.plus,Rect2(970,403,66,55),18,1.)
 	buttons.prev.text = Ui.text("上一页")
 	buttons.next.text = Ui.text("下一页")+(" !" if alert else "")
 	for key in ["prev","next"]:
 		buttons[key].disabled = projects.page_count == 1
-		place(buttons[key],Rect2(16 if key == "prev" else 204,350,180,41),14,1.)
+		place(buttons[key],Rect2(276 if key == "prev" else 662,502,374,51),14,1.)
 	note.text = Ui.text("%d / %d 个项目     第 %d / %d 页")%[projects.project_ids.size(),projects.groups.size(),projects.page+1,projects.page_count]
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	place(note,Rect2(16,399,368,32),14,1.)
+	place(note,Rect2(276,566,760,40),14,1.)
 
 func badge(rect: Rect2, text: String, hot: bool) -> void:
 	draw_style_box(box(ALERT if hot else PAPER,roundi(rect.size.y*.43)),rect)

@@ -116,6 +116,7 @@ func setup_label(study,args) -> void:
 		var tab = projects.settings.get_value("classroom","settings_tab",0)
 		controls.tab = tab if tab is int and tab in [0,1,2] else 0
 		controls.agent = projects.settings.get_value("classroom","agent_tab",false) == true
+		controls.expanded = projects.settings.get_value("classroom","appearance_expanded",controls.tab == 2) == true
 		controls.setup(study,label.get_theme_font("font"))
 		controls.action.connect(control_action.bind(study))
 	study.root.title = Ui.text("AI 一小")
@@ -142,6 +143,9 @@ func change_source(study, id: String, folders = null) -> void:
 	if demo or audit or not feed.catalog.any(func(item): return item.id == id):
 		return
 	feed.invalidate()
+	if editor:
+		editor.leave()
+		editor.drafts.clear()
 	if folders is Array:
 		projects.settings.set_value(id,"folders",folders)
 	var saved: bool = projects.save_preference("source",id)
@@ -187,11 +191,11 @@ func control_action(key: String,study) -> void:
 		elif key == "recheck":
 			feed.recheck()
 		return
-	if key.begins_with("source_") and not demo:
-		var index := feed.catalog.find(feed.spec())
-		var direction := 1 if key == "source_next" else -1
-		change_source(study,feed.catalog[posmod(index+direction,feed.catalog.size())].id)
-		controls.folder_index = 0
+	if key.begins_with("source/") and not demo:
+		var id := key.get_slice("/",1)
+		if feed.source != id:
+			change_source(study,id)
+			controls.folder_index = 0
 		return
 	if key.begins_with("folder_") and not demo and feed.spec().get("folders",false):
 		if key == "folder_add":
@@ -207,14 +211,17 @@ func control_action(key: String,study) -> void:
 			else:
 				controls.folder_index = (controls.folder_index+1)%list.size()
 		return
-	if key.begins_with("tab/"):
-		controls.tab = int(key.get_slice("/",1))
-		if not projects.save_preference("settings_tab",controls.tab):
-			save_warning()
-		return
-	if key.begins_with("scope/"):
-		controls.agent = key == "scope/1"
-		if not projects.save_preference("agent_tab",controls.agent):
+	if key.begins_with("tab/") or key.begins_with("scope/"):
+		var scope := key.begins_with("scope/")
+		var tab := 2 if scope else int(key.get_slice("/",1))
+		if tab == 2:
+			controls.expanded = scope or controls.tab != 2 or not controls.expanded
+		if scope:
+			controls.agent = key == "scope/1"
+		controls.tab = tab
+		projects.settings.set_value("classroom","appearance_expanded",controls.expanded)
+		projects.settings.set_value("classroom","agent_tab",controls.agent)
+		if not projects.save_preference("settings_tab",tab):
 			save_warning()
 		return
 	if key.begins_with("cut/"):
@@ -232,6 +239,8 @@ func control_action(key: String,study) -> void:
 		"language":
 			Ui.locale = "en" if Ui.locale == "zh" else "zh"
 			study.root.title = Ui.text("AI 一小")
+			if editor:
+				editor.queue_redraw()
 			projects.last_size = Vector2i.ZERO
 			if demo:
 				demo.refresh(study,self)
@@ -246,8 +255,6 @@ func control_action(key: String,study) -> void:
 				if not visible_rows.is_empty():
 					projects.selected_id = visible_rows[0].id
 				controls.open(study.overlay)
-		"portrait":
-			open_editor(study,projects.selected())
 		"project_prev","project_next","member_prev","member_next":
 			projects.navigate(key.begins_with("project"),1 if key.ends_with("next") else -1)
 		"quit":
@@ -470,7 +477,7 @@ func accept(study, incoming: Array) -> void:
 		study.overlay.invalidate()
 	rows = ordered
 	if editor and editor.visible and not rows.any(func(s): return s.id == editor.target):
-		editor.cancel()
+		editor.leave()
 	online = true
 	if projects:
 		if not replay and not audit and not projects.initialize_styles(rows):
@@ -616,34 +623,34 @@ func seat_at(study, pos: Vector2) -> int:
 func edit_portrait(study, index: int) -> void:
 	if not projects or index < 0 or index >= visible_rows.size() or not slide_targets.is_empty() or audit:
 		return
-	controls.tab = 2
-	controls.agent = true
-	open_editor(study,visible_rows[index])
+	projects.selected_id = visible_rows[index].id
+	label.clear_content()
+	control_action("scope/1",study)
+	controls.open(study.overlay)
+	controls.refresh(study.overlay,projects,online,default_blue)
+	sync_editor(study)
 
 func close_settings() -> void:
 	controls.panel.hide()
+	if editor:
+		editor.leave()
+		editor.drafts.clear()
+
+func sync_editor(study) -> void:
+	var seat: Dictionary = projects.selected() if controls.panel.visible and controls.tab == 2 and controls.agent else {}
 	if editor and editor.visible:
-		editor.cancel()
-
-func return_to_settings(study) -> void:
-	controls.state.clear()
-	controls.page.show()
-	if controls.panel.visible:
-		controls.open(study.overlay)
-		controls.refresh(study.overlay,projects,online,default_blue)
-
-func open_editor(study, seat: Dictionary) -> void:
+		if editor.target == seat.get("id",""):
+			return
+		editor.leave()
 	if seat.is_empty() or audit:
 		return
 	if not editor:
 		editor = preload("res://overlay/portrait_editor.gd").new()
-		editor.setup(study,label.get_theme_font("font"),controls.panel)
+		editor.setup(study,label.get_theme_font("font"),controls)
 		editor.saved.connect(save_portrait)
-		editor.back.connect(return_to_settings.bind(study))
-	projects.selected_id = seat.id
-	label.clear_content()
+		editor.closed.connect(close_settings)
 	var blue: bool = projects.appearance(seat,default_blue)[1]
-	editor.open(study,seat,Portrait.read(projects.settings,seat.id,blue),blue,controls)
+	editor.open(seat.id,Portrait.read(projects.settings,seat.id,blue),blue)
 
 func save_portrait(id: String, look: Dictionary) -> void:
 	if not rows.any(func(seat): return seat.id == id):
@@ -789,6 +796,7 @@ func tick(study, dt: float) -> void:
 		projects.layout(study,online)
 		animate_slide(study,dt)
 		controls.refresh(study.overlay,projects,online,default_blue)
+		sync_editor(study)
 	var pointer: Vector2 = study.overlay.local_pointer()
 	var hovered := seat_at(study,pointer)
 	var filtered_empty: bool = projects != null and projects.attention_only and visible_rows.is_empty() and online

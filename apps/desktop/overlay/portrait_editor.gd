@@ -3,10 +3,10 @@ extends Control
 const Ui := preload("res://classroom/language.gd")
 
 signal saved(id: String, look: Dictionary)
+signal closed
 const Portrait := preload("res://render/portrait.gd")
 const Preview := preload("res://overlay/portrait_preview.gd")
 const CANVAS := Vector2i(896,624)
-const PAPER := Color("fff9ed")
 const INK := Color("4e3026")
 const MUTED := Color("886652")
 const RIM := Color("e6d4bb")
@@ -35,7 +35,8 @@ var font: Font
 var main := Preview.new()
 var grid := Preview.new()
 var target := ""
-var title := ""
+var drafts := {}
+var original := {}
 var warm := false
 var look := {}
 var tab := 0
@@ -47,46 +48,45 @@ var variants := []
 var undo_stack := []
 var redo_stack := []
 
-signal back
-
-func setup(study, face: Font, window: Window) -> void:
+func setup(study, face: Font, controls) -> void:
 	font = face
-	panel = window
-	panel.add_child(self)
+	panel = controls.panel
+	controls.page.add_child(self)
+	controls.page.move_child(self,0)
+	add_to_group("member_editor")
 	hide()
 	size = CANVAS
-	var drag := preload("res://overlay/desktop_popup.gd").add_title_bar(panel,self)
-	drag.position = Vector2(130,0)
-	drag.size = Vector2(510,76)
+	position = Vector2(controls.SIDE,66)
 	add_child(main)
 	add_child(grid)
 	main.setup(study,false)
 	grid.setup(study,true)
 
-func open(study, seat: Dictionary, value: Dictionary, skin: bool, controls) -> void:
-	target = seat.id
-	title = str(seat.projectName)+"  /  "+str(seat.get("conversation",seat.agent))+"  ·  "+str(seat.workspace)
-	undo_stack.clear()
-	redo_stack.clear()
-	look = value.duplicate()
+func open(id: String, value: Dictionary, skin: bool) -> void:
+	target = id
+	original = value.duplicate()
+	var draft: Dictionary = drafts.get(id,{})
+	look = draft.get("look",value).duplicate()
+	undo_stack = draft.get("undo",[])
+	redo_stack = draft.get("redo",[])
 	hair_page = look.hair / 6
 	warm = skin
 	yaw = 0.
 	tab = 0
 	accessory = 0
 	hover = ""
-	var area: Rect2i = study.overlay.last_area
-	var scale_factor := minf(study.overlay.panel_scale(1.4),minf((area.size.x-20.)/CANVAS.x,(area.size.y-20.)/CANVAS.y))
-	controls.page.hide()
 	show()
-	controls.show_page(CANVAS,Vector2i((Vector2(CANVAS)*scale_factor).round()),study.root)
 	refresh()
 
-func cancel() -> void:
+func leave() -> void:
+	if not target.is_empty() and look != original:
+		drafts[target] = {"look":look,"undo":undo_stack,"redo":redo_stack}
+	else:
+		drafts.erase(target)
 	target = ""
 	dragging = false
+	hits.clear()
 	hide()
-	back.emit()
 
 func refresh() -> void:
 	main.display([look],warm,yaw)
@@ -106,7 +106,7 @@ func refresh() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if visible and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			cancel()
+			closed.emit()
 		elif event.ctrl_pressed and event.keycode == KEY_Z:
 			select("redo" if event.shift_pressed else "undo")
 		elif event.ctrl_pressed and event.keycode == KEY_Y:
@@ -150,16 +150,14 @@ func select(key: String) -> void:
 			hair_page = look.hair / 6
 			refresh()
 			return
-		"dismiss":
-			cancel()
-			panel.hide()
-			return
 		"cancel":
-			cancel()
-			return
+			look = original.duplicate()
+			drafts.erase(target)
 		"save":
 			saved.emit(target,look.duplicate())
-			cancel()
+			original = look.duplicate()
+			drafts.erase(target)
+			queue_redraw()
 			return
 		"reset":
 			look = Portrait.defaults(warm)
@@ -338,19 +336,14 @@ func _draw() -> void:
 	if look.is_empty():
 		return
 	hits.clear()
-	box(Rect2(Vector2.ZERO,CANVAS),PAPER,26,Color("b98d60"),2)
-	button("cancel","‹  设置",Rect2(26,20,95,40),false,18)
-	text_at("学生造型",Rect2(138,15,150,51),24,INK,HORIZONTAL_ALIGNMENT_LEFT)
-	text_at(title,Rect2(293,20,335,43),17,MUTED,HORIZONTAL_ALIGNMENT_LEFT,false)
 	for i in 2:
 		var key: String = ["undo","redo"][i]
 		var caption: String = ["撤销","重做"][i]
-		var rect := Rect2(645+84*i,20,76,40)
+		var rect := Rect2(702+90*i,20,76,40)
 		if (undo_stack if i == 0 else redo_stack).is_empty():
 			text_at(caption,rect,16,Color("b39e86"))
 		else:
 			button(key,caption,rect,false,16)
-	button("dismiss","×",Rect2(828,20,40,40),false,24)
 	box(Rect2(26,82,334,448),MINT,24)
 	for i in 13:
 		var c := Vector2(50+(i*79)%289,107+(i*47)%384)
@@ -382,5 +375,8 @@ func _draw() -> void:
 	draw_line(Vector2(28,549),Vector2(868,549),RIM,1.)
 	button("random","随机造型",Rect2(28,565,145,41))
 	button("reset","恢复默认",Rect2(185,565,145,41))
-	text_at("只修改这位同学",Rect2(510,567,180,38),15,MUTED)
-	button("save","保存造型",Rect2(702,563,166,44),true,18)
+	if look != original:
+		button("cancel","放弃修改",Rect2(554,565,134,41))
+		button("save","保存造型",Rect2(702,563,166,44),true,18)
+	else:
+		text_at("已保存",Rect2(702,563,166,44),17,FOREST)
