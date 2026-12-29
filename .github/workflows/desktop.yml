@@ -49,11 +49,23 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.13.0'
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        if: runner.os == 'macOS'
+        with:
+          dotnet-version: '10.0.x'
       - name: Install pinned update packager
         run: dotnet tool install --tool-path .tools/velopack vpk --version 1.2.161
       - name: Add vpk to PATH
         shell: bash
-        run: echo "$GITHUB_WORKSPACE/.tools/velopack" >> "$GITHUB_PATH"
+        run: |
+          echo "$GITHUB_WORKSPACE/.tools/velopack" >> "$GITHUB_PATH"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            root="$(dirname "$(realpath "$(command -v dotnet)")")"
+            echo "DOTNET_ROOT=$root" >> "$GITHUB_ENV"
+            echo "DOTNET_ROOT_ARM64=$root" >> "$GITHUB_ENV"
+          fi
+      - name: Verify update packager runtime
+        run: vpk pack --help
       - name: Test session plugins without connecting to a real session
         run: node --test apps/desktop/tests/updates.test.cjs apps/desktop/tests/actions.test.cjs apps/desktop/tests/questions.test.cjs apps/desktop/tests/sources.test.cjs apps/desktop/tests/orca_bridge.test.cjs experiments/orca_live/test.cjs
       - name: Install model build tools
