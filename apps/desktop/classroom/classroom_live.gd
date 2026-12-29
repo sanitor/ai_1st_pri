@@ -113,6 +113,8 @@ func setup_label(study,args) -> void:
 		label.action.connect(local_action.bind(study))
 		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",false) == true
 		controls.feed = feed
+		if not replay and not demo and not audit and not args.has("--orca-integration"):
+			controls.updates.setup(projects,feed.node_path)
 		var tab = projects.settings.get_value("classroom","settings_tab",0)
 		controls.tab = tab if tab is int and tab in [0,1,2] else 0
 		controls.agent = projects.settings.get_value("classroom","agent_tab",false) == true
@@ -184,6 +186,10 @@ func folder_chosen(ok: bool, paths: PackedStringArray, _filter: int, study, epoc
 
 func control_action(key: String,study) -> void:
 	if audit or close_from > 0.:
+		return
+	if key.begins_with("update_"):
+		if not controls.updates.control(key,projects):
+			save_warning()
 		return
 	if not demo and key in ["location","download","recheck"]:
 		if key == "location" and not feed.location().is_empty():
@@ -323,6 +329,8 @@ func remember_frame(study) -> void:
 	presented_ids = visible_rows.map(func(s): return s.id)
 
 func shutdown() -> void:
+	if is_instance_valid(controls):
+		controls.updates.shutdown()
 	feed.shutdown()
 
 func cell_at(index: int) -> Vector2i:
@@ -796,6 +804,9 @@ func tick(study, dt: float) -> void:
 		poll(study,now)
 	var poll_time := Time.get_ticks_msec()-now
 	if projects:
+		if controls.updates.tick(projects,now):
+			study.quit()
+			return
 		projects.layout(study,online)
 		animate_slide(study,dt)
 		controls.refresh(study.overlay,projects,online,default_blue)

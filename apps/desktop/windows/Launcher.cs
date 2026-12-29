@@ -58,6 +58,8 @@ static class Launcher {
 
     [STAThread]
     static int Main(string[] args) {
+        // Velopack lifecycle hooks must exit before probing the GPU or starting Godot.
+        if (args.Length > 0 && args[0].StartsWith("--veloapp-", StringComparison.Ordinal)) return 0;
         bool check = args.Length == 1 && args[0] == "--check";
         try {
             string node = Path.Combine(Home,"node.exe");

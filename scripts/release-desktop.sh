@@ -1,5 +1,5 @@
 #!/bin/bash
-# Called only on a version tag after both desktop packages pass their checks.
+# Called only on a version tag after all desktop packages pass their checks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tag=${1:?version tag required}
@@ -25,6 +25,14 @@ tar -tzf "$linux" | grep -Fx 'AI-First-Pri/AI First Pri' >/dev/null
 [[ "v$(tar -xOzf "$linux" 'AI-First-Pri/VERSION' | tr -d '\r\n')" == "$tag" ]]
 assets=("$desktop" "$desktop.sha256" "$mac" "$mac.sha256" "$linux" "$linux.sha256")
 
+if [[ -f ../apps/desktop/updates/public.pem ]]; then
+  test -s ../update-assets.txt
+  mapfile -t updates < ../update-assets.txt
+  assets+=("${updates[@]}")
+else
+  echo "::warning::No update trust key configured. Only the existing manual downloads will be published."
+fi
+count=${#assets[@]}
 marker="<!-- ai-first-pri:$sha -->"
 if [[ -z "$draft" ]]; then
   [[ "${PUBLISH_BETA:-false}" != true ]]
@@ -48,12 +56,12 @@ else
 fi
 for attempt in 1 2 3 4; do
   snapshot=$(gh api "$release")
-  if jq -e '(.assets | length)==6 and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then
+  if jq -e --argjson count "$count" '(.assets | length)==$count and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then
     break
   fi
   sleep "$attempt"
 done
-jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==6' <<< "$snapshot" >/dev/null
+jq -e --argjson count "$count" --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==$count' <<< "$snapshot" >/dev/null
 for asset in "${assets[@]}"; do
   digest=$(sha256sum "$asset" | cut -d' ' -f1)
   jq -e --arg name "$asset" --arg hash "sha256:$digest" \

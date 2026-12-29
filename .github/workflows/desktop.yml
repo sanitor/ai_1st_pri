@@ -49,8 +49,13 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.13.0'
+      - name: Install pinned update packager
+        run: dotnet tool install --tool-path .tools/velopack vpk --version 1.2.161
+      - name: Add vpk to PATH
+        shell: bash
+        run: echo "$GITHUB_WORKSPACE/.tools/velopack" >> "$GITHUB_PATH"
       - name: Test session plugins without connecting to a real session
-        run: node --test apps/desktop/tests/actions.test.cjs apps/desktop/tests/questions.test.cjs apps/desktop/tests/sources.test.cjs apps/desktop/tests/orca_bridge.test.cjs experiments/orca_live/test.cjs
+        run: node --test apps/desktop/tests/updates.test.cjs apps/desktop/tests/actions.test.cjs apps/desktop/tests/questions.test.cjs apps/desktop/tests/sources.test.cjs apps/desktop/tests/orca_bridge.test.cjs experiments/orca_live/test.cjs
       - name: Install model build tools
         run: "python -m pip install --only-binary=:all: -r apps/desktop/requirements.txt"
       - run: npm ci --ignore-scripts
@@ -68,7 +73,8 @@ jobs:
           python scripts/package-3d-macos.py
           tag=""
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
-          bash scripts/package-3d-dmg.sh "$tag"
+          python scripts/package-updates.py
+          DMG_SOURCE=dist/update-app bash scripts/package-3d-dmg.sh "$tag"
           cat dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
       - name: Run desktop unit tests, bake models, test animation and check the extracted package
         if: runner.os == 'Windows'
@@ -77,13 +83,15 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $options += @('--tag', $env:GITHUB_REF_NAME) }
           python scripts/package-3d.py @options
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/package-updates.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-Content dist/*.sha256 >> $env:GITHUB_STEP_SUMMARY
       - name: Test and package the Ubuntu Linux x64 tarball
         if: runner.os == 'Linux'
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers libvulkan1 fontconfig fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends xvfb squashfs-tools librsvg2-bin mesa-vulkan-drivers libvulkan1 fontconfig fonts-noto-cjk
           curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
           echo "02ec53d1cc7dbb9cc6355393c61b9ab43d1244751a124f10248a4802830788cd  $RUNNER_TEMP/editor.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP/editor"
@@ -92,12 +100,20 @@ jobs:
           options=(--rebuild)
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then options+=(--tag "$GITHUB_REF_NAME"); fi
           python scripts/package-3d-linux.py "${options[@]}"
+          python scripts/package-updates.py
           (cd apps/desktop && xvfb-run -a -s "-screen 0 1920x1080x24" python verify_classroom.py)
           cat dist/*.sha256 >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ai-first-pri-${{ matrix.platform }}
           path: dist/AI-First-Pri-*.${{ matrix.extension }}*
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ai-first-pri-updates-${{ matrix.platform }}
+          path: dist/updates/*
           if-no-files-found: error
           retention-days: 7
 
@@ -126,6 +142,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "$GITHUB_REF_NAME" --dir dist
+      - name: Sign draft feeds or verify previously signed feeds
+        if: hashFiles('apps/desktop/updates/public.pem') != ''
+        working-directory: dist
+        env:
+          PUBLISH_BETA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_beta }}
+          UPDATE_SIGNING_KEY: ${{ !inputs.publish_beta && secrets.UPDATE_SIGNING_KEY || '' }}
+        run: node ../scripts/update-release.cjs > ../update-assets.txt
       - name: Verify Windows, macOS and Linux artifacts and prepare the Beta
         env:
           PUBLISH_BETA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_beta }}

@@ -12,6 +12,10 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"重试":"Retry","软件更新":"Software updates","自动检查":"Auto-check","自动下载":"Auto-download","检查更新":"Check for updates",
+	"正在检查更新":"Checking…","发现新版本":"Available","已是最新版本":"Up to date","正在下载":"Downloading",
+	"已就绪":"Ready","正在安装":"Installing…","更新失败":"Update failed","前往下载":"Get update",
+	"下载更新":"Download","重启更新":"Restart & update","更新内容":"Release notes","更新频道":"Update channel",
 	"学院毛衣":"V-neck knit","连帽衫":"Hoodie","运动套装":"Track set","水手套装":"Sailor set",
 	"直筒裤":"Straight leg","短裤长袜":"Shorts & socks","卷边牛仔裤":"Cuffed jeans","运动裤":"Track pants","格纹裤":"Plaid pants",
 	"系带鞋":"Lace-ups","运动鞋":"Sneakers","搭扣鞋":"Buckle shoes","短靴":"Ankle boots",

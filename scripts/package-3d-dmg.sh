@@ -15,7 +15,7 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$tmp/source"
-ditto "dist/AI First Pri.app" "$tmp/source/AI First Pri.app"
+ditto "${DMG_SOURCE:-dist}/AI First Pri.app" "$tmp/source/AI First Pri.app"
 ln -s /Applications "$tmp/source/Applications"
 hdiutil create -volname "AI First Pri $tag" -srcfolder "$tmp/source" -format UDZO -fs HFS+ "$tmp/$name"
 hdiutil verify "$tmp/$name"
@@ -24,6 +24,7 @@ app="$tmp/mount/AI First Pri.app"
 codesign --verify --deep --strict "$app"
 [[ "v$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$tag" ]]
 for binary in "$app/Contents/MacOS/"*; do
+  [[ -L "$binary" ]] && continue
   lipo "$binary" -verify_arch arm64
 done
 # Exercise the installation path and keep crash diagnostics in the CI log.

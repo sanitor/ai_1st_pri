@@ -37,7 +37,7 @@ flowchart LR
 | 启动与系统集成 | Windows 用 C# 启动器和窗口助手，macOS 用 Objective-C 启动器与 Swift 助手，Linux 用 POSIX Shell 启动器、纯 Node 系统集成（`sources/linux.cjs`）和可选 GNOME Shell 扩展。三端共用 Godot 场景和插件协议 |
 | 数据接入 | 随包 Node.js 24 运行 CommonJS 插件。按来源使用子进程、回环 WebSocket 或内置 SQLite |
 | 离线构建 | Python、NumPy、Embreex 生成几何与遮蔽数据。Node.js 和 meshoptimizer 生成不同精度的模型。预览动画使用 img2webp |
-| 测试与交付 | Node 内置测试框架、Godot 无界面检查及真实窗口回放。GitHub Actions 分别构建 Windows ZIP 和 macOS DMG |
+| 测试与交付 | Node 内置测试框架、Godot 无界面检查及真实窗口回放。GitHub Actions 构建 Windows、macOS、Linux 发行包及 Velopack 更新产物 |
 
 ## 从启动到第一帧
 
@@ -112,6 +112,10 @@ sequenceDiagram
 - ThinkRail 在核验本机端口后按对话框 ID、工具调用 ID 或成功结果 ID 复核，提交后检查请求退出或跟进回执。
 - T3 Code 为悬停的已完成线程调用 `thread show`，核对最近一轮与待答数量。跟进文本经标准输入交给 `thread send`。检查与发送之间若出现新题，CLI 仍可能把消息当成答案。
 - 本地 Codex 始终以只读方式读取索引，不写入会话。
+
+## 软件更新
+
+[更新管理器](../apps/desktop/classroom/updates.gd) 负责调度与界面状态，独立工作进程获取 GitHub 公开发布列表、验证签名并下载。只有用户主动选择重启更新时，才将已核验的包交给 Velopack。此链路与会话桥接隔离，当前复用 Node.js 可执行文件。协议、网络行为、缓存、密钥和平台边界见 [M9 自动更新](desktop-updates.md)。
 
 ## 状态保存与隐私
 

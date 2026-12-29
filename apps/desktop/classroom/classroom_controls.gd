@@ -10,6 +10,8 @@ const EDGE := Color("aa612c")
 const PAPER := Color("fff4d8")
 const ALERT := Color("ffb454")
 var font: Font
+var updates := preload("res://classroom/updates.gd").new()
+var update_label: Label
 var gear := Rect2()
 var exit_button := Rect2()
 var page := Panel.new()
@@ -112,6 +114,7 @@ func setup(study, face: Font) -> void:
 		item.clip_text = true
 	heading = caption("教室设置")
 	note = caption("")
+	update_label = caption("")
 	project_caption = caption("")
 	member_caption = caption("")
 	for label in [project_caption,member_caption]:
@@ -120,7 +123,7 @@ func setup(study, face: Font) -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_bar = DesktopPopup.add_title_bar(panel,page)
 	title_bar.size = Vector2(SIZE.x-76,65)
-	var keys := ["tab/0","tab/1","tab/2","scope/0","scope/1","turn/left","turn/front","turn/right","location","download","recheck","folder_add","folder_next","folder_remove","language","close","filter","summaries","questions","minus","reset","plus","prev","next",
+	var keys := ["update_check","update_download","update_channel","update_notes","update_now","tab/0","tab/1","tab/2","scope/0","scope/1","turn/left","turn/front","turn/right","location","download","recheck","folder_add","folder_next","folder_remove","language","close","filter","summaries","questions","minus","reset","plus","prev","next",
 		"project_prev","project_next","member_prev","member_next"]
 	for spec in feed.catalog:
 		keys.append("source/"+spec.id)
@@ -148,7 +151,7 @@ func setup(study, face: Font) -> void:
 		buttons[key] = button
 		if key.begins_with("piece/") or key.begins_with("cut/"):
 			button.draw.connect(draw_piece.bind(button,int(key.split("/")[-1])))
-		if key in ["filter","summaries","questions"]:
+		if key in ["filter","summaries","questions","update_check","update_download"]:
 			button.draw.connect(draw_switch.bind(button))
 		if key.begins_with("tab/") or key.begins_with("scope/"):
 			button.draw.connect(draw_icon.bind(button,key))
@@ -450,7 +453,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	var colors: Array = projects.outfit(seat.projectId,default_blue) if not agent and not seat.is_empty() else []
 	var cuts: Array = projects.cuts(seat.projectId,default_blue) if not colors.is_empty() else []
 	var face := Portrait.read(projects.settings,seat.id,projects.appearance(seat,default_blue)[1]) if not colors.is_empty() else {}
-	var snapshot := [tab,agent,expanded,garment_tab,cuts,face,seat.get("conversation",""),online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
+	var snapshot := [updates.revision,tab,agent,expanded,garment_tab,cuts,face,seat.get("conversation",""),online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
 		projects.groups[seat.projectId].map(func(s): return s.id) if not seat.is_empty() else [],root.size,root.position,overlay.last_area,overlay.last_dpi,overlay.logical_height,
 		projects.page,projects.page_count,projects.attention_only,summaries,feed.questions,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
 	if state == snapshot:
@@ -495,6 +498,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 		layout_options(projects,seat,colors,cuts,face)
 
 func layout_app(projects,overlay) -> void:
+	var compact := updates.available
 	var labels := ["仅显示需关注","悬停任务摘录","气泡操作 · 实验版"]
 	var keys := ["filter","summaries","questions"]
 	var values := [projects.attention_only,summaries,feed.questions and summaries]
@@ -512,24 +516,54 @@ func layout_app(projects,overlay) -> void:
 			var style := box(Color("fffefb") if mode in ["normal","disabled"] else Color("ffebc6"),15,0)
 			style.content_margin_left = 26
 			button.add_theme_stylebox_override(mode,style)
-		place(button,Rect2(276,115+i*84,760,72),18,1.)
+		place(button,Rect2(276,(84+i*62 if compact else 115+i*84),760,54 if compact else 72),18,1.)
 		button.queue_redraw()
 	buttons.minus.text = "−"
 	buttons.reset.text = Ui.text("大小  %d%%")%roundi(overlay.logical_height/1.8)
 	buttons.plus.text = "+"
 	buttons.minus.disabled = overlay.logical_height <= 90
 	buttons.plus.disabled = overlay.logical_height >= 320
-	place(buttons.minus,Rect2(276,403,66,55),18,1.)
-	place(buttons.reset,Rect2(354,403,604,55),15,1.)
-	place(buttons.plus,Rect2(970,403,66,55),18,1.)
+	place(buttons.minus,Rect2(276,282 if compact else 403,66,55),18,1.)
+	place(buttons.reset,Rect2(354,282 if compact else 403,604,55),15,1.)
+	place(buttons.plus,Rect2(970,282 if compact else 403,66,55),18,1.)
 	buttons.prev.text = Ui.text("上一页")
 	buttons.next.text = Ui.text("下一页")+(" !" if alert else "")
 	for key in ["prev","next"]:
 		buttons[key].disabled = projects.page_count == 1
-		place(buttons[key],Rect2(276 if key == "prev" else 662,502,374,51),14,1.)
+		place(buttons[key],Rect2(276 if key == "prev" else 662,350 if compact else 502,374,51),14,1.)
 	note.text = Ui.text("%d / %d 个项目     第 %d / %d 页")%[projects.project_ids.size(),projects.groups.size(),projects.page+1,projects.page_count]
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	place(note,Rect2(276,566,760,40),14,1.)
+	place(note,Rect2(276,402 if compact else 566,760,40),14,1.)
+
+	if compact:
+		layout_updates()
+
+func layout_updates() -> void:
+	var busy := not updates.process.is_empty()
+	update_label.text = updates.status()
+	update_label.clip_text = true
+	update_label.add_theme_color_override("font_color",ACCENT if updates.state == "ready" else INK)
+	place(update_label,Rect2(276,466,402,50),17,1.)
+	buttons.update_notes.text = Ui.text("更新内容")
+	buttons.update_now.text = updates.action()
+	buttons.update_now.disabled = busy
+	place(buttons.update_notes,Rect2(682,466,150,50),15,1.)
+	place(buttons.update_now,Rect2(844,466,192,50),16,1.)
+	buttons.update_channel.text = Ui.text("更新频道")+"  "+updates.channel.capitalize()+"  ↻"
+	buttons.update_channel.disabled = busy
+	place(buttons.update_channel,Rect2(799,538,237,58),16,1.)
+	for i in 2:
+		var button: Button = buttons[["update_check","update_download"][i]]
+		button.text = Ui.text(["自动检查","自动下载"][i])
+		button.disabled = busy
+		button.set_meta("on",[updates.auto_check,updates.auto_download][i])
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for mode in ["normal","hover","pressed","disabled"]:
+			var style := box(Color("fffefb") if mode in ["normal","disabled"] else Color("ffebc6"),15,0)
+			style.content_margin_left = 20
+			button.add_theme_stylebox_override(mode,style)
+		place(button,Rect2(276+i*261,538,249,58),16,1.)
+		button.queue_redraw()
 
 func badge(rect: Rect2, text: String, hot: bool) -> void:
 	draw_style_box(box(ALERT if hot else PAPER,roundi(rect.size.y*.43)),rect)
@@ -550,6 +584,10 @@ func _draw() -> void:
 		var v := Vector2.from_angle(n*TAU/8.)*radius
 		draw_line(center+v*.43,center+v*.68,INK,2.25*unit,true)
 	draw_circle(center,radius*.42,INK,false,2.*unit,true)
+	if updates.state in ["available","ready","manual"]:
+		var dot := center+Vector2(.68,-.68)*radius
+		draw_circle(dot,radius*.39,PAPER)
+		draw_circle(dot,radius*.29,ACCENT)
 	var cross := exit_button.get_center()
 	draw_circle(cross,radius,Color("ffddc4"),true,-1,true)
 	draw_circle(cross,radius,EDGE,false,1.2*unit,true)

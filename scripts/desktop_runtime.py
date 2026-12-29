@@ -8,6 +8,11 @@ APP = Path(__file__).resolve().parents[1] / "apps/desktop"
 
 def copy_runtime(runtime):
     runtime.mkdir(parents=True)
+    shutil.copy2(APP.parents[1] / "VERSION", runtime)
+    (runtime / "updates").mkdir()
+    for name in ("client.cjs", "public.pem", "LICENSE-Velopack.txt"):
+        if (APP / "updates" / name).exists():
+            shutil.copy2(APP / "updates" / name, runtime / "updates")
     for folder in ("classroom", "overlay", "render"):
         (runtime / folder).mkdir()
         for src in (APP / folder).iterdir():

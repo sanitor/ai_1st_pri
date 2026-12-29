@@ -434,7 +434,22 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	motion.position = controls.buttons.close.get_rect().get_center()
 	controls.panel.push_input(motion,true)
 	assert(controls.panel.gui_get_hovered_control() == controls.buttons.close)
+	# Simulate a staged release without starting a network worker in replay.
+	controls.updates.current = "0.7.0"
+	controls.updates.state = "ready"
+	controls.updates.version = "0.8.0"
+	controls.updates.available = true
 	await visit(study,live,args,"tab/1","app")
+	assert(controls.buttons.update_now.visible and controls.buttons.update_now.text == "重启更新")
+	controls.buttons.update_download.pressed.emit()
+	assert(not controls.updates.auto_download)
+	controls.buttons.update_check.pressed.emit()
+	controls.buttons.update_channel.pressed.emit()
+	assert(controls.updates.channel == "stable" and controls.updates.version.is_empty())
+	assert(not projects.settings.get_value("classroom","update_check"))
+	controls.updates.available = false
+	controls.updates.revision += 1
+	await render(study,live,3)
 	assert(controls.buttons.filter.visible and not controls.buttons.project_next.visible)
 	var moved := centered+Vector2i(30,18)
 	controls.panel.position = moved
