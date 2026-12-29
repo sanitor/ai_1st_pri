@@ -535,7 +535,9 @@ func layout_app(projects,overlay) -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	place(note,Rect2(276,402 if compact else 566,760,40),14,1.)
 
-	if compact:
+	if updates.store:
+		note.text += "     ·     v"+updates.current+"     "+Ui.text("由 Microsoft Store 更新")
+	elif compact:
 		layout_updates()
 
 func layout_updates() -> void:

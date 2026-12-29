@@ -87,14 +87,18 @@ def brand_runtime(exe, icon):
         raise ctypes.WinError(ctypes.get_last_error())
 
 
-def stage(folder, template, node_zip, version, editor):
+def stage(folder, template, node_zip, version, editor, store=False):
     runtime = folder / "runtime"
     from desktop_runtime import copy_runtime, notices_for
     copy_runtime(runtime)
     shutil.copy2(APP / "windows/gpu_probe.gd", runtime / "gpu_probe.gd")
     build_reveal(runtime / ".godot")
     icon = folder.parent / "classroom.ico"
-    run([editor, "--headless", "--quit-after", "12", "-s", "tests/build_icon.gd", "--", icon],
+    assets = folder / "Assets"
+    if store:
+        assets.mkdir()
+    run([editor, "--headless", "--quit-after", "12", "-s", "tests/build_icon.gd", "--", icon,
+         *([assets] if store else [])],
         APP, ("PASS Windows icon",))
     shutil.copy2(template, runtime / "godot.exe")
     brand_runtime(runtime / "godot.exe", icon)
@@ -104,7 +108,8 @@ def stage(folder, template, node_zip, version, editor):
     shutil.copy2(ROOT / "LICENSE", folder / "LICENSE.txt")
     (folder / "README.txt").write_text(
         (APP / "WINDOWS.txt").read_text(encoding="utf8").replace("@VERSION@", version), encoding="utf-8-sig")
-    shutil.copy2(ROOT / "VERSION", folder / "VERSION")
+    for location in (folder, runtime):
+        (location / "VERSION").write_bytes((version + "\n").encode("ascii"))
     notices_for(runtime, runtime / "godot.exe", run)
     csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     metadata = folder / "version.cs"
@@ -119,12 +124,17 @@ def stage(folder, template, node_zip, version, editor):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tag")
+    channel = parser.add_mutually_exclusive_group()
+    channel.add_argument("--tag")
+    channel.add_argument("--store", action="store_true", help="Build Microsoft Store MSIX only")
     parser.add_argument("--rebuild", action="store_true", help="regenerate both LODs from source")
     args = parser.parse_args()
     if sys.platform != "win32":
         sys.exit("Windows x64 required")
     version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    if args.store:
+        import windows_store
+        version = windows_store.version()
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         sys.exit("VERSION must contain MAJOR.MINOR.PATCH")
     if args.tag and args.tag != "v" + version:
@@ -146,7 +156,11 @@ def main():
     name = f"AI-First-Pri-v{version}-Windows-x64.zip"
     with tempfile.TemporaryDirectory(prefix="AI First Pri ", dir=DIST) as work:
         folder = Path(work) / "stage"
-        stage(folder, template, node_zip, version, editor)
+        stage(folder, template, node_zip, version, editor, args.store)
+        if args.store:
+            windows_store.prepare(folder)
+            windows_store.pack(folder, DIST, run)
+            return
         archive = Path(work) / name
         with ZipFile(archive, "w", ZIP_DEFLATED) as z:
             for path in sorted(folder.rglob("*")):

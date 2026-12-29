@@ -30,5 +30,16 @@ func _initialize() -> void:
 	for data in frames:
 		icon.store_buffer(data)
 	icon.close()
+	if OS.get_cmdline_user_args().size() > 1:
+		var assets := OS.get_cmdline_user_args()[1]
+		for size in [44,50,150]:
+			var name := "StoreLogo" if size == 50 else "Square%dx%dLogo"%[size,size]
+			for scale in [1,2,4]:
+				var frame := image.duplicate() as Image
+				frame.resize(size*scale,size*scale,Image.INTERPOLATE_LANCZOS)
+				var suffix := "" if scale == 1 else ".scale-%d"%(scale*100)
+				if frame.save_png(assets.path_join(name+suffix+".png")) != OK:
+					quit(1)
+					return
 	print("PASS Windows icon")
 	quit()

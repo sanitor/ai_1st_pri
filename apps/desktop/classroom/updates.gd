@@ -12,6 +12,7 @@ var version := ""
 var percent := 0
 var executable := ""
 var available := false
+var store := false
 var revision := 0
 var process := {}
 var response := ""
@@ -27,6 +28,9 @@ func setup(projects, worker: String) -> void:
 	if not FileAccess.file_exists("res://VERSION"):
 		return
 	current = FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	store = FileAccess.file_exists("res://microsoft-store")
+	if store:
+		return
 	executable = worker
 	available = FileAccess.file_exists(executable) and FileAccess.file_exists(WORKER)
 	restore(projects)
