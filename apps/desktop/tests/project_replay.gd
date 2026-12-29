@@ -364,6 +364,25 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	await visit(study,live,args,"tab/2","project")
 	assert(controls.buttons["cut/0"].visible and controls.buttons["scope/1"].visible)
 	var selected: Dictionary = projects.selected()
+	for view in ["side","back","angle"]:
+		controls.mannequin.turn({"side":-PI*.5,"back":PI,"angle":-.73}[view]-.55)
+		await visit(study,live,args,"turn/right",view)
+	await visit(study,live,args,"turn/front","front")
+	await visit(study,live,args,"garment/1","pants")
+	await visit(study,live,args,"piece/1/1","shorts")
+	await visit(study,live,args,"garment/2","shoes")
+	await visit(study,live,args,"piece/2/3","boots")
+	controls.buttons["garment/0"].pressed.emit()
+	await render(study,live,3)
+	for i in range(2,6):
+		await visit(study,live,args,"cut/"+str(i),"style-"+str(i))
+	await visit(study,live,args,"garment/1","locked")
+	assert(controls.buttons["piece/1/0"].disabled and controls.buttons["piece/1/4"].disabled)
+	assert(controls.buttons["uniform/1/1"].disabled and projects.cuts(selected.projectId,true) == [5,4,3])
+	controls.buttons["garment/0"].pressed.emit()
+	await render(study,live,2)
+	await visit(study,live,args,"cut/0","restored")
+	assert(projects.cuts(selected.projectId,true) == [0,1,3])
 	controls.buttons.project_next.pressed.emit()
 	await render(study,live,2)
 	assert(projects.selected().projectId != selected.projectId)
@@ -498,6 +517,17 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 		var student: Dictionary = study.classmates[i][0]
 		assert(student.shirt.material_override.get_shader_parameter("shirt_color").is_equal_approx(live.Portrait.ink("c15c45")))
 		assert(student.body.material_override.get_shader_parameter("shoe_color").is_equal_approx(live.Portrait.ink("e9cf9c")))
+	for top in [4,5]:
+		assert(projects.set_cut("p1",0,top,true))
+		await render(study,live,3)
+		for i in 5:
+			var body: MeshInstance3D = study.classmates[i][0].body
+			var cut: Vector3i = body.material_override.get_shader_parameter("uniform_cut")
+			assert(cut.x == top and cut.y == top-1 and body.get_node("NeckTrim").visible)
+		if args.has("--settings-save"):
+			var directory := args[args.find("--settings-save")+1].get_base_dir()
+			assert(study.root.get_texture().get_image().save_png(directory.path_join("class-%d.png"%top)) == OK)
+	assert(projects.set_cut("p1",0,1,true))
 	var quiet := seats.duplicate(true)
 	for seat in quiet:
 		seat.attention = false

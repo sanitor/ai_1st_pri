@@ -114,7 +114,7 @@ Choose from **[18 hairstyles](docs/screenshots/classroom/portrait-hair.png) and 
 
 ![Changing Kite's shirt, trousers and shoes updates its three students together. Atlas and Bloom keep their colors.](docs/screenshots/uniform.webp)
 
-Watch the three **Kite** students change together while **Atlas** and **Bloom** keep their colors. In **Appearance → Project**, choose a folded collar or bow collar independently of the shirt, pants and shoe colors. New students inherit the uniform and get an individual look. The app remembers those choices locally.
+Watch the three **Kite** students change together while **Atlas** and **Bloom** keep their colors. In [**Appearance → Project**](docs/screenshots/classroom/settings-project.png), drag to rotate the 3D preview and mix styles and colors for tops, pants and shoes. [Track and sailor sets](docs/screenshots/classroom/settings-locked.png) pick matching pants automatically. You can still choose the shoes. New students inherit the uniform and get an individual look. The app remembers those choices locally.
 
 ## Development
 

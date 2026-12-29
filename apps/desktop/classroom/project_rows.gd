@@ -79,11 +79,11 @@ func resize(capacity: int, work_width: int, desk_width: int) -> void:
 	rebuild()
 
 # Original project booleans still select the two initial outfits.
-const PALETTES := [["9c8b29","4490c6","c15c45","354e83","459680","e4aa40","9974aa"],
-	["955c36","5582aa","344264","687949"],["714429","e9cf9c"]]
+const Uniform := preload("res://render/uniform.gd")
+const PALETTES := Uniform.PALETTES
 const PARTS := ["上衣","裤子","鞋子"]
 const CHOICES := [["橄榄绿","浅蓝","砖红","海军蓝","松绿","姜黄","丁香紫"],
-	["卡其","牛仔蓝","藏青","苔绿"],["棕色","米白"]]
+	["卡其","牛仔蓝","藏青","苔绿","酒红","深灰"],["棕色","米白","藏青","砖红","黑色","松绿"]]
 var selected_id := ""
 
 # Draw once per new scope, including off-page students. Sparse old choices
@@ -99,7 +99,11 @@ func initialize_styles(rows: Array) -> bool:
 			for palette in PALETTES:
 				colors.append(rng.randi_range(0,palette.size()-1))
 			settings.set_value("uniforms",project,colors)
-			settings.set_value("projects",project,rng.randi_range(0,1) == 1)
+			var styles := []
+			for choices in Uniform.STYLES:
+				styles.append(rng.randi_range(0,choices.size()-1))
+			settings.set_value("uniform_cuts",project,styles)
+			settings.set_value("projects",project,styles[0] == 1)
 			changed = true
 		var id: String = seat.id
 		if not settings.has_section_key("seats",id) and not settings.has_section_key("portraits",id) and not settings.has_section_key("initial_portraits",id):
@@ -118,22 +122,43 @@ func outfit(project_id: String, default_blue: bool) -> Array:
 	return result
 
 # Old color-only uniforms selected a collar implicitly. Freeze that choice
-# before the first color edit. The existing project boolean now owns the cut.
+# before the first color edit. Keep the old boolean for color-only preferences.
 func blouse(project_id: String, default_blue: bool) -> bool:
 	var saved = settings.get_value("projects",project_id,0)
 	if saved is bool:
 		return saved
 	return outfit(project_id,default_blue)[0] in [1,3,5,6]
 
-func set_blouse(project_id: String, enabled: bool, default_blue: bool) -> bool:
-	if not groups.has(project_id):
+func cuts(project_id: String, default_blue: bool, matched := true) -> Array:
+	var result := [int(blouse(project_id,default_blue)),0,0]
+	var stored = settings.get_value("uniform_cuts",project_id,[])
+	if stored is Array:
+		for part in mini(stored.size(),3):
+			if stored[part] is int and stored[part] >= 0 and stored[part] < Uniform.STYLES[part].size():
+				result[part] = stored[part]
+	if matched and Uniform.SETS.has(result[0]):
+		result[1] = Uniform.SETS[result[0]]
+	return result
+
+func set_cut(project_id: String, part: int, choice: int, default_blue: bool) -> bool:
+	if not groups.has(project_id) or part < 0 or part >= 3 or choice < 0 or choice >= Uniform.STYLES[part].size():
 		return false
+	var styles := cuts(project_id,default_blue,false)
+	if part == 1 and Uniform.SETS.has(styles[0]):
+		return false
+	styles[part] = choice
 	settings.set_value("uniforms",project_id,outfit(project_id,default_blue))
-	settings.set_value("projects",project_id,enabled)
+	settings.set_value("projects",project_id,styles[0] == 1)
+	settings.set_value("uniform_cuts",project_id,styles)
 	return path.is_empty() or settings.save(path) == OK
+
+func set_blouse(project_id: String, enabled: bool, default_blue: bool) -> bool:
+	return set_cut(project_id,0,int(enabled),default_blue)
 
 func set_outfit(project_id: String, part: int, choice: int, default_blue: bool) -> bool:
 	if not groups.has(project_id) or part < 0 or part >= PALETTES.size() or choice < 0 or choice >= PALETTES[part].size():
+		return false
+	if part == 1 and Uniform.SETS.has(cuts(project_id,default_blue)[0]):
 		return false
 	var colors := outfit(project_id,default_blue)
 	colors[part] = choice

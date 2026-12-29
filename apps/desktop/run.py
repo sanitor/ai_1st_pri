@@ -274,7 +274,7 @@ def main():
                     markers.append("PASS Linux overlay:")
             if args.orca_integration:
                 markers = ["PASS cold start:", "PASS isolated Orca:"]
-            result = subprocess.run(command + ["--quit-after", "900" if args.orca_integration or args.demo_check else "450"] + study,
+            result = subprocess.run(command + ["--quit-after", "900" if args.orca_integration or args.demo_check or args.projects else "450"] + study,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, encoding="utf-8", errors="replace", timeout=100)
             print(result.stdout,end="")

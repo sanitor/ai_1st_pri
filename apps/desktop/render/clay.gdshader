@@ -11,6 +11,7 @@ uniform vec3 petal_ink = vec3(0.);
 uniform vec3 shirt_color = vec3(0.);
 uniform vec3 pants_color = vec3(0.);
 uniform vec3 shoe_color = vec3(0.);
+varying vec3 trim_normal;
 uniform bool blue_uniform = false;
 uniform bool warm_skin = false;
 uniform bool dark_hair = false;
@@ -37,7 +38,16 @@ uniform vec3 tip;
 uniform float raise = 0.;
 varying float torso_weight;
 varying vec3 coord;
+#include "res://render/uniform.gdshaderinc"
 void vertex() {
+	trim_normal = NORMAL;
+	// Recess the original laces under the strap or boot.
+	if (uniform_cut.z >= 2 && VERTEX.y < .9 && distance(COLOR.rgb,vec3(255.,226.,175.)/255.) < .01) {
+		VERTEX.z -= .29;
+	}
+	if (uniform_cut.y != 0 && distance(COLOR.rgb,vec3(149.,92.,54.)/255.) < .01) {
+		VERTEX = trouser_shape(VERTEX);
+	}
 	coord = VERTEX;
 	if (portrait) {
 		VERTEX.x *= crown_profile(coord.y).x;
@@ -113,7 +123,9 @@ void fragment() {
 	if (palm_open > 0.) {
 		baked = mix(baked,texture(surface_data,UV2),palm_open);
 	}
-	vec3 normal = baked.rgb*2.-1.;
+	bool trim = COLOR.a < .85;
+	vec3 normal = COLOR.a < .95 ? normalize(trim_normal) : baked.rgb*2.-1.;
+	if (trim) { baked.a = 0.; }
 	if (portrait) { normal = crown_normal(jaw_normal(normal,coord),coord); }
 	vec3 back_normal = mix(normal,mat3(torso_pose)*normal,torso_weight);
 	vec3 dressed_normal = mix(back_normal,mat3(neck_pose)*normal,neck_weights.x);
@@ -141,16 +153,24 @@ void fragment() {
 		base *= mix(.33,1.,smoothstep(.4,.7,skin_ink.r));
 	}
 	if (shirt_color.r > 0.) {
-		if (seamless_shirt || distance(base,vec3(156.,139.,41.)/255.) < .01) {
+		if (trim) {
+			if (COLOR.a > .4) { base *= COLOR.a > .65 ? shoe_color : shirt_color; }
+		} else if (seamless_shirt) {
+			base = top_pattern(coord);
+		} else if (distance(base,vec3(156.,139.,41.)/255.) < .01) {
 			base = shirt_color;
 		} else if (distance(base,vec3(162.,141.,40.)/255.) < .01 ||
 				distance(base,vec3(153.,134.,40.)/255.) < .01 ||
 				distance(base,vec3(144.,131.,49.)/255.) < .01) {
 			base = shirt_color*.85;
 		} else if (distance(base,vec3(149.,92.,54.)/255.) < .01) {
-			base = pants_color;
+			base = pants_pattern(coord);
 		} else if (distance(base,vec3(113.,68.,41.)/255.) < .01) {
 			base = shoe_color;
+			if (uniform_cut.z == 1 && abs(coord.y-.43+.22*(coord.z-1.))<.063) { base = ivory; }
+			if (uniform_cut.z == 2 && coord.y > .53) { base = ivory; }
+		} else if (uniform_cut.z > 0 && coord.y < .9) {
+			if (distance(base,vec3(245.,208.,155.)/255.) < .01) { base = uniform_cut.z == 1 ? ivory : shoe_color*.54; }
 		}
 	} else if (blue_uniform && (seamless_shirt || distance(base,vec3(162.,141.,40.)/255.) < .01)) {
 		base = seamless_shirt ? vec3(.266,.563,.777) : vec3(.205,.464,.698);

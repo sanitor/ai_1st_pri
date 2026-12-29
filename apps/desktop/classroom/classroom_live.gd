@@ -226,9 +226,10 @@ func control_action(key: String,study) -> void:
 		if not projects.save_preference("settings_tab",tab):
 			save_warning()
 		return
-	if key.begins_with("cut/"):
+	if key.begins_with("cut/") or key.begins_with("piece/"):
 		var selected: Dictionary = projects.selected()
-		if not selected.is_empty() and not projects.set_blouse(selected.projectId,key == "cut/1",default_blue):
+		var part := 0 if key.begins_with("cut/") else int(key.get_slice("/",1))
+		if not selected.is_empty() and not projects.set_cut(selected.projectId,part,int(key.get_slice("/",2 if part else 1)),default_blue):
 			save_warning()
 		return
 	if key.begins_with("uniform/"):
@@ -946,14 +947,12 @@ func tick(study, dt: float) -> void:
 		if projects:
 			look.append(seat.id)
 			look.append(projects.outfit(seat.get("projectId",""),default_blue))
+			look.append(projects.cuts(seat.get("projectId",""),default_blue))
 		if displayed.get(i) != look:
 			study.dress(look[1])
 			study.set_uniform(look[0])
 			if projects:
-				for material in [study.clay,study.shirt_material,study.collar_material]:
-					for part in 3:
-						var key: String = ["shirt_color","pants_color","shoe_color"][part]
-						material.set_shader_parameter(key,Portrait.ink(projects.PALETTES[part][look[3][part]]))
+				projects.Uniform.apply(study.parts,look[4],look[3])
 				Portrait.apply(study.parts,Portrait.read(projects.settings,seat.id,look[1]))
 			displayed[i] = look
 		study.bubble = bubbles[i]

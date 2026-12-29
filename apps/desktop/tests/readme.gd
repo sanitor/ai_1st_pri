@@ -149,7 +149,7 @@ func studio() -> void:
 	await settle(5)
 	assert(live.projects.selected().projectId == "Kite")
 	for i in 72:
-		var keys := {9:"uniform/0/6",19:"uniform/1/2",27:"uniform/2/1",36:"cut/0",46:"uniform/0/2",58:"cut/1",65:"uniform/0/1"}
+		var keys := {9:"uniform/0/6",14:"garment/1",19:"uniform/1/2",23:"garment/2",27:"uniform/2/1",32:"garment/0",36:"cut/0",46:"uniform/0/2",58:"cut/1",65:"uniform/0/1"}
 		if keys.has(i):
 			live.controls.buttons[keys[i]].pressed.emit()
 		await settle(2)

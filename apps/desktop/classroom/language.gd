@@ -12,6 +12,10 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"学院毛衣":"V-neck knit","连帽衫":"Hoodie","运动套装":"Track set","水手套装":"Sailor set",
+	"直筒裤":"Straight leg","短裤长袜":"Shorts & socks","卷边牛仔裤":"Cuffed jeans","运动裤":"Track pants","格纹裤":"Plaid pants",
+	"系带鞋":"Lace-ups","运动鞋":"Sneakers","搭扣鞋":"Buckle shoes","短靴":"Ankle boots",
+	"酒红":"Burgundy","深灰":"Charcoal","黑色":"Black","套装已固定裤型和颜色":"Pants style and color are set by this uniform.",
 	"气泡操作 · 实验版":"Bubble actions · Beta",
 	"悬停读取当前请求。提交会答题、追加消息或处理一次性授权。请勿输入敏感信息。":"Hover to read requests. Submit answers, follow-ups or one-time decisions. Avoid sensitive text.",
 	"发送":"Send","已发送":"Sent","追加一句…":"Follow up…","输入回答…":"Type an answer…",
