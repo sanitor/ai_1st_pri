@@ -36,6 +36,34 @@ var seat_height := 180
 var row_step := 180
 var project_view := false
 var header := 0
+var linux_wayland := false
+var mouse_inside := false
+var gnome_bridge := false
+var desired_size := Vector2i.ZERO
+var desired_position := Vector2i.ZERO
+var wm_reapply_budget := 0
+
+static func probe_gnome_bridge() -> bool:
+	if OS.get_name() != "Linux" or DisplayServer.get_name() == "headless":
+		return false
+	var output := []
+	var code := OS.execute("gdbus", [
+		"call", "--session",
+		"--dest", "org.aifirstpri.Desktop",
+		"--object-path", "/org/aifirstpri/Desktop",
+		"--method", "org.aifirstpri.Desktop.Ping"
+	], output, true)
+	return code == 0 and not output.is_empty() and str(output[0]).contains("ok")
+
+static func place_via_gnome(win: Window, pos: Vector2i, above := true, sticky := false) -> void:
+	OS.create_process("gdbus", [
+		"call", "--session",
+		"--dest", "org.aifirstpri.Desktop",
+		"--object-path", "/org/aifirstpri/Desktop",
+		"--method", "org.aifirstpri.Desktop.PlaceWindow",
+		str(OS.get_process_id()), win.title, str(pos.x), str(pos.y),
+		"true" if above else "false", "true" if sticky else "false"
+	])
 
 func ui_scale() -> float:
 	return last_dpi/96. if last_dpi > 0 else 1.
@@ -58,13 +86,27 @@ func row_capacity() -> int:
 func layout_dpi(screen: int) -> int:
 	if OS.get_name() == "macOS":
 		return roundi(96. * DisplayServer.screen_get_max_scale())
+	if OS.get_name() == "Linux":
+		if DisplayServer.get_name() == "Wayland":
+			return roundi(96. * maxf(1., DisplayServer.screen_get_scale(screen)))
+		var dpi := DisplayServer.screen_get_dpi(screen)
+		return dpi if dpi > 0 else 96
 	return DisplayServer.screen_get_dpi(screen)
 
 func setup(root: Window, args: PackedStringArray) -> bool:
-	if OS.get_name() not in ["Windows","macOS"]:
-		push_error("This window requires Windows or macOS")
+	if OS.get_name() not in ["Windows","macOS","Linux"]:
+		push_error("This window requires Windows, macOS or Linux")
 		return false
 	window = root
+	linux_wayland = OS.get_name() == "Linux" and (
+		DisplayServer.get_name() == "Wayland" or
+		not OS.get_environment("WAYLAND_DISPLAY").is_empty() or
+		OS.get_environment("XDG_SESSION_TYPE") == "wayland")
+	var synthetic_run := args.has("--orca-replay") or args.has("--demo-check") or args.has("--orca-integration")
+	gnome_bridge = not synthetic_run and probe_gnome_bridge()
+	if OS.get_name() == "Linux":
+		window.mouse_entered.connect(func(): mouse_inside = true)
+		window.mouse_exited.connect(func(): mouse_inside = false)
 	layered = args.has("--layered")
 	if layered:
 		check_surface = args.has("--audit-dir")
@@ -91,7 +133,8 @@ func setup(root: Window, args: PackedStringArray) -> bool:
 		test_distance = 0
 	if args.has("--monitor"):
 		monitor = int(args[args.find("--monitor")+1])
-	if monitor < -1 or monitor >= DisplayServer.get_screen_count():
+	var screens := DisplayServer.get_screen_count()
+	if monitor < -1 or (screens > 0 and monitor >= screens):
 		push_error("Invalid monitor index")
 		return false
 	window.borderless = true
@@ -114,11 +157,20 @@ func invalidate() -> void:
 
 func layout() -> void:
 	invalidate()
-	var screen := monitor
-	if screen < 0 or screen >= DisplayServer.get_screen_count():
-		screen = DisplayServer.get_primary_screen()
-	last_area = DisplayServer.screen_get_usable_rect(screen)
-	last_dpi = layout_dpi(screen)
+	var screens := DisplayServer.get_screen_count()
+	if screens <= 0:
+		last_area = Rect2i(0,0,1920,1080)
+		last_dpi = 96
+	else:
+		var screen := monitor
+		if screen < 0 or screen >= screens:
+			screen = DisplayServer.get_primary_screen()
+		last_area = DisplayServer.screen_get_usable_rect(screen)
+		if last_area.size.x <= 0 or last_area.size.y <= 0:
+			last_area = Rect2i(DisplayServer.screen_get_position(screen),DisplayServer.screen_get_size(screen))
+		if last_area.size.x <= 0 or last_area.size.y <= 0:
+			last_area = Rect2i(0,0,1920,1080)
+		last_dpi = layout_dpi(screen)
 	var scale := ui_scale()
 	seat_height = clampi(roundi(logical_height*scale),1,maxi(1,last_area.size.y))
 	if project_view:
@@ -146,9 +198,14 @@ func place() -> void:
 		height = seat_height
 		total = header+height+(rows-1)*row_step
 	var width := desk_width() if reflow.is_valid() else aligned(height*136./180.)
-	window.size = Vector2i(width*columns,total)
-	window.position = Vector2i(last_area.end.x-window.size.x,
-		last_area.position.y+floori((last_area.size.y-window.size.y)*.5))
+	desired_size = Vector2i(width*columns,total)
+	desired_position = Vector2i(last_area.end.x-desired_size.x,
+		last_area.position.y+floori((last_area.size.y-desired_size.y)*.5))
+	window.size = desired_size
+	window.position = desired_position
+	wm_reapply_budget = 6 if OS.get_name() == "Linux" else 0
+	if gnome_bridge:
+		place_via_gnome(window,desired_position,true,true)
 	next_layout = Time.get_ticks_msec()+750
 	print("OVERLAY screen=",window.current_screen," dpi=",last_dpi," area=",last_area," size=",window.size)
 
@@ -159,6 +216,10 @@ func local_pointer() -> Vector2i:
 		return Vector2i((test_point*Vector2(window.size)).round())
 	if test_distance >= 0:
 		return Vector2i(-roundi(test_distance*scale),0)
+	if linux_wayland:
+		if not mouse_inside:
+			return Vector2i(-10000,-10000)
+		return Vector2i(window.get_mouse_position().round())
 	return DisplayServer.mouse_get_position()-window.position
 
 func receive(data: PackedByteArray, token: int, size: Vector2i, source: int, start: int) -> void:
@@ -199,12 +260,23 @@ func request_pixels() -> void:
 
 func update_region() -> void:
 	frame_id += 1
+	if wm_reapply_budget > 0 and desired_size.x > 0 and desired_size.y > 0:
+		if window.size != desired_size or (DisplayServer.get_name() != "Wayland" and window.position != desired_position):
+			window.size = desired_size
+			if DisplayServer.get_name() != "Wayland":
+				window.position = desired_position
+			if gnome_bridge:
+				place_via_gnome(window,desired_position,true,true)
+			wm_reapply_budget -= 1
 	if Time.get_ticks_msec() >= next_layout:
-		var screen := monitor
-		if screen < 0 or screen >= DisplayServer.get_screen_count():
-			screen = DisplayServer.get_primary_screen()
-		if DisplayServer.screen_get_usable_rect(screen) != last_area or layout_dpi(screen) != last_dpi:
-			layout()
+		var screens := DisplayServer.get_screen_count()
+		if screens > 0:
+			var screen := monitor
+			if screen < 0 or screen >= screens:
+				screen = DisplayServer.get_primary_screen()
+			var usable := DisplayServer.screen_get_usable_rect(screen)
+			if usable.size.x > 0 and usable.size.y > 0 and (usable != last_area or layout_dpi(screen) != last_dpi):
+				layout()
 		next_layout = Time.get_ticks_msec()+750
 	if layered:
 		var frame := window.get_texture().get_image()
@@ -227,7 +299,9 @@ func update_region() -> void:
 		return
 	var pointer := local_pointer()
 	var margin := 0 if point_mode else roundi((144 if precise else 96)*maxf(last_dpi/96.,1.))
-	if not Rect2i(Vector2i.ZERO,window.size).grow(margin).has_point(pointer):
+	var synthetic := test_point.x >= 0. or test_distance >= 0
+	var persistent_polygon := linux_wayland and not point_mode and not synthetic
+	if not persistent_polygon and not Rect2i(Vector2i.ZERO,window.size).grow(margin).has_point(pointer):
 		if precise or not window.mouse_passthrough:
 			invalidate()
 			window.mouse_passthrough = true

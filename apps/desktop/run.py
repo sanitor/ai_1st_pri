@@ -14,6 +14,8 @@ SOURCES = ("tools/model/build.py", "tools/model/export.py", "tools/model/shirt.p
 
 
 def build_reveal(folder):
+    if sys.platform.startswith("linux"):
+        return
     if sys.platform == "darwin":
         folder.mkdir(exist_ok=True, parents=True)
         helper = folder / "Desktop"
@@ -48,6 +50,12 @@ def engine_path():
         local = HERE.parents[1] / ".tools/Godot_v4.5.1-stable_win64_console.exe"
         if local.is_file():
             return str(local)
+    if sys.platform.startswith("linux"):
+        arch = "arm64" if platform.machine() in ("aarch64", "arm64") else "x86_64"
+        for name in (f"Godot_v4.5.1-stable_linux.{arch}", "Godot_v4.5.1-stable_linux.x86_64"):
+            local = HERE.parents[1] / ".tools" / name
+            if local.is_file():
+                return str(local)
     for base in (Path("/Applications"), HERE.parents[1] / ".tools"):
         path = base / "Godot.app/Contents/MacOS/Godot"
         if path.is_file():
@@ -91,6 +99,8 @@ def main():
     parser.add_argument("--orca-check", action="store_true", help="check live polling without switching terminals")
     parser.add_argument("--overlay", action="store_true", help="desktop probe, right click to exit")
     parser.add_argument("--driver",choices=("vulkan","d3d12"),default="vulkan")
+    parser.add_argument("--display-driver",choices=("auto","x11","wayland"),default="auto",
+                        help="Linux display server backend (auto prefers x11/XWayland when DISPLAY is set)")
     parser.add_argument("--gpu-index", type=int, help="override automatic Windows display GPU selection")
     hit = parser.add_mutually_exclusive_group()
     hit.add_argument("--polygon", action="store_true", help="legacy region clipping when the cursor is near")
@@ -115,6 +125,8 @@ def main():
     args = parser.parse_args()
     if sys.platform == "darwin" and (args.layered or args.gpu_index is not None or args.driver == "d3d12"):
         parser.error("macOS uses Metal and system GPU selection")
+    if sys.platform.startswith("linux") and (args.layered or args.gpu_index is not None or args.driver == "d3d12"):
+        parser.error("Linux uses Vulkan and system GPU selection")
     if args.driver == "d3d12" and args.async_hit:
         parser.error("Godot 4.5.1 D3D12 async readback failed on this machine. Use --point-hit.")
     if args.review_dir and not (args.demo_check or (args.orca_replay and args.projects)):
@@ -152,8 +164,8 @@ def main():
     if args.monitor is not None and not args.overlay:
         parser.error("--monitor requires --overlay")
     if args.overlay:
-        if sys.platform not in ("win32","darwin") or args.export or args.bench or args.check:
-            parser.error("--overlay requires interactive Windows or macOS preview")
+        if (sys.platform not in ("win32","darwin") and not sys.platform.startswith("linux")) or args.export or args.bench or args.check:
+            parser.error("--overlay requires interactive Windows, macOS or Linux preview")
         args.lod = args.lod or "auto"
     if args.lod and args.export:
         parser.error("Use python -m tools.preview.lod_preview for LOD captures to preserve the dense previews")
@@ -164,6 +176,11 @@ def main():
     driver = "metal" if sys.platform == "darwin" else args.driver
     command = [engine, "--path", str(HERE), "--rendering-method", "mobile",
                "--rendering-driver", driver, "--audio-driver", "Dummy"]
+    if sys.platform.startswith("linux"):
+        display_driver = args.display_driver
+        if display_driver == "auto":
+            display_driver = "x11" if os.environ.get("DISPLAY") else ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11")
+        command += ["--display-driver", display_driver]
     study = ["-s", "study.gd", "--", "--perspective"]
     if sys.platform == "win32" and (args.overlay or args.gpu_index is not None):
         from windows.display_gpu import gpu_args
@@ -225,8 +242,17 @@ def main():
                     study.extend(["--audit-frames",str(args.orca_frames)])
         if args.layered:
             study.append("--layered")
+        is_automated = bool(args.orca_replay or args.orca_integration or args.demo_check)
+        linux_wayland = sys.platform.startswith("linux") and (
+            args.display_driver == "wayland" or
+            os.environ.get("XDG_SESSION_TYPE") == "wayland" or
+            bool(os.environ.get("WAYLAND_DISPLAY"))
+        )
         if args.async_hit or not (args.layered or args.point_hit or args.polygon or args.always_precise):
-            study.append("--point-hit" if args.driver == "d3d12" else "--async-hit")
+            if linux_wayland and not is_automated and not args.async_hit:
+                study.append("--polygon")
+            else:
+                study.append("--point-hit" if args.driver == "d3d12" else "--async-hit")
         if args.point_hit:
             study.append("--point-hit")
         if args.always_precise:
@@ -244,6 +270,8 @@ def main():
                 markers = ["PASS offline classroom:", "PASS portrait editor:"]
                 if sys.platform == "darwin":
                     markers.append("PASS macOS overlay:")
+                elif sys.platform.startswith("linux"):
+                    markers.append("PASS Linux overlay:")
             if args.orca_integration:
                 markers = ["PASS cold start:", "PASS isolated Orca:"]
             result = subprocess.run(command + ["--quit-after", "900" if args.orca_integration or args.demo_check else "450"] + study,

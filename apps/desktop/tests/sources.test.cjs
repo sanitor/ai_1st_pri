@@ -267,6 +267,53 @@ test('macOS finds moved bundles, user apps, and missing bundled runtimes',()=>{
   assert.equal(find('thinkrail').runtime,rail+'/Contents/MacOS/bun')
 })
 
+test('Linux locates apps, ignores the GNOME screen reader, and resolves bundles',()=>{
+  const linux = require('../sources/linux.cjs')
+  const {locate} = require('../sources/install.cjs')
+  const home = '/home/tester'
+  const shim = home+'/.config/orca/linux-orca-cli-shim/orca'
+  const optCli = '/opt/Orca/resources/bin/orca-ide'
+  const optApp = '/opt/Orca/orca-ide'
+  const t3App = '/opt/t3code/t3code'
+  const t3Asar = '/opt/t3code/resources/server.asar'
+  const railBun = home+'/.local/share/ai.thinkrail.app/stable/app/bin/bun'
+  const screenReader = '#!/usr/bin/python3\n# Orca\n# Copyright 2010-2012 The Orca Team\n'
+  assert.equal(linux.isScreenReader('/usr/bin/orca',()=>''),true)
+  assert.equal(linux.isScreenReader('/custom/orca',()=>screenReader),true)
+  assert.equal(linux.isScreenReader(shim,()=>'#!/usr/bin/env bash\nexec /opt/Orca/resources/bin/orca-ide "$@"\n'),false)
+  const files = new Set(['/usr/bin/orca',optApp,optCli,t3App,t3Asar,railBun])
+  assert.equal(linux.orcaCli({PATH:'/usr/bin'},home,p=>files.has(p),()=>''),optCli)
+  files.add(shim)
+  assert.equal(linux.orcaCli({PATH:'/usr/bin'},home,p=>files.has(p),()=>''),shim)
+  files.delete(shim); files.delete(optCli)
+  assert.throws(()=>linux.orcaCli({PATH:'/usr/bin'},home,p=>files.has(p),()=>screenReader),{code:'ORCA_CLI_MISSING'})
+  const bundle = linux.t3Bundle({},home,p=>files.has(p))
+  assert.equal(bundle.file,t3App)
+  assert.deepEqual(bundle.args,[t3Asar+'/apps/server/dist/bin.mjs'])
+  assert.equal(bundle.env.ELECTRON_RUN_AS_NODE,'1')
+  const find = (id,...paths)=>locate(id,{paths},'linux',{},home,p=>files.has(p))
+  files.add(optCli)
+  assert.deepEqual(find('orca','/usr/bin/orca',optApp),{desktop:optApp,runtime:optCli})
+  assert.deepEqual(find('t3code',t3App),{desktop:t3App,runtime:t3App})
+  assert.deepEqual(find('thinkrail'),{desktop:home+'/.local/share/ai.thinkrail.app/stable',runtime:railBun})
+  const parsed = linux.parseDesktopFile('[Desktop Entry]\nName=Orca\nExec=env FOO=1 "/opt/Orca/orca-ide" %U\nStartupWMClass=orca-ide\nMimeType=x-scheme-handler/orca;\n')
+  assert.equal(parsed.execPath,'/opt/Orca/orca-ide')
+  assert.equal(parsed.wmClass,'orca-ide')
+  assert.deepEqual(parsed.mimeTypes,['x-scheme-handler/orca'])
+  assert.deepEqual([...linux.parseClientList('_NET_CLIENT_LIST(WINDOW): window id # 0x3200004, 0x3400001')],['52428804','54525953'])
+})
+
+test('Linux verifies the exact IPv4 loopback listener and PID via /proc',{skip:process.platform!=='linux'},async t=>{
+  const {verifyPort} = require('../sources/linux.cjs')
+  const server = require('node:net').createServer()
+  t.after(()=>server.close())
+  server.listen(0,'127.0.0.1')
+  await require('node:events').once(server,'listening')
+  const {port} = server.address()
+  verifyPort(process.pid,port)
+  assert.throws(()=>verifyPort(process.ppid,port),/Invalid desktop listener/)
+})
+
 test('host preserves install details when a source needs configuration',async()=>{
   const {handle} = require('../sources/host.cjs')
   const result = await handle({source:'t3code',folders:[],lookup:{paths:[]}})

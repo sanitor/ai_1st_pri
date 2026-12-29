@@ -7,11 +7,12 @@ function seat({projectId,projectName,agentName,view:{id,workspace,agent,state,at
   return {id,workspace,agent:agentName||agent,mode,linked,projectId,projectName,attention:linked&&attention}
 }
 
-async function revealOrca(){
-  const helper=require('node:path').join(__dirname,'../../.godot','RevealOrca.exe')
+async function revealOrca(pid=0,signal){
+  if(process.platform==='linux')return require('../linux.cjs').revealOrca(pid,signal)
   const exec=require('node:util').promisify(require('node:child_process').execFile)
-  if(process.platform==='darwin')return exec(require('../macos.cjs').helper,['orca'],{timeout:3000})
-  await exec(helper,[],{windowsHide:true,timeout:3000})
+  if(process.platform==='darwin')return exec(require('../macos.cjs').helper,['orca'],{timeout:3000,signal})
+  const helper=require('node:path').join(__dirname,'../../.godot','RevealOrca.exe')
+  await exec(helper,[],{windowsHide:true,timeout:3000,signal})
 }
 
 async function request(id,run,summaries=false,reveal=run?null:revealOrca,questions=null){
@@ -55,9 +56,10 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca,questio
 function create({signal,checkVersion,options}){
   const run=options?.run || (options?.cli?executeWith.bind(null,options.cli,signal):execute.bind(null,signal))
   async function ready(){
-    const {runtime}=await run('status')
-    if(!runtime?.reachable)throw Error('offline')
-    checkVersion(runtime.appVersion)
+    const status=await run('status')
+    if(!status?.runtime?.reachable)throw Error('offline')
+    checkVersion(status.runtime.appVersion)
+    return status.app?.pid || 0
   }
   return {
     async snapshot(summaries,hover){
@@ -79,8 +81,8 @@ function create({signal,checkVersion,options}){
       return require('./questions.cjs').submit(answer,run,signal)
     },
     async focus(id){
-      await ready()
-      return request(id,run,false,revealOrca)
+      const pid=await ready()
+      return request(id,run,false,()=>revealOrca(pid,signal))
     }
   }
 }

@@ -612,7 +612,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	live.accept(study,details.duplicate(true))
 	await render(study,live,3)
 	assert(live.label.heading.get_line_count() == 1 and live.label.body.text == "修改布局" and panel.size.y <= compact_size.y)
-	if OS.get_name() in ["macOS","Windows"]:
+	if OS.get_name() in ["macOS","Windows","Linux"]:
 		assert(not live.feed.questions and live.feed.source == "orca")
 		controls.buttons.questions.pressed.emit()
 		assert(live.projects.settings.get_value("classroom","orca_terminal_questions"))

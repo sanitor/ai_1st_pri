@@ -104,6 +104,9 @@ async function desktopAvailable(signal) {
       await promisify(execFile)(require('../macos.cjs').helper,['codex'],{timeout:2000,signal})
       return true
     }
+    if (process.platform==='linux') {
+      return await require('../linux.cjs').hasProtocol('codex',signal)
+    }
     if (process.platform!=='win32') return false
     await promisify(execFile)(path.join(process.env.SystemRoot,'System32','reg.exe'),
       ['query','HKCR\\codex','/v','URL Protocol'],{windowsHide:true,timeout:2000,signal})

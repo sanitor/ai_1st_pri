@@ -245,3 +245,80 @@ test('worktree unread never lights up sibling agents',()=>{
   agents[0].state=agents[2].state='working'
   assert.deepEqual(modes(true),['write','done','write'])
 })
+
+test('paired remote Orca environments aggregate safely, isolate IDs, route --environment and tolerate offline peers',async()=>{
+  const {request}=require('../sources/orca/index.cjs')
+  const {remoteEnvironments}=require('../sources/orca/client.cjs')
+  const hostScope={
+    hostIds:['local'],
+    omittedHostIds:['runtime:peer-1','runtime:peer-down','runtime:local','invalid id'],
+    omittedHostSelectors:[{hostId:'runtime:peer-1',selector:'--environment workstation'}]
+  }
+  assert.deepEqual(remoteEnvironments(hostScope),[
+    {id:'peer-1',name:'workstation'},
+    {id:'peer-down',name:'peer-down'}
+  ])
+  const localWork={worktreeId:'w',repoId:'same-repo',repo:'/home/u/ai_1st_pri',displayName:'ai_1st_pri',path:'/home/u/ai_1st_pri',
+    environment:{id:'local',name:'local'},agents:[{...agent,lastAssistantMessage:'Local reply'}]}
+  const remoteWork={worktreeId:'w',repoId:'same-repo',repo:'/home/u/ai_1st_pri',displayName:'ai_1st_pri',path:'/remote/secret',
+    environment:{id:'peer-1',name:'workstation'},isActive:false,agents:[{...agent,lastAssistantMessage:'Remote reply'}]}
+  const calls=[]
+  const run=async(cmd,verb,...args)=>{
+    calls.push([cmd,verb,...args])
+    const envIdx=args.indexOf('--environment')
+    const env=envIdx>=0?args[envIdx+1]:'local'
+    if(env==='peer-down')throw Error('Peer offline')
+    if(cmd==='worktree'){
+      return env==='local'?{worktrees:[localWork],hostScope}:{worktrees:[remoteWork]}
+    }
+    if(verb==='list'){
+      return {terminals:[{...t,handle:env==='local'?'h-local':'h-remote'}]}
+    }
+    if(verb==='switch'){
+      return {focus:{navigated:true,handle:env==='local'?'h-local':'h-remote',worktreeId:'w',tabId:t.tabId,leafId:t.leafId}}
+    }
+    throw Error('Unexpected '+cmd+' '+verb)
+  }
+  const snap=await request(undefined,run,true)
+  assert.equal(snap.seats.length,2)
+  const [localSeat,remoteSeat]=snap.seats
+  assert.notEqual(localSeat.id,remoteSeat.id)
+  assert.notEqual(localSeat.projectId,remoteSeat.projectId)
+  assert.equal(localSeat.projectName,'ai_1st_pri')
+  assert.equal(remoteSeat.projectName,'ai_1st_pri @workstation')
+  assert.equal(remoteSeat.reply,'Remote reply')
+  assert.equal(remoteSeat.root,undefined)
+  assert.doesNotMatch(JSON.stringify(remoteSeat),/\/remote\/secret|peer-1/)
+  calls.length=0
+  const revealed=[]
+  const res=await request(remoteSeat.id,run,false,async()=>{revealed.push('reveal')})
+  assert.deepEqual(res,{ok:true})
+  assert.deepEqual(revealed,['reveal'])
+  assert.ok(calls.some(c=>c[0]==='terminal'&&c[1]==='switch'&&c.includes('--terminal')&&c.includes('h-remote')&&c.includes('--environment')&&c.includes('peer-1')))
+})
+
+test('paired remote agents link to live client-owned PTYs via recordedPaneKey while local orphaned panes stay unlinked',async()=>{
+  const {request}=require('../sources/orca/index.cjs')
+  const remoteAgent={paneKey:'tab-r:leaf-r',address:'term-remote',hasLivePty:true,state:'working',agentType:'antigravity',lastAssistantMessage:'Running remotely'}
+  const remoteTerm={handle:'term-remote',worktreeId:'w-r',tabId:'pty:w-r@@abc',leafId:'pty:w-r@@abc',recordedPaneKey:'tab-r:leaf-r',connected:true,orphaned:true}
+  const localWork={worktreeId:'w-l',repo:'/home/u/local',displayName:'local',environment:{id:'local',name:'local'},agents:[{...agent,paneKey:'tab-l:leaf-l'}]}
+  const localTerm={handle:'term-local',worktreeId:'w-l',tabId:'pty:w-l@@xyz',leafId:'pty:w-l@@xyz',recordedPaneKey:'tab-l:leaf-l',connected:true,orphaned:true}
+  const remoteWork={worktreeId:'w-r',repo:'/home/u/demo-app',displayName:'demo-app',environment:{id:'peer-1',name:'workstation'},agents:[remoteAgent]}
+  const hostScope={hostIds:['local'],omittedHostIds:['runtime:peer-1'],omittedHostSelectors:[{hostId:'runtime:peer-1',selector:'--environment workstation'}]}
+  const run=async(cmd,verb,...args)=>{
+    const envIdx=args.indexOf('--environment')
+    const env=envIdx>=0?args[envIdx+1]:'local'
+    if(cmd==='worktree')return env==='local'?{worktrees:[localWork],hostScope}:{worktrees:[remoteWork]}
+    if(verb==='list')return {terminals:[env==='local'?localTerm:remoteTerm]}
+    if(verb==='switch')return {focus:{navigated:true,handle:'term-remote',worktreeId:'w-r',tabId:'tab-r',leafId:'leaf-r'}}
+    throw Error('Unexpected '+cmd+' '+verb)
+  }
+  const snap=await request(undefined,run,true)
+  assert.equal(snap.seats.length,2)
+  const [localSeat,remoteSeat]=snap.seats
+  assert.equal(localSeat.linked,false)
+  assert.equal(remoteSeat.linked,true)
+  assert.equal(remoteSeat.mode,'write')
+  assert.equal(remoteSeat.reply,'Running remotely')
+  assert.deepEqual(await request(remoteSeat.id,run,false,async()=>{}),{ok:true})
+})

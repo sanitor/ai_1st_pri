@@ -1,0 +1,8 @@
+{
+  "uuid": "ai-first-pri@sanitor.github.io",
+  "name": "AI First Pri Desktop Bridge",
+  "description": "Pins the AI First Pri classroom overlay on GNOME Wayland/X11 and raises target coding app windows on request.",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "version": 1,
+  "url": "https://github.com/sanitor/ai_1st_pri"
+}

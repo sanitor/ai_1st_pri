@@ -19,7 +19,11 @@ unzip -Z1 "$desktop" | grep -Fx 'AI First Pri.exe' >/dev/null
 [[ "v$(unzip -p "$desktop" VERSION | tr -d '\r\n')" == "$tag" ]]
 mac="AI-First-Pri-$tag-macOS-arm64.dmg"
 [[ "$(sha256sum "$mac")" == "$(tr -d '\r' < "$mac.sha256")" ]]
-assets=("$desktop" "$desktop.sha256" "$mac" "$mac.sha256")
+linux="AI-First-Pri-$tag-Linux-x64.tar.gz"
+[[ "$(sha256sum "$linux")" == "$(tr -d '\r' < "$linux.sha256")" ]]
+tar -tzf "$linux" | grep -Fx 'AI-First-Pri/AI First Pri' >/dev/null
+[[ "v$(tar -xOzf "$linux" 'AI-First-Pri/VERSION' | tr -d '\r\n')" == "$tag" ]]
+assets=("$desktop" "$desktop.sha256" "$mac" "$mac.sha256" "$linux" "$linux.sha256")
 
 marker="<!-- ai-first-pri:$sha -->"
 if [[ -z "$draft" ]]; then
@@ -27,7 +31,7 @@ if [[ -z "$draft" ]]; then
   # Use the creation response directly. Listing releases immediately after
   # creation may return an older page without the draft.
   draft=$(gh api --method POST "$api" -f tag_name="$tag" -f target_commitish="$sha" \
-    -F draft=true -F prerelease=true -f name="AI First Pri $tag · Beta · Windows x64 + macOS arm64" -f body="$marker")
+    -F draft=true -F prerelease=true -f name="AI First Pri $tag · Beta · Windows x64 + macOS arm64 + Linux x64" -f body="$marker")
 fi
 if ! jq -e --arg sha "$sha" --arg tag "$tag" \
     '.draft and .prerelease and .target_commitish == $sha and .tag_name == $tag' <<< "$draft" >/dev/null; then
@@ -44,12 +48,12 @@ else
 fi
 for attempt in 1 2 3 4; do
   snapshot=$(gh api "$release")
-  if jq -e '(.assets | length)==4 and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then
+  if jq -e '(.assets | length)==6 and all(.assets[]; .state=="uploaded" and .digest!=null)' <<< "$snapshot" >/dev/null; then
     break
   fi
   sleep "$attempt"
 done
-jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==4' <<< "$snapshot" >/dev/null
+jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish == $sha and (.assets|length)==6' <<< "$snapshot" >/dev/null
 for asset in "${assets[@]}"; do
   digest=$(sha256sum "$asset" | cut -d' ' -f1)
   jq -e --arg name "$asset" --arg hash "sha256:$digest" \

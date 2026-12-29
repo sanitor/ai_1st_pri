@@ -16,11 +16,11 @@ def check(*args):
 
 
 def main():
-    if sys.platform not in ("win32","darwin"):
-        sys.exit("The desktop classroom requires Windows or macOS")
+    if sys.platform not in ("win32","darwin") and not sys.platform.startswith("linux"):
+        sys.exit("The desktop classroom requires Windows, macOS or Linux")
     check("node", "--test", "tests/sources.test.cjs", "tests/actions.test.cjs", "tests/questions.test.cjs", "tests/orca_bridge.test.cjs", "../../experiments/orca_live/test.cjs",
           "../../experiments/orca_actions/test.cjs")
-    if sys.platform == "darwin":
+    if sys.platform == "darwin" or sys.platform.startswith("linux"):
         check(engine_path(), "--headless", "-s", "tests/session_processes.gd", "--", shutil.which("node"))
     units = subprocess.run([engine_path(), "--headless", "--quit-after", "12", "-s", "tests/desktop_unit.gd"],
                            cwd=HERE, encoding="utf8", errors="replace", stdout=subprocess.PIPE,

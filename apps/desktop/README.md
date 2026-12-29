@@ -1,4 +1,4 @@
-# AI First Pri · AI 一小 · Windows 与 macOS
+# AI First Pri · AI 一小 · Windows、macOS 与 Ubuntu Linux
 
 发布包内置 Godot 4.5.1 运行时、Node.js 24 和 15,000 / 5,000 两档模型。Mac 版打开 DMG 后拖入「应用程序」，需要 macOS 14 以上的 Apple Silicon 设备。Windows 版完整解压后运行 `AI First Pri.exe`。需要支持 Vulkan 的显卡。默认连接 Orca，也可在设置中切换至 T3 Code、ThinkRail 或本地 Codex。详见[来源设置和插件接口](../../docs/orchestrators.md)。使用 `& ".\AI First Pri.exe" --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing.md)。
 
@@ -13,7 +13,7 @@
 | `run.py`、`study.gd` | 源码启动、模型准备和 Godot 场景入口 |
 | `classroom/`、`sources/` | 教室状态、项目分组、偏好和编排器适配 |
 | `render/`、`overlay/` | 模型、材质、动画、桌面交互和弹窗 |
-| `macos/`、`windows/` | 启动器和系统集成 |
+| `macos/`、`windows/`、`linux/` | 启动器、GNOME 扩展和系统集成 |
 | [tools/](tools/) | 建模、预览导出和性能测试命令 |
 | `tests/`、`verify_classroom.py` | 离线测试、模拟来源和录屏场景 |
 | `generated/` | 本地生成的模型和预览，可重新生成，不入库 |
@@ -41,6 +41,27 @@ open "../../dist/AI First Pri.app"
 ```
 
 也可以在 Finder 双击应用。退出后用 `open "../../dist/AI First Pri.app" --args --demo` 打开离线教室。用 `"../../dist/AI First Pri.app/Contents/MacOS/AI First Pri" --orca-check` 测试真实 Orca 刷新，完成后自动退出，不切换终端。设置保存在 `~/Library/Application Support/Godot/app_userdata/AI 1st Pri Clay Study/orca-appearance.cfg`。本地和 CI 构建均使用 ad hoc 签名，未公证。GitHub 发布 Apple Silicon DMG。Intel Mac 尚未验证。
+
+## Ubuntu / Linux
+
+已在 Ubuntu 24.04（X11 / GNOME 46）和 Ubuntu 26.04（Wayland / GNOME 50）上验证 Vulkan 渲染。源码运行需要 Godot 4.5.1 Standard（放在 PATH 或仓库 `.tools/Godot_v4.5.1-stable_linux.x86_64`，或设置 `GODOT`）、Node.js 24+ 和 Python 3.11（可用 `uv venv --python 3.11 .venv` 创建）。在仓库根目录执行：
+
+```sh
+cd apps/desktop
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python --only-binary=:all: -r requirements.txt
+npm ci --ignore-scripts
+.venv/bin/python run.py --orca --blue --projects
+```
+
+- 离线演示：`.venv/bin/python run.py --classroom-demo --blue`
+- 离线回归（有桌面或通过 `xvfb-run`）：`.venv/bin/python verify_classroom.py`
+- 便携打包（生成 `dist/AI-First-Pri-v<版本>-Linux-x64.tar.gz`，内置 Godot 与 Node.js，无需在目标机器安装依赖）：
+  ```sh
+  .venv/bin/python ../../scripts/package-3d-linux.py
+  ```
+- GNOME Wayland 增强（Ubuntu 26.04 / GNOME 46–50）：运行 `apps/desktop/linux/install-gnome-extension.sh` 安装轻量桌面桥接扩展，提供右边缘贴边、置顶、全工作区固定和外部窗口唤起。X11 会话（如 Ubuntu 24.04 GNOME X11）无需扩展即可直接使用 EWMH 与 `xdotool`。
+- 设置保存在 `~/.local/share/godot/app_userdata/AI 1st Pri Clay Study/orca-appearance.cfg`。
 
 ## 从源码运行
 

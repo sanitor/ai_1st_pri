@@ -120,6 +120,7 @@ func setup_label(study,args) -> void:
 		controls.setup(study,label.get_theme_font("font"))
 		controls.action.connect(control_action.bind(study))
 	study.root.title = Ui.text("AI 一小")
+	label.gnome_bridge = study.overlay.gnome_bridge
 	label.attach(study.root)
 	if demo:
 		label.answered.connect(answer_demo.bind(study))
@@ -176,7 +177,8 @@ func folder_chosen(ok: bool, paths: PackedStringArray, _filter: int, study, epoc
 	if not ok or paths.is_empty() or epoch != feed.generation:
 		return
 	var path := paths[0].simplify_path()
-	if not feed.folders.any(func(item): return item.nocasecmp_to(path) == 0):
+	var exists := feed.folders.any(func(item): return item == path if OS.get_name() == "Linux" else item.nocasecmp_to(path) == 0)
+	if not exists:
 		change_source(study,feed.source,feed.folders+[path])
 		controls.folder_index = feed.folders.size()-1
 
@@ -266,7 +268,7 @@ func control_action(key: String,study) -> void:
 				projects.selected_id = ""
 				arrange(study)
 		"questions":
-			if not demo and controls.summaries and feed.source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows"]:
+			if not demo and controls.summaries and feed.source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows","Linux"]:
 				feed.questions = not feed.questions
 				if not projects.save_preference(feed.action_key(),feed.questions):
 					save_warning()

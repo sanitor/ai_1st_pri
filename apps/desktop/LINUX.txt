@@ -1,0 +1,33 @@
+AI First Pri · AI 一小 · v@VERSION@ · Linux x64
+
+解压整个压缩包，保留 runtime 目录，然后运行：
+  ./"AI First Pri"
+
+系统要求：Ubuntu 24.04 / 26.04（或其他 64 位 Linux）及支持 Vulkan 的显卡驱动。
+兼容 X11（如 Ubuntu 24.04 GNOME X11）与 Wayland（如 Ubuntu 26.04 GNOME Wayland）。
+
+常用命令：
+- 离线演示：   ./"AI First Pri" --demo
+- 自检模型：   ./"AI First Pri" --check
+- 安装应用图标：./install-desktop.sh
+- GNOME Wayland 增强扩展（支持贴边、置顶与唤起外部窗口）：
+    ./linux/install-gnome-extension.sh
+  首次安装后若在 Wayland 下未立即生效，注销重登一次后执行：
+    gnome-extensions enable ai-first-pri@sanitor.github.io
+
+默认连接 Orca（自动识别 /opt/Orca/orca-ide 与 ~/.config/orca/linux-orca-cli-shim，避免误触发系统屏幕阅读器 /usr/bin/orca）。
+也可在设置中切换至 T3 Code、ThinkRail 或本地 Codex（~/.codex）。
+设置保存于：~/.local/share/godot/app_userdata/AI 1st Pri Clay Study/orca-appearance.cfg
+
+---
+
+Requires 64-bit Linux (tested on Ubuntu 24.04 X11 and Ubuntu 26.04 Wayland) and a Vulkan-capable GPU driver.
+Extract the entire archive, keep the runtime folder, and run:
+  ./"AI First Pri"
+
+Commands:
+- Offline demo:          ./"AI First Pri" --demo
+- Headless model check:  ./"AI First Pri" --check
+- Register app icon:     ./install-desktop.sh
+- Optional GNOME Shell bridge (GNOME 46-50 Wayland edge docking & app raising):
+    ./linux/install-gnome-extension.sh

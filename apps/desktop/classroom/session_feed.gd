@@ -39,7 +39,7 @@ func restore(settings: ConfigFile) -> void:
 	var saved = settings.get_value("classroom","source","orca")
 	if catalog.any(func(item): return item.id == saved):
 		source = saved
-	questions = OS.get_name() in ["macOS","Windows"] and settings.get_value("classroom",action_key(),false) == true
+	questions = OS.get_name() in ["macOS","Windows","Linux"] and settings.get_value("classroom",action_key(),false) == true
 	var paths = settings.get_value(source,"folders",[])
 	folders = []
 	if paths is Array:

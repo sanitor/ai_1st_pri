@@ -26,9 +26,18 @@ bash scripts/package-3d-dmg.sh "v$(cat VERSION)"
 
 macOS 构建会核对 Godot 和 Node 运行时摘要，检查插件、动画和签名。DMG 挂载后再次核对架构、版本、签名，再将应用复制到临时目录，卸载镜像并运行模型检查。应用使用 ad hoc 签名，未做 Apple 公证。
 
+在 Ubuntu / Linux x64 上按 [Ubuntu / Linux 开发说明](../apps/desktop/README.md#ubuntu--linux)准备好 Python 3.11 虚拟环境和 Node 依赖，从仓库根目录运行：
+
+```sh
+version="$(tr -d '\r\n' < VERSION)"
+apps/desktop/.venv/bin/python scripts/package-3d-linux.py --rebuild --tag "v$version"
+```
+
+Linux 打包脚本按固定 SHA-256 下载并校验 Godot 4.5.1 Linux 导出模板与 Node.js 24 运行时，内置启动脚本、`.desktop` 安装脚本和 GNOME 46–50 桥接扩展，生成 `dist/AI-First-Pri-v<版本>-Linux-x64.tar.gz` 及 `.sha256`，解压到含空格和中文的临时目录后验证所有插件、无僵尸子进程及模型动画检查。
+
 ## GitHub Actions
 
-主线推送和拉取请求会并行检查 Windows x64 与 macOS arm64。推送匹配 VERSION 的标签时，两端都通过后才创建 GitHub Beta 预发布草稿。产物为 Windows ZIP、macOS DMG 和两份 SHA-256 文件。
+主线推送和拉取请求会并行检查 Windows x64、macOS arm64 与 Ubuntu Linux x64。推送匹配 VERSION 的标签时，三端都通过后才创建 GitHub Beta 预发布草稿。产物为 Windows ZIP、macOS DMG、Linux TAR.GZ 和三份 SHA-256 文件。
 
 核对草稿后在对应标签运行 Desktop CI and release，启用 `publish_beta`。也可执行以下命令。
 

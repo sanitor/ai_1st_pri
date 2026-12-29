@@ -12,18 +12,22 @@ const followInput=(client,frame,text='')=>client==='dsh'?dshIdleComposer(frame,t
 const queuePrint=(client,frame)=>client==='dsh'?dshQueueBlock(frame):queueBlock(frame)
 const queueReceipt=(client,frame,text)=>client==='dsh'?dshQueuedFollow(frame,text):queuedFollow(frame,text)
 
+function envArgs(row) {
+  return row?.environment ? ['--environment', row.environment] : []
+}
+
 function identity(row) {
   if (row?.completion && ['codex','claude','opencode','dsh'].includes(row.view.agent))
-    return key(row.view.id,row.view.agent,row.handle,row.incarnationId,row.completion)
+    return key(row.view.id,row.environment||'',row.view.agent,row.handle,row.incarnationId,row.completion)
   if (row?.queue && ['codex','dsh'].includes(row.view.agent) && row.handle && row.incarnationId)
-    return key(row.view.id,row.view.agent,row.handle,row.incarnationId,row.queue,'queue')
+    return key(row.view.id,row.environment||'',row.view.agent,row.handle,row.incarnationId,row.queue,'queue')
   if (!row?.handle || !row.eventId || !row.incarnationId || !row.waitSince ||
       row.view.state!=='waiting_user' || !['codex','claude','opencode'].includes(row.view.agent)) return null
-  return key(row.view.id,row.view.agent,row.handle,row.incarnationId,row.waitSince,row.eventId,row.toolName,row.toolInput,row.toolName==='Write'?row.root:null)
+  return key(row.view.id,row.environment||'',row.view.agent,row.handle,row.incarnationId,row.waitSince,row.eventId,row.toolName,row.toolInput,row.toolName==='Write'?row.root:null)
 }
 
 async function read(row,run,editing=false) {
-  const {terminal}=await run('terminal','read','--terminal',row.handle,'--screen')
+  const {terminal}=await run('terminal','read','--terminal',row.handle,'--screen',...envArgs(row))
   if (terminal?.handle!==row.handle || terminal.source!=='screen' || terminal.status!=='running' ||
       (!editing && terminal.draft) || !Array.isArray(terminal.tail) ||
       terminal.tail.some(s=>typeof s!=='string')) throw Error('Screen unavailable')
@@ -101,7 +105,7 @@ async function submit(answer,run,signal) {
     // Orca bracket-pastes multiline prompts only with --enter. A raw LF
     // written to the PTY could submit each line as a separate turn.
     if (code?.includes('\n')) args.push('--enter')
-    await run('terminal','send','--terminal',row.handle,...args)
+    await run('terminal','send','--terminal',row.handle,...args,...envArgs(row))
     await delay(130,undefined,{signal})
   }
   async function move(target) {
