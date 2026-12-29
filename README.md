@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.7.0 Beta" src="https://img.shields.io/badge/v0.7.0-Beta-E88B38">
+  <img alt="v0.8.1 Beta" src="https://img.shields.io/badge/v0.8.1-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <img alt="Ubuntu Linux x64" src="https://img.shields.io/badge/Ubuntu-x64-E95420">
@@ -29,23 +29,27 @@ One column of desks leaves the rest of your screen free. Explore a technical ide
 
 ## Download
 
-**AI First Pri v0.7.0 Beta** · [Release notes](docs/releases/v0.7.0.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.8.1 Beta** · [Release notes](docs/releases/v0.8.1.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
 
 **Upgrading?** Click a student to expand a project, then click a member to keep them visible. Use **Open session** in the bubble to switch apps. Quit the previous version first.
 
 | Platform | Download | Verify |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip.sha256) |
-| Ubuntu 24.04 / 26.04 x64 · Vulkan | See [Ubuntu build & packaging](apps/desktop/README.md#ubuntu--linux) (TAR.GZ ships with the next release) | — |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Portable ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip.sha256) |
+| Ubuntu 24.04 / 26.04 x64 · Vulkan | [AppImage](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage.sha256) |
+
+Install the first 0.8 build manually. The builds above support update checks, Beta / Stable channels and background downloads in App Settings. Choose Restart & update after verification. In-place updates on Windows and Linux are still being tested. [Update and network behavior](docs/desktop-updates.md)
 
 Release packages include Godot and Node.js. Verify the matching SHA-256 before installing.
 
 - **Mac** — Open the DMG and drag AI First Pri to Applications. This build is ad hoc signed and has no Apple notarization. macOS may block the first launch.
-- **Windows** — Extract the whole archive, keep the `runtime` folder and double-click `AI First Pri.exe`. The Windows build is unsigned.
-- **Ubuntu / Linux** — Extract the portable archive, keep the `runtime` folder and run `./"AI First Pri"`. Supports both X11 and Wayland; on GNOME Wayland you can run `./linux/install-gnome-extension.sh` for edge docking, always-on-top and reliable window raising.
+- **Windows** — Extract the Portable ZIP, keep `current` and `Update.exe`, then open the top-level `AI First Pri.exe`. Windows builds are unsigned.
+- **Ubuntu / Linux** — Make the AppImage executable and open it. X11 and Wayland are supported. The TAR.GZ below also includes the GNOME extension and desktop installation scripts.
 
-**Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell. On Ubuntu, run `./"AI First Pri" --demo` from the extracted folder. The demo leaves your sessions and preferences untouched.
+Manual updates · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64.zip) · [Linux TAR.GZ](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.tar.gz)
+
+**Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell. On Ubuntu, run `./"AI First Pri" --demo` from the extracted TAR.GZ folder. The demo leaves your sessions and preferences untouched.
 
 ## Answer from the desktop
 
@@ -64,7 +68,7 @@ Both settings default to off. Sending affects real sessions and may use model cr
 
 ## Supported systems and apps
 
-![macOS and Windows are available. Ubuntu is planned. Orca is the default. T3 Code, ThinkRail and Codex in ChatGPT are experimental. Microsoft Copilot desktop is under evaluation.](docs/screenshots/support.svg)
+![macOS, Windows and Ubuntu are available. Orca is the default. T3 Code, ThinkRail and Codex in ChatGPT are experimental. Microsoft Copilot desktop is under evaluation.](docs/screenshots/support.svg)
 
 Tested on Apple Silicon, Windows 11 x64, Ubuntu 24.04 (X11 / GNOME 46) and Ubuntu 26.04 (Wayland / GNOME 50). Some Mac session jumps and minimized-window restores still need validation. ThinkRail may require manual chat selection without Accessibility permission. On Linux, Orca discovery checks `/opt/Orca/orca-ide` and the Orca CLI shim while ignoring the GNOME screen reader at `/usr/bin/orca`.
 
@@ -81,7 +85,7 @@ Open Settings, select **Source** in the sidebar and choose an app on the right. 
 
 No separate browser service is required. Codex only shows local sessions. A running task may be waiting for confirmation. [Connection details and status mapping](docs/orchestrators.md)
 
-**What’s next?** Ubuntu is our first Linux target. We’ll start with edge placement, click-through and switching back to sessions. We’re investigating access to Cowork tasks in the standalone [Microsoft Copilot desktop app](docs/orchestrators.md#microsoft-copilot-桌面版预研), a separate product from GitHub Copilot. Neither has a release date.
+**What’s next?** We’re investigating access to Cowork tasks in the standalone [Microsoft Copilot desktop app](docs/orchestrators.md#microsoft-copilot-桌面版预研), a separate product from GitHub Copilot. There is no release date yet.
 
 Claude Code and OpenCode work through Orca. [Request a standalone integration for either client, Cursor or Gemini CLI.](https://github.com/sanitor/ai_1st_pri/issues/new)
 

@@ -31,7 +31,7 @@ Velopack 负责生成更新包、合成增量和安装。应用调用随包的 U
 | Windows x64 | 带 Update.exe、current 和 .portable 的 Portable.zip | 原 ZIP 仍提供手动下载 |
 | Ubuntu x64 | AppImage，要求文件及父目录可写，支持挂载并提供 APPIMAGE、APPDIR | TAR.GZ 保留 GNOME 安装脚本等原有路径 |
 
-设置仍在 user://orca-appearance.cfg 的 classroom 段，键为 update_check、update_download、update_channel、update_last 和 update_pending。包与已签清单在 user://updates 中。包名由固定平台和版本生成，不执行清单指定的命令或任意下载地址。可用增量需要本地保留匹配的上版全量包，首次安装一般走全量。临时目录与正式文件分开，未通过校验的文件不会成为待安装版本。再次下载会清理超过一天的残余临时目录。
+设置仍在 user://orca-appearance.cfg 的 classroom 段，键为 update_check、update_download、update_channel、update_last、update_notice 和 update_pending。包与已签清单在 user://updates 中。包名由固定平台和版本生成，不执行清单指定的命令或任意下载地址。可用增量需要本地保留匹配的上版全量包，首次安装一般走全量。临时目录与正式文件分开，未通过校验的文件不会成为待安装版本。再次下载会清理超过一天的残余临时目录。
 
 ## 发行与密钥
 
@@ -54,4 +54,4 @@ node scripts/test-update-macos.cjs "dist/AI First Pri.app"
 DMG_SOURCE=dist/update-app bash scripts/package-3d-dmg.sh
 ```
 
-本地验证使用模拟的发布列表和本地文件流，实际运行原生安装程序，重启参数为 --check。macOS arm64 已验证 0.7.0 至本地测试版 0.7.1，未创建 GitHub 标签。Windows 已交叉打包核对结构。Windows、Ubuntu 尚需原生安装与升级验收，远端 Actions 和公开 Release 尚未试发。
+本地验证使用模拟的发布列表和本地文件流，实际运行原生安装程序，重启参数为 --check。macOS arm64 已验证 0.7.0 至本地测试版 0.7.1，未创建 GitHub 标签。Windows 已交叉打包核对结构。v0.8.0 三个平台均已通过 Actions 构建。标签任务使用只读权限查询历史版本，只有签名、摘要验证通过的旧包才能生成增量。若无法获取基包或增量无法复原，发布原始全量包。Windows、Ubuntu 尚需原生安装与升级验收。

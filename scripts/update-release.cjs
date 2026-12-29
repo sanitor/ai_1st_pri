@@ -15,7 +15,10 @@ function sign(manifest, privateKey) {
 
 async function base(target) {
   if (!targets.includes(target)) throw Error('Unknown platform')
-  const previous = client.select((await client.json(client.api)).filter(r=>
+  const releases = require('node:child_process').execFileSync('gh',
+    ['api',new URL(client.api).pathname + new URL(client.api).search],
+    {encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024})
+  const previous = client.select(JSON.parse(releases).filter(r=>!r.draft &&
     r.assets.some(a=>a.name === 'update-'+target+'.json')), 'beta')
   if (!previous || client.compare(previous.tag_name.slice(1),version) >= 0) return
   const url = client.downloads+previous.tag_name+'/'
@@ -24,7 +27,9 @@ async function base(target) {
   const name = client.assetName(manifest.version,target)
   const dir = path.join(root,'dist/base')
   fs.mkdirSync(dir,{recursive:true})
-  await client.download(url+name,path.join(dir,name),manifest.full,()=>{})
+  const file = path.join(dir,name)
+  await client.download(url+name,file+'.partial',manifest.full,()=>{})
+  fs.renameSync(file+'.partial',file)
 }
 
 async function prepare(dir, publish, publicKey, privateKey, releaseVersion = version) {
@@ -56,7 +61,9 @@ async function prepare(dir, publish, publicKey, privateKey, releaseVersion = ver
 }
 
 async function main() {
-  if (process.argv[2] === 'base') return base(process.argv[3])
+  if (process.argv[2] === 'base') return base(process.argv[3]).catch(error=>{
+    console.warn('::warning::No verified delta baseline, building full package only.',error.message)
+  })
   const publish = process.env.PUBLISH_BETA === 'true'
   const files = await prepare(process.cwd(),publish,fs.readFileSync(keyFile),
     publish ? null : crypto.createPrivateKey(process.env.UPDATE_SIGNING_KEY))

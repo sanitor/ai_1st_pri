@@ -19,6 +19,7 @@ var deadline := 0
 var next_poll := 0
 var next_check := 0
 var resume := false
+var retry_download := false
 var operation := ""
 var pending := ""
 
@@ -28,6 +29,9 @@ func setup(projects, worker: String) -> void:
 	current = FileAccess.get_file_as_string("res://VERSION").strip_edges()
 	executable = worker
 	available = FileAccess.file_exists(executable) and FileAccess.file_exists(WORKER)
+	restore(projects)
+
+func restore(projects) -> void:
 	channel = "stable" if projects.settings.get_value("classroom","update_channel","beta") == "stable" else "beta"
 	auto_check = projects.settings.get_value("classroom","update_check",true) == true
 	auto_download = projects.settings.get_value("classroom","update_download",true) == true
@@ -40,6 +44,18 @@ func setup(projects, worker: String) -> void:
 	elif saved is String and not saved.is_empty():
 		version = saved
 		resume = true
+	else:
+		# Keep the gear indicator across a restart without polling GitHub again.
+		var notice = projects.settings.get_value("classroom","update_notice",{})
+		if notice is Dictionary and notice.get("from") == current and notice.get("channel") == channel:
+			var candidate = notice.get("version")
+			if candidate is String and candidate.split(".").size() == 3 and notice.get("state") in ["available","manual"]:
+				for part in candidate.split("."):
+					if not part.is_valid_int() or part.length() > 8:
+						return
+				version = candidate
+				state = notice.state
+				retry_download = auto_check and auto_download and state == "available"
 
 func status() -> String:
 	var label := str({"idle":"软件更新","checking":"正在检查更新","available":"发现新版本","manual":"发现新版本",
@@ -74,8 +90,10 @@ func control(key: String, projects) -> bool:
 			channel = "stable" if channel == "beta" else "beta"
 			state = "idle"
 			resume = false
+			retry_download = false
 			version = ""
 			next_check = 0
+			projects.settings.set_value("classroom","update_notice",{})
 			projects.settings.set_value("classroom","update_last",0)
 			projects.settings.set_value("classroom","update_pending","")
 			return projects.save_preference(key,channel)
@@ -117,6 +135,9 @@ func tick(projects, now: int) -> bool:
 		if resume:
 			resume = false
 			start("resume")
+		elif retry_download:
+			retry_download = false
+			start("download")
 		elif auto_check and now >= next_check and state != "ready":
 			start("check")
 		return false
@@ -149,6 +170,8 @@ func tick(projects, now: int) -> bool:
 	if state == "installing":
 		return operation == "apply"
 	if state == "ready":
+		projects.settings.set_value("classroom","update_notice",{})
+		projects.settings.set_value("classroom","update_last",int(Time.get_unix_time_from_system()))
 		projects.save_preference("update_pending",version)
 	elif state == "error":
 		next_check = now+3600000
@@ -158,6 +181,8 @@ func tick(projects, now: int) -> bool:
 			state = "idle"
 			version = ""
 	else:
+		var notice := {"from":current,"channel":channel,"version":version,"state":state}
+		projects.settings.set_value("classroom","update_notice",notice if state in ["manual","available"] else {})
 		projects.save_preference("update_last",int(Time.get_unix_time_from_system()))
 		next_check = now+86400000
 		if state == "available" and auto_download and operation == "check":

@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.7.0 Beta" src="https://img.shields.io/badge/v0.7.0-Beta-E88B38">
+  <img alt="v0.8.1 Beta" src="https://img.shields.io/badge/v0.8.1-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <img alt="Ubuntu Linux x64" src="https://img.shields.io/badge/Ubuntu-x64-E95420">
@@ -29,23 +29,27 @@
 
 ## 下载
 
-**AI First Pri v0.7.0 Beta** · [更新说明](docs/releases/v0.7.0.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.8.1 Beta** · [更新说明](docs/releases/v0.8.1.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
 
 **升级提示**　点小人展开项目，再点任一成员收起并留下他。要回 AI 应用，点气泡里的「打开会话」。请先退出旧版。
 
 | 平台 | 下载 | 校验 |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip.sha256) |
-| Ubuntu 24.04 / 26.04 x64 · Vulkan | 见 [Ubuntu 源码运行与打包](apps/desktop/README.md#ubuntu--linux)（随下个版本发布 TAR.GZ） | — |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg.sha256) |
+| Windows x64 · Vulkan | [Portable ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip.sha256) |
+| Ubuntu 24.04 / 26.04 x64 · Vulkan | [AppImage](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage.sha256) |
+
+首次升级到 0.8 系列请手动安装。上表三种包支持在「应用设置」中检查更新、切换 Beta / Stable 频道和后台下载。更新包验证通过后，点击「重启更新」安装。Windows 和 Linux 的原地升级仍在验证。[更新机制与网络说明](docs/desktop-updates.md)
 
 发行包均内置 Godot 和 Node.js。安装前请核对 SHA-256。
 
 - **Mac** 打开 DMG，把 AI First Pri 拖到「应用程序」。此版本采用 ad hoc 签名，未经 Apple 公证，首次打开可能被系统拦截。
-- **Windows** 完整解压，保留 `runtime` 目录，双击 `AI First Pri.exe`。Windows 包未签名。
-- **Ubuntu / Linux** 完整解压便携包，保留 `runtime` 目录，运行 `./"AI First Pri"`（支持 X11 与 Wayland）。在 GNOME Wayland 上可运行 `./linux/install-gnome-extension.sh` 启用贴边、置顶和窗口唤起增强。
+- **Windows** 完整解压 Portable ZIP，保留 `current` 文件夹和 `Update.exe`，双击顶层 `AI First Pri.exe`。Windows 包未签名。
+- **Ubuntu / Linux** 授予 AppImage 执行权限后打开。支持 X11 与 Wayland。GNOME 扩展和手动安装脚本见下方 TAR.GZ。
 
-**先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`，或在 Ubuntu 解压目录运行 `./"AI First Pri" --demo`。演示不读取真实会话或个人设置。
+手动更新版 · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64.zip) · [Linux TAR.GZ](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.tar.gz)
+
+**先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`，或在 Ubuntu TAR.GZ 解压目录运行 `./"AI First Pri" --demo`。演示不读取真实会话或个人设置。
 
 ## 这一问，在气泡里就能答
 
@@ -66,7 +70,7 @@
 
 ## 支持的系统和应用
 
-![macOS 和 Windows 已支持，Ubuntu 在计划中。Orca 默认可用，T3 Code、ThinkRail 和 ChatGPT 中的 Codex 为实验接入，Microsoft Copilot 桌面版还在预研。](docs/screenshots/support-zh.svg)
+![支持 macOS、Windows 和 Ubuntu。Orca 默认可用，T3 Code、ThinkRail 和 ChatGPT 中的 Codex 为实验接入，Microsoft Copilot 桌面版还在预研。](docs/screenshots/support-zh.svg)
 
 实测 Apple Silicon Mac、Windows 11 x64 以及 Ubuntu 24.04（X11 / GNOME 46）与 Ubuntu 26.04（Wayland / GNOME 50）。Mac 上部分会话跳转和最小化恢复仍待验证。ThinkRail 没有辅助功能权限时可能需要手动选择聊天；Linux 下支持 Orca（自动识别 `/opt/Orca/orca-ide` 与 CLI shim，规避系统屏幕阅读器 `/usr/bin/orca`）、本地 Codex、T3 Code 与 ThinkRail。
 
@@ -83,7 +87,7 @@
 
 无需单独启动浏览器服务。Codex 只显示本地会话，部分运行中的任务可能正在等待确认。[连接设置和状态说明](docs/orchestrators.md)
 
-**接下来想接什么？** Ubuntu 是下一步的 Linux 目标，先验证桌面贴边、点击穿透和会话跳转。[Microsoft Copilot 独立桌面版](docs/orchestrators.md#microsoft-copilot-桌面版预研)还在研究如何获取 Cowork 任务，和 GitHub Copilot 是两个产品。Ubuntu 和 Microsoft Copilot 的接入都还没有发布日期。
+**接下来想接什么？** [Microsoft Copilot 独立桌面版](docs/orchestrators.md#microsoft-copilot-桌面版预研)还在研究如何获取 Cowork 任务，和 GitHub Copilot 是两个产品。还没有发布日期。
 
 通过 Orca 已可使用 Claude Code 和 OpenCode。我们也在收集独立接入它们以及 Cursor、Gemini CLI 的需求。[告诉我们你最想接入的应用。](https://github.com/sanitor/ai_1st_pri/issues/new)
 

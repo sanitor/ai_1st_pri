@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "apps/desktop"
@@ -107,12 +107,16 @@ def package(dist, version, base):
             # Verify every entry, then publish its deterministic result as the
             # next canonical full package, so consecutive patches share a base.
             rebuilt = temp/"rebuilt.nupkg"
-            run(updater,"patch","--old",base,"--delta",delta,"--output",rebuilt)
-            if not same_contents(full,rebuilt):
-                raise RuntimeError("Rebuilt package differs from original")
-            shutil.copy2(delta,out/delta.name)
-            manifest.update(base=base.name.split("-")[1],baseHash=spec(base)["sha256"],delta=spec(delta))
-            shutil.copyfile(rebuilt,full)
+            try:
+                run(updater,"patch","--old",base,"--delta",delta,"--output",rebuilt,timeout=120)
+                if not same_contents(full,rebuilt):
+                    raise ValueError("Rebuilt package differs from original")
+            except (subprocess.SubprocessError, BadZipFile, OSError, ValueError) as error:
+                print(f"::warning::Skipping unverified delta, using original full package. {error}")
+            else:
+                shutil.copy2(delta,out/delta.name)
+                manifest.update(base=base.name.split("-")[1],baseHash=spec(base)["sha256"],delta=spec(delta))
+                shutil.copyfile(rebuilt,full)
         manifest["full"] = spec(full)
         shutil.copy2(full,out/full.name)
         (out/f"update-{TARGET}.json").write_text(json.dumps(manifest),encoding="utf8")
@@ -126,7 +130,6 @@ if __name__ == "__main__":
     opts = args.parse_args()
     base = opts.base
     if not base and os.getenv("GITHUB_REF_TYPE") == "tag" and (APP/"updates/public.pem").exists():
-        # Fetch only a published, signed previous full package.
-        subprocess.run(["node",ROOT/"scripts/update-release.cjs","base",TARGET],cwd=ROOT,check=True)
+        # Only the preceding verification step promotes a download from .partial.
         base = next((opts.dist/"base").glob(f"*-{TARGET}-full.nupkg"),None)
     package(opts.dist.resolve(),opts.version,base.resolve() if base else None)

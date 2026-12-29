@@ -34,7 +34,7 @@ def chart(zh,mobile=False):
     text(28,41,'桌面系统' if zh else 'Desktop platforms',24)
     tile(0,'macOS','macOS 14+', 'Apple Silicon')
     tile(1,'Windows','Windows','x64')
-    tile(2,'Ubuntu','Ubuntu Linux','计划支持' if zh else 'Planned',2)
+    tile(2,'Ubuntu','Ubuntu Linux','24.04 / 26.04 · x64')
     out.append('<path stroke="#d1d8cd" d="M28 340H432"/>' if mobile else '<path stroke="#d1d8cd" d="M28 150H932"/>')
     text(28,378 if mobile else 190,'AI 应用' if zh else 'AI apps',24)
     text((421 if mobile else 925)-(157 if zh else 174),378 if mobile else 190,'每次连接一个来源' if zh else 'One app at a time',18,'#496659',500)

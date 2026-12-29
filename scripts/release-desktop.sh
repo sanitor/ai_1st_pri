@@ -27,7 +27,8 @@ assets=("$desktop" "$desktop.sha256" "$mac" "$mac.sha256" "$linux" "$linux.sha25
 
 if [[ -f ../apps/desktop/updates/public.pem ]]; then
   test -s ../update-assets.txt
-  mapfile -t updates < ../update-assets.txt
+  updates=()
+  while IFS= read -r item; do updates+=("$item"); done < ../update-assets.txt
   assets+=("${updates[@]}")
 else
   echo "::warning::No update trust key configured. Only the existing manual downloads will be published."

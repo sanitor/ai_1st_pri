@@ -29,6 +29,7 @@ func run() -> void:
 			assert(Ui.text(label) != label)
 	Ui.locale = "zh"
 	assert(Ui.text("等待") == "等待")
+	test_update_notice()
 	test_completion_leads()
 	test_initial_styles()
 	test_attention()
@@ -342,3 +343,18 @@ func test_completion_leads() -> void:
 	b.eventId = "fifth"
 	projects.update([a,b,c])
 	assert(projects.seats[0] == b)
+
+func test_update_notice() -> void:
+	var projects := Projects.new()
+	var updates := preload("res://classroom/updates.gd").new()
+	updates.current = "0.8.0"
+	updates.available = true
+	projects.save_preference("update_download",false)
+	projects.save_preference("update_notice",{"from":"0.8.0","version":"0.8.1","channel":"beta","state":"available"})
+	updates.restore(projects)
+	assert(updates.state == "available" and updates.version == "0.8.1" and not updates.retry_download)
+	updates.control("update_channel",projects)
+	assert(updates.state == "idle" and projects.settings.get_value("classroom","update_notice").is_empty())
+	projects.save_preference("update_notice",{"from":"0.8.0","version":"0.8.1","channel":"stable","state":"ready"})
+	updates.restore(projects)
+	assert(updates.state == "idle")

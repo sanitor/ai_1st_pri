@@ -7,9 +7,9 @@
 <rect x="339" y="65" width="56" height="56" rx="16" fill="#d5efe1"/><g transform="translate(347 73)" color="#0c6958" stroke="currentColor" fill="none" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M4 4h15v15H4zm17 0h15v15H21zM4 21h15v15H4zm17 0h15v15H21z"/></g>
 <text x="410" y="88" font-size="22" fill="#183e39" font-weight="650">Windows</text>
 <text x="410" y="114" font-size="18" fill="#0c6958" font-weight="520">x64</text>
-<rect x="650" y="65" width="56" height="56" rx="16" fill="#ffead3"/><g transform="translate(658 73)" color="#9b4b1d" stroke="currentColor" fill="none" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="11" stroke-dasharray="17 6" stroke-width="4"/><g fill="currentColor"><circle cx="4" cy="20" r="2"/><circle cx="28" cy="6" r="2"/><circle cx="28" cy="34" r="2"/></g></g>
+<rect x="650" y="65" width="56" height="56" rx="16" fill="#d5efe1"/><g transform="translate(658 73)" color="#0c6958" stroke="currentColor" fill="none" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="11" stroke-dasharray="17 6" stroke-width="4"/><g fill="currentColor"><circle cx="4" cy="20" r="2"/><circle cx="28" cy="6" r="2"/><circle cx="28" cy="34" r="2"/></g></g>
 <text x="721" y="88" font-size="22" fill="#183e39" font-weight="650">Ubuntu Linux</text>
-<text x="721" y="114" font-size="18" fill="#9b4b1d" font-weight="520">计划支持</text>
+<text x="721" y="114" font-size="18" fill="#0c6958" font-weight="520">24.04 / 26.04 · x64</text>
 <path stroke="#d1d8cd" d="M28 150H932"/>
 <text x="28" y="190" font-size="24" fill="#183e39" font-weight="650">AI 应用</text>
 <text x="768" y="190" font-size="18" fill="#496659" font-weight="500">每次连接一个来源</text>
