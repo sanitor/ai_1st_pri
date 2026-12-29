@@ -245,7 +245,7 @@ func test_bubble_actions() -> void:
 	var settings := ConfigFile.new()
 	settings.set_value("classroom","orca_terminal_questions",true)
 	feed.restore(settings)
-	assert(feed.questions == (OS.get_name() in ["macOS","Windows"]))
+	assert(feed.questions == (OS.get_name() in ["macOS","Windows","Linux"]))
 	settings.set_value("classroom","source","t3code")
 	feed.restore(settings)
 	assert(not feed.questions and feed.action_key() == "t3code_terminal_questions")

@@ -43,7 +43,7 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
   const source = create({spec,options,signal,checkVersion})
   try {
     const questions = ['orca','thinkrail','t3code'].includes(input.source) && input.terminalQuestions===true &&
-      input.summaries===true && ['darwin','win32'].includes(process.platform)
+      input.summaries===true && ['darwin','win32','linux'].includes(process.platform)
     if (Object.hasOwn(input,'artifact')) {
       const {id,token}=input.artifact||{}
       if (input.summaries!==true || input.focus || input.answer || !/^[a-f0-9]{64}$/.test(id)) return {ok:false}

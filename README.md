@@ -8,6 +8,7 @@
   <img alt="v0.7.0 Beta" src="https://img.shields.io/badge/v0.7.0-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
+  <img alt="Ubuntu Linux x64" src="https://img.shields.io/badge/Ubuntu-x64-E95420">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-147D72"></a>
 </p>
@@ -36,13 +37,15 @@ One column of desks leaves the rest of your screen free. Explore a technical ide
 | --- | --- | --- |
 | macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg.sha256) |
 | Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip.sha256) |
+| Ubuntu 24.04 / 26.04 x64 · Vulkan | See [Ubuntu build & packaging](apps/desktop/README.md#ubuntu--linux) (TAR.GZ ships with the next release) | — |
 
-Both packages include Godot and Node.js. Verify the matching SHA-256 before installing.
+Release packages include Godot and Node.js. Verify the matching SHA-256 before installing.
 
 - **Mac** — Open the DMG and drag AI First Pri to Applications. This build is ad hoc signed and has no Apple notarization. macOS may block the first launch.
 - **Windows** — Extract the whole archive, keep the `runtime` folder and double-click `AI First Pri.exe`. The Windows build is unsigned.
+- **Ubuntu / Linux** — Extract the portable archive, keep the `runtime` folder and run `./"AI First Pri"`. Supports both X11 and Wayland; on GNOME Wayland you can run `./linux/install-gnome-extension.sh` for edge docking, always-on-top and reliable window raising.
 
-**Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell from the extracted folder. The demo leaves your sessions and preferences untouched.
+**Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell. On Ubuntu, run `./"AI First Pri" --demo` from the extracted folder. The demo leaves your sessions and preferences untouched.
 
 ## Answer from the desktop
 
@@ -63,7 +66,7 @@ Both settings default to off. Sending affects real sessions and may use model cr
 
 ![macOS and Windows are available. Ubuntu is planned. Orca is the default. T3 Code, ThinkRail and Codex in ChatGPT are experimental. Microsoft Copilot desktop is under evaluation.](docs/screenshots/support.svg)
 
-Tested on Apple Silicon and Windows 11 x64. Some Mac session jumps and minimized-window restores still need validation. ThinkRail may require manual chat selection without Accessibility permission.
+Tested on Apple Silicon, Windows 11 x64, Ubuntu 24.04 (X11 / GNOME 46) and Ubuntu 26.04 (Wayland / GNOME 50). Some Mac session jumps and minimized-window restores still need validation. ThinkRail may require manual chat selection without Accessibility permission. On Linux, Orca discovery checks `/opt/Orca/orca-ide` and the Orca CLI shim while ignoring the GNOME screen reader at `/usr/bin/orca`.
 
 Settings checks the selected app and its dependencies. Hover over **Show location** to see paths, or click it to reveal the installation in Finder or File Explorer. If the app is missing, open its official download page and choose **Check again** after installing.
 
@@ -115,7 +118,7 @@ Watch the three **Kite** students change together while **Atlas** and **Bloom** 
 
 ## Development
 
-Use Godot 4.5.1, Python 3.11 and Node.js 24. Follow the [macOS](apps/desktop/README.md#macos) or [Windows](apps/desktop/README.md#从源码运行) setup guide, then run `python verify_classroom.py` in `apps/desktop`.
+Use Godot 4.5.1, Python 3.11 and Node.js 24. Follow the [macOS](apps/desktop/README.md#macos), [Ubuntu / Linux](apps/desktop/README.md#ubuntu--linux) or [Windows](apps/desktop/README.md#从源码运行) setup guide, then run `python verify_classroom.py` in `apps/desktop`.
 
 [Architecture](docs/architecture.md) · [Record demos](apps/desktop/README.md#readme) · [Plugin interface](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [Packaging and releases](docs/releasing.md) · [Apache 2.0](LICENSE)
 

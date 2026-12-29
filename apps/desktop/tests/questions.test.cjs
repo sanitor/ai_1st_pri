@@ -61,7 +61,7 @@ function fixture(client='codex',lines=codex){
   }
   return state
 }
-const desktop={skip:!['darwin','win32'].includes(process.platform)}
+const desktop={skip:!['darwin','win32','linux'].includes(process.platform)}
 
 test('no scan when off, wrong hover, old MCP opt-in or missing native wait hook',desktop,async()=>{
   const f=fixture()

@@ -22,6 +22,19 @@ function parseStarts(text) {
 }
 
 async function desktop(action,{pid,port},signal,fields) {
+  if (process.platform==='linux') {
+    const linux = require('../linux.cjs')
+    if (action==='verify') {
+      linux.verifyThinkRailProcess(pid,port,signal)
+      return
+    }
+    if (action==='show') {
+      await linux.revealThinkRail(pid,signal)
+      return
+    }
+    if (action==='workspace' || action==='tab') return
+    throw Error('Unsupported ThinkRail desktop action')
+  }
   const mac = process.platform==='darwin' ? require('../macos.cjs') : null
   if (mac && action==='verify') await mac.verifyPort(pid,port,signal)
   const helper = mac ? mac.helper : path.join(__dirname,'../../.godot/ThinkRailDesktop.exe')
@@ -55,6 +68,18 @@ async function discover(signal,dir=path.join(process.env.THINKRAIL_DATA_DIR||pat
 }
 function currentRoute() {
   try {
+    if (process.platform==='linux') {
+      const dirs = [
+        process.env.THINKRAIL_DESKTOP_USER_DATA,
+        path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(),'.config'),'ai.thinkrail.app','stable'),
+        path.join(process.env.XDG_DATA_HOME || path.join(homedir(),'.local','share'),'ai.thinkrail.app','stable'),
+      ].filter(Boolean)
+      for (const dir of dirs) {
+        const file = path.join(dir,'routes.json')
+        if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file,'utf8')).routes['local:main'] || ''
+      }
+      return ''
+    }
     const dir = process.platform==='darwin'
       ? process.env.THINKRAIL_DESKTOP_USER_DATA || path.join(homedir(),'Library','Application Support','ai.thinkrail.app','stable')
       : path.join(process.env.LOCALAPPDATA,'ai.thinkrail.app','stable')

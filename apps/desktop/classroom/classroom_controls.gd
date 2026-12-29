@@ -51,6 +51,7 @@ var unit := 1.
 var title_bar: Control
 var heading: Label
 var note: Label
+var gnome_bridge := false
 
 func box(color: Color, radius: int, border := 1) -> StyleBoxFlat:
 	var shape := StyleBoxFlat.new()
@@ -62,6 +63,7 @@ func box(color: Color, radius: int, border := 1) -> StyleBoxFlat:
 
 func setup(study, face: Font) -> void:
 	var root: Window = study.root
+	gnome_bridge = study.overlay != null and study.overlay.gnome_bridge
 	font = face
 	z_index = 8
 	root.add_child(self)
@@ -177,9 +179,12 @@ func show_page(canvas: Vector2i, extent: Vector2i, root: Window) -> void:
 	panel.size = extent
 	if panel.visible:
 		var area := DisplayServer.screen_get_usable_rect(screen)
-		panel.position = (middle-extent/2).clamp(area.position,area.end-extent)
+		var pos := (middle-extent/2).clamp(area.position,area.end-extent)
+		panel.position = pos
+		if gnome_bridge:
+			preload("res://overlay/windows_overlay.gd").place_via_gnome(panel,pos,true,false)
 	else:
-		DesktopPopup.show_centered(panel,root)
+		DesktopPopup.show_centered(panel,root,gnome_bridge)
 
 func draw_frame() -> void:
 	var sidebar := box(Color("f7ead1"),21,0)
@@ -446,7 +451,7 @@ func layout_app(projects,overlay) -> void:
 	buttons.questions.disabled = not summaries
 	buttons.questions.tooltip_text = Ui.text("悬停读取当前请求。提交会答题、追加消息或处理一次性授权。请勿输入敏感信息。")
 	for i in keys.size():
-		if i == 2 and (is_demo or feed.source not in ["orca","thinkrail","t3code"] or OS.get_name() not in ["macOS","Windows"]):
+		if i == 2 and (is_demo or feed.source not in ["orca","thinkrail","t3code"] or OS.get_name() not in ["macOS","Windows","Linux"]):
 			continue
 		var button: Button = buttons[keys[i]]
 		button.text = Ui.text(labels[i])

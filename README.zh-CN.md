@@ -8,6 +8,7 @@
   <img alt="v0.7.0 Beta" src="https://img.shields.io/badge/v0.7.0-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
+  <img alt="Ubuntu Linux x64" src="https://img.shields.io/badge/Ubuntu-x64-E95420">
   <a href="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml"><img alt="Desktop CI" src="https://github.com/sanitor/ai_1st_pri/actions/workflows/desktop.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-147D72"></a>
 </p>
@@ -36,13 +37,15 @@
 | --- | --- | --- |
 | macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-macOS-arm64.dmg.sha256) |
 | Windows x64 · Vulkan | [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.7.0/AI-First-Pri-v0.7.0-Windows-x64.zip.sha256) |
+| Ubuntu 24.04 / 26.04 x64 · Vulkan | 见 [Ubuntu 源码运行与打包](apps/desktop/README.md#ubuntu--linux)（随下个版本发布 TAR.GZ） | — |
 
-两个版本均内置 Godot 和 Node.js。安装前请核对 SHA-256。
+发行包均内置 Godot 和 Node.js。安装前请核对 SHA-256。
 
 - **Mac** 打开 DMG，把 AI First Pri 拖到「应用程序」。此版本采用 ad hoc 签名，未经 Apple 公证，首次打开可能被系统拦截。
 - **Windows** 完整解压，保留 `runtime` 目录，双击 `AI First Pri.exe`。Windows 包未签名。
+- **Ubuntu / Linux** 完整解压便携包，保留 `runtime` 目录，运行 `./"AI First Pri"`（支持 X11 与 Wayland）。在 GNOME Wayland 上可运行 `./linux/install-gnome-extension.sh` 启用贴边、置顶和窗口唤起增强。
 
-**先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，或在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`。演示不读取真实会话或个人设置。
+**先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`，或在 Ubuntu 解压目录运行 `./"AI First Pri" --demo`。演示不读取真实会话或个人设置。
 
 ## 这一问，在气泡里就能答
 
@@ -65,7 +68,7 @@
 
 ![macOS 和 Windows 已支持，Ubuntu 在计划中。Orca 默认可用，T3 Code、ThinkRail 和 ChatGPT 中的 Codex 为实验接入，Microsoft Copilot 桌面版还在预研。](docs/screenshots/support-zh.svg)
 
-实测 Apple Silicon Mac 和 Windows 11 x64。Mac 上部分会话跳转和最小化恢复仍待验证。ThinkRail 没有辅助功能权限时可能需要手动选择聊天。
+实测 Apple Silicon Mac、Windows 11 x64 以及 Ubuntu 24.04（X11 / GNOME 46）与 Ubuntu 26.04（Wayland / GNOME 50）。Mac 上部分会话跳转和最小化恢复仍待验证。ThinkRail 没有辅助功能权限时可能需要手动选择聊天；Linux 下支持 Orca（自动识别 `/opt/Orca/orca-ide` 与 CLI shim，规避系统屏幕阅读器 `/usr/bin/orca`）、本地 Codex、T3 Code 与 ThinkRail。
 
 设置会检查当前来源和依赖。悬停「显示位置」查看路径，点击可在文件管理器中定位。缺少应用时可打开官方下载页，安装后点「重新检测」。
 
@@ -117,7 +120,7 @@
 
 ## 开发与测试
 
-使用 Godot 4.5.1、Python 3.11 和 Node.js 24。按 [macOS](apps/desktop/README.md#macos) 或 [Windows](apps/desktop/README.md#从源码运行) 准备开发环境后，在 `apps/desktop` 运行 `python verify_classroom.py`。
+使用 Godot 4.5.1、Python 3.11 和 Node.js 24。按 [macOS](apps/desktop/README.md#macos)、[Ubuntu / Linux](apps/desktop/README.md#ubuntu--linux) 或 [Windows](apps/desktop/README.md#从源码运行) 准备开发环境后，在 `apps/desktop` 运行 `python verify_classroom.py`。
 
 [软件架构](docs/architecture.md) · [录制演示](apps/desktop/README.md#readme) · [插件接口](docs/orchestrators.md#插件接口) · [CI](.github/workflows/desktop.yml) · [打包与发布](docs/releasing.md) · [Apache 2.0](LICENSE)
 

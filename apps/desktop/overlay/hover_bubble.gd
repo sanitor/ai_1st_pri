@@ -40,22 +40,24 @@ var cached_width := 0
 var cached_height := 0
 var measured_width := 0
 var text := ""
+var panel_hovered := false
+var gnome_bridge := false
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var regular := SystemFont.new()
-	regular.font_names = PackedStringArray(["Arial","Segoe UI"])
+	regular.font_names = PackedStringArray(["Arial","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans","Noto Sans CJK SC"])
 	var bold := SystemFont.new()
-	bold.font_names = PackedStringArray(["Arial Rounded MT Bold","Arial","Segoe UI"])
+	bold.font_names = PackedStringArray(["Arial Rounded MT Bold","Arial","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans","Noto Sans CJK SC"])
 	bold.font_weight = 700
 	# Let Godot resolve CJK glyphs. Some macOS font collections are
 	# readable on disk but cannot be opened directly by FreeType.
 	# Other windows borrow the original classroom typeface from this control.
 	var classroom := SystemFont.new()
 	classroom.font_weight = 700
-	classroom.font_names = PackedStringArray(["Arial Rounded MT","Arial Rounded MT Bold","Comic Sans MS","Segoe UI"])
+	classroom.font_names = PackedStringArray(["Arial Rounded MT","Arial Rounded MT Bold","Comic Sans MS","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans"])
 	var fallback := SystemFont.new()
-	fallback.font_names = PackedStringArray(["YouYuan","幼圆","Microsoft YaHei UI"])
+	fallback.font_names = PackedStringArray(["YouYuan","幼圆","Microsoft YaHei UI","Noto Sans CJK SC","WenQuanYi Micro Hei","Droid Sans Fallback"])
 	var rounded := FontVariation.new()
 	rounded.base_font = fallback
 	rounded.variation_embolden = 1.05
@@ -441,6 +443,7 @@ func attach(root: Window) -> void:
 	panel = Window.new()
 	panel.visible = false
 	panel.force_native = true
+	panel.title = "AI First Pri · Bubble"
 	panel.borderless = true
 	panel.transparent = true
 	panel.transparent_bg = true
@@ -451,6 +454,8 @@ func attach(root: Window) -> void:
 	panel.initial_position = Window.WINDOW_INITIAL_POSITION_ABSOLUTE
 	root.add_child(panel)
 	panel.add_child(self)
+	panel.mouse_entered.connect(func(): panel_hovered = true)
+	panel.mouse_exited.connect(func(): panel_hovered = false)
 	panel.close_requested.connect(dismiss)
 	panel.window_input.connect(func(event: InputEvent):
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -519,13 +524,18 @@ func dismiss() -> void:
 # Keep the current student while the pointer crosses the gap or travels
 # left across other members in an expanded row. Stopping releases the lock.
 func retain(pointer: Vector2i, now: int) -> bool:
-	var delta := pointer-last_pointer
+	var prev := last_pointer
+	var delta := pointer-prev
 	last_pointer = pointer
 	if not panel.visible or panel.mouse_passthrough:
+		panel_hovered = false
 		return false
 	var bounds := Rect2i(panel.position,panel.size)
-	if bounds.has_point(pointer) or (entry.visible and entry.has_focus() and panel.has_focus()):
+	if panel_hovered or bounds.has_point(pointer) or (entry.visible and entry.has_focus() and panel.has_focus()):
 		hold_until = now+180
+		return true
+	if OS.get_name() == "Linux" and pointer.x <= -5000 and prev.x >= bounds.end.x and prev.x <= bounds.end.x+48 and prev.y >= bounds.position.y and prev.y < bounds.end.y:
+		hold_until = now+220
 		return true
 	if delta.x < 0 and pointer.x >= bounds.end.x and pointer.y >= bounds.position.y and pointer.y < bounds.end.y:
 		hold_until = now+180
@@ -644,12 +654,15 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 	if tail_y != tip:
 		tail_y = tip
 		queue_redraw()
+	var moved := panel.position != origin or not panel.visible
 	if panel.size != extent:
 		panel.size = extent
 	if panel.position != origin:
 		panel.position = origin
 	if not panel.visible:
 		panel.show()
+	if gnome_bridge and moved:
+		preload("res://overlay/windows_overlay.gd").place_via_gnome(panel,origin,true,true)
 
 func single_line(value: String) -> String:
 	return " ".join(value.split("\n",false)).replace("\r"," ").replace("\t"," ").strip_edges()

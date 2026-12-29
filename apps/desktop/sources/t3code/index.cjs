@@ -11,6 +11,7 @@ function executable(env=process.env,home=homedir(),isFile=file=>statSync(file,{t
   const dirs = [...(env.PATH || '').split(path.delimiter),
     path.join(home,'.local','bin'),path.join(home,'.t3','bin')]
   if (process.platform==='darwin') dirs.push('/opt/homebrew/bin','/usr/local/bin')
+  if (process.platform==='linux') dirs.push('/usr/local/bin')
   if (env.APPDATA) dirs.push(path.join(env.APPDATA,'npm'))
   for (const value of dirs) {
     const dir = value.replace(/^"(.*)"$/,'$1')
@@ -32,12 +33,21 @@ function executable(env=process.env,home=homedir(),isFile=file=>statSync(file,{t
     }
   }
   if (runtime) {
-    const archive = process.platform==='darwin' ? '../Resources/app.asar' : 'resources/server.asar'
-    return {file:runtime,args:[path.join(path.dirname(runtime),archive,'apps/server/dist/bin.mjs')],
+    const dir = path.dirname(runtime)
+    const archive = process.platform==='darwin'
+      ? path.join(dir,'../Resources/app.asar')
+      : process.platform==='linux'
+        ? (['resources/server.asar','resources/app.asar'].map(rel=>path.join(dir,rel)).find(isFile) || path.join(dir,'resources/server.asar'))
+        : path.join(dir,'resources/server.asar')
+    return {file:runtime,args:[path.join(archive,'apps/server/dist/bin.mjs')],
       env:{...env,ELECTRON_RUN_AS_NODE:'1',T3CODE_DESKTOP_CLI_LAUNCHER:'1'}}
   }
   if (process.platform==='darwin') {
     const bundle = require('../macos.cjs').t3Bundle(env,home,isFile)
+    if (bundle) return bundle
+  }
+  if (process.platform==='linux') {
+    const bundle = require('../linux.cjs').t3Bundle(env,home,isFile)
     if (bundle) return bundle
   }
   if (env.LOCALAPPDATA) {
