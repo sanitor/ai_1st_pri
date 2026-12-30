@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AI First Pri
+Comment=Follow local coding agents in a tiny 3D desktop classroom
+Comment[zh_CN]=在桌面边缘的小教室里查看编程助手的进度
+Exec=ai-first-pri
+Icon=${SNAP}/meta/gui/icon.svg
+Terminal=false
+Categories=Development;
+StartupWMClass=AI 1st Pri Clay Study

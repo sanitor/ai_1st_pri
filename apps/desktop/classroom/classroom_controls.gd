@@ -535,7 +535,9 @@ func layout_app(projects,overlay) -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	place(note,Rect2(276,402 if compact else 566,760,40),14,1.)
 
-	if compact:
+	if not updates.store.is_empty():
+		note.text += "     ·     v"+updates.current+"     "+Ui.text(updates.store)
+	elif compact:
 		layout_updates()
 
 func layout_updates() -> void:

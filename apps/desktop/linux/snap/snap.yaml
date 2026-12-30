@@ -1,0 +1,28 @@
+name: ai-first-pri
+version: '@VERSION@'
+title: AI First Pri
+summary: Follow your coding agents in a tiny 3D desktop classroom
+description: |
+  Keep your screen free while your agents work. Each project gets a row of
+  students at the screen edge. Hover to read a session, spot requests for
+  input, and return to the right client. Customize outfits and hairstyles.
+
+  AI First Pri runs locally on your device. We collect no personal data
+  or telemetry. Optional replies go to the selected local client, which
+  may contact its own service provider.
+
+  Requires a Vulkan-capable desktop and a supported local client such as
+  Orca for live sessions. Try ai-first-pri --demo without an account.
+  Live replies may use third-party credits. Classic access is needed to
+  work with local client tools and sessions. For GNOME Wayland window
+  integration, run ai-first-pri.gnome-extension and follow its instructions.
+license: Apache-2.0
+base: core24
+architectures: [amd64]
+confinement: classic
+grade: stable
+apps:
+  ai-first-pri:
+    command: launch
+  gnome-extension:
+    command: linux/install-gnome-extension.sh
