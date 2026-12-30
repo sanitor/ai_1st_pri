@@ -12,6 +12,7 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"由 Snap Store 更新":"Updated by Snap Store",
 	"由 Microsoft Store 更新":"Updated by Microsoft Store",
 	"重试":"Retry","软件更新":"Software updates","自动检查":"Auto-check","自动下载":"Auto-download","检查更新":"Check for updates",
 	"正在检查更新":"Checking…","发现新版本":"Available","已是最新版本":"Up to date","正在下载":"Downloading",

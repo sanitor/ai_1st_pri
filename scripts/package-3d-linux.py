@@ -111,9 +111,33 @@ boot_splash/bg_color=Color(0,0,0,0)""")
     notices_for(runtime, engine, run)
 
 
+def pack_snap(folder, version):
+    # Reuse the tested staging tree, never mutate the portable archive.
+    source = APP / "linux/snap"
+    meta = folder / "meta"
+    gui = meta / "gui"
+    gui.mkdir(parents=True)
+    manifest = (source / "snap.yaml").read_text(encoding="utf8")
+    (meta / "snap.yaml").write_text(manifest.replace("@VERSION@", version), encoding="utf8")
+    shutil.copy2(source / "ai-first-pri.desktop", gui)
+    runtime = folder / "runtime"
+    shutil.copy2(runtime / "classroom.svg", gui / "icon.svg")
+    (runtime / "snap-store").touch()
+    shutil.rmtree(runtime / "updates")
+    (folder / "AI First Pri").rename(folder / "launch")
+    for name in ("install-desktop.sh", "README.txt"):
+        (folder / name).unlink()
+    subprocess.run(["snap", "pack", str(folder), str(DIST)], check=True)
+    snap = DIST / f"ai-first-pri_{version}_amd64.snap"
+    line = f"{digest(snap)}  {snap.name}"
+    (DIST / (snap.name + ".sha256")).write_text(line + "\n", encoding="ascii")
+    print("PASS Snap package", line)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tag")
+    parser.add_argument("--snap", action="store_true", help="also pack a Classic Snap candidate")
     parser.add_argument("--rebuild", action="store_true", help="regenerate both LODs from source")
     args = parser.parse_args()
     if not sys.platform.startswith("linux"):
@@ -167,6 +191,8 @@ def main():
         run([runtime / "godot", *CHECK], runtime, markers)
         run([app_root / "AI First Pri", "--check"], ROOT, markers)
         archive.replace(DIST / name)
+        if args.snap:
+            pack_snap(folder, version)
 
     line = f"{digest(DIST / name)}  {name}"
     (DIST / (name + ".sha256")).write_bytes((line + "\n").encode("ascii"))

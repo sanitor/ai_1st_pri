@@ -12,7 +12,7 @@ var version := ""
 var percent := 0
 var executable := ""
 var available := false
-var store := false
+var store := ""
 var revision := 0
 var process := {}
 var response := ""
@@ -28,8 +28,11 @@ func setup(projects, worker: String) -> void:
 	if not FileAccess.file_exists("res://VERSION"):
 		return
 	current = FileAccess.get_file_as_string("res://VERSION").strip_edges()
-	store = FileAccess.file_exists("res://microsoft-store")
-	if store:
+	if FileAccess.file_exists("res://microsoft-store"):
+		store = "由 Microsoft Store 更新"
+	elif FileAccess.file_exists("res://snap-store"):
+		store = "由 Snap Store 更新"
+	if not store.is_empty():
 		return
 	executable = worker
 	available = FileAccess.file_exists(executable) and FileAccess.file_exists(WORKER)
