@@ -149,7 +149,10 @@ function queued(frame,question) {
   if (start<0 || !question || question.length>500 || unsafe(question)) return null
   const body=rows.slice(start+1)
   let cursor=-1,options=[]
-  const collapsed=body.length===5 && body[0]==='? 1 question' && body[1]==='⇧← to answer' &&
+  // Managed Codex shows a countdown while work continues. It disappears
+  // without changing the question, so keep it out of the menu and token.
+  const collapsed=body.length===5 && /^\? 1 question(?: · \d{1,3}s)?$/.test(body[0]) &&
+    body[1]==='⇧← to answer' &&
     body[2]==='› Ask Codex to do anything' && /^← for agents · \? for shortcuts(?:\s|$)/.test(body[4])
   if (collapsed) {
     const at=rows.lastIndexOf('? '+question,start-1)

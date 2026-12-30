@@ -589,6 +589,35 @@ test('Codex queue is read-only on hover and reconciles the expanded choices befo
   assert.equal(f.keys.length,3)
 })
 
+test('Codex offers all choices during the live countdown and keeps the selection when it expires',desktop,async()=>{
+  const timed=seconds=>collapsed.flatMap(line=>line.includes('Working (')?
+    ['  • 稍后决定','    ▸ Running a command',line+' · 1 background terminal running']:
+    [line.replace('1 question','1 question · '+seconds+'s')])
+  const f=queuedFixture(timed(14))
+  const answer=await f.prompt()
+  for(const seconds of [5,1,0,null]){
+    f.screen.latestCursor++
+    f.screen.tail=timed(seconds).map(line=>line.replace(' · nulls',''))
+    const {seats:[seat]}=await f.get({hover:answer.id})
+    assert.equal(seat.prompt.token,answer.token)
+    assert.deepEqual(seat.prompt.options,['图片 PNG','文档 PDF','稍后决定'])
+  }
+  assert.deepEqual(f.keys,[])
+  for(const invalid of ['2 questions · 5s','1 question · unknown','1 question · 14s extra']){
+    f.screen.tail=timed(14).map(line=>line.replace('1 question · 14s',invalid))
+    assert.equal((await f.get({hover:answer.id})).seats[0].prompt,undefined)
+  }
+  f.screen.tail=timed(2)
+  const menu=[...expanded.slice(0,4),'    3. 稍后决定','    4. Other',expanded.at(-1)]
+  f.onKey=()=>{
+    if(f.keys.length===1)f.screen.tail=menu
+    if(f.keys.length===2)f.screen.tail=menu.map(s=>s.replace('› 1.','  1.').replace('  2.','› 2.'))
+    if(f.keys.length===3)f.screen.tail=['↪ Re: 请选择格式','  文档 PDF']
+  }
+  assert.equal((await f.get({answer})).ok,true)
+  assert.deepEqual(f.keys,[['--text','\x1b[1;2D'],['--text','\x1b[B'],['--enter']])
+})
+
 test('Codex never submits a stale transcript preview or opens a different queue',desktop,async()=>{
   for(const lines of [expanded.slice(0,-1),expanded.map(s=>s.replace('图片','其他')),expanded.map(s=>s.replace('格式','文件'))]){
     const f=queuedFixture(),answer=await f.prompt()

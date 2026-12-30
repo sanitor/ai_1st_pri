@@ -811,6 +811,28 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 			assert(live.feed.pending_answer == {"id":target,"token":token,"indices":expected})
 			assert(live.feed.pending_focus.is_empty())
 			live.feed.pending_answer = {}
+		# A visible async question goes directly to radio choices. An
+		# unrelated agent update must not reset the selection.
+		var timed := details.duplicate(true)
+		for s in timed:
+			s.mode = "wait"
+			s.attention = true
+			s.eventId = "timed".sha256_text()
+			s.prompt = {"kind":"queued","question":"选择导出格式","options":["图片 PNG","文档 PDF","稍后决定"],"multiple":false,"token":"timed"}
+		bubble.clear_content()
+		live.accept(study,timed.duplicate(true))
+		await render(study,live,4)
+		assert(bubble.choices.size() == 3 and bubble.links.submit.text == "提交" and bubble.links.submit.disabled)
+		input.click(bubble,bubble.choices[1])
+		for s in timed:
+			s.reply = "仍在工作"
+		live.accept(study,timed.duplicate(true))
+		await render(study,live,3)
+		assert(bubble.checked_indices() == [1] and live.feed.pending_answer.is_empty())
+		var timed_target: String = bubble.seat_id
+		input.click(bubble,bubble.links.submit)
+		assert(live.feed.pending_answer == {"id":timed_target,"indices":[1],"token":"timed"})
+		live.feed.pending_answer = {}
 		var queued := details.duplicate(true)
 		for s in queued:
 			s.mode = "wait"

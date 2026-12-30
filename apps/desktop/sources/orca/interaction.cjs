@@ -67,7 +67,7 @@ function queueComposer(frame, text='') {
   if (!composer('codex', frame, text)) return false
   const rows=frame.tail.map(s=>s.trim())
   if (!rows.some(s=>/^• Working \(.+ • esc to interrupt\)$/.test(s))) return false
-  if (rows.some(s=>/^\? \d+ questions?$/.test(s) || /^(?:⇧←|shift\s*\+\s*←)\s+to answer$/i.test(s))) return false
+  if (rows.some(s=>/^\? \d+ questions?\b/.test(s) || /^(?:⇧←|shift\s*\+\s*←)\s+to answer$/i.test(s))) return false
   if (rows.some(s=>/^enter submit\s+⌃\] skip\s+⇧→ main prompt$/.test(s))) return false
   return !parse('codex',{...frame,draft:''})
 }
@@ -90,7 +90,7 @@ function queuedFollow(frame, text) {
   const rows=queueRows(frame)
   if (!rows) return false
   const body=rows.slice(1)
-  if (body.some(s=>/^\? \d+ questions?$/.test(s) || /^(?:⇧←|shift\s*\+\s*←)\s+to answer$/i.test(s))) return false
+  if (body.some(s=>/^\? \d+ questions?\b/.test(s) || /^(?:⇧←|shift\s*\+\s*←)\s+to answer$/i.test(s))) return false
   const entries=body.filter(s=>s.startsWith('↳ ') || s.startsWith('• ')).map(s=>s.slice(2).trim())
   return entries.some(entry=>{
     if (entry===text) return true
