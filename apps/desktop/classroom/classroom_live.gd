@@ -114,7 +114,7 @@ func setup_label(study,args) -> void:
 		feed.restore(projects.settings)
 		attention.load_source(feed.source,projects.settings)
 		label.action.connect(local_action.bind(study))
-		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",false) == true
+		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",true) == true
 		controls.feed = feed
 		if not replay and not demo and not audit and not args.has("--orca-integration"):
 			controls.updates.setup(projects,feed.node_path)
@@ -336,7 +336,7 @@ func control_action(key: String,study) -> void:
 				projects.selected_id = ""
 				arrange(study)
 		"questions":
-			if not demo and controls.summaries and feed.source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows","Linux"]:
+			if not demo and controls.summaries and feed.supports_actions():
 				feed.questions = not feed.questions
 				if not projects.save_preference(feed.action_key(),feed.questions):
 					save_warning()

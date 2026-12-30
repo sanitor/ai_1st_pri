@@ -276,9 +276,15 @@ func test_attention() -> void:
 func test_bubble_actions() -> void:
 	var feed := preload("res://classroom/session_feed.gd").new()
 	var settings := ConfigFile.new()
-	settings.set_value("classroom","orca_terminal_questions",true)
+	for id in ["orca","thinkrail","t3code"]:
+		settings.set_value("classroom","source",id)
+		feed.restore(settings)
+		assert(feed.questions and feed.action_key() == id+"_terminal_questions")
+		settings.set_value("classroom",feed.action_key(),false)
+	settings.set_value("classroom","source","codex")
+	settings.set_value("classroom","codex_terminal_questions",true)
 	feed.restore(settings)
-	assert(feed.questions == (OS.get_name() in ["macOS","Windows","Linux"]))
+	assert(not feed.questions)
 	settings.set_value("classroom","source","t3code")
 	feed.restore(settings)
 	assert(not feed.questions and feed.action_key() == "t3code_terminal_questions")

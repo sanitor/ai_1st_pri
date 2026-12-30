@@ -155,7 +155,7 @@ func run(study,live,path: String) -> void:
 	assert(not DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH,panel.get_window_id()))
 	assert(DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS,panel.get_window_id()))
 	assert(panel.position.x+panel.size.x == study.root.position.x+roundi(study.root.size.x*.6) and Vector2(study.root.size) == size)
-	assert(live.label.links.focus.visible and not live.controls.summaries)
+	assert(live.label.links.focus.visible and live.controls.summaries)
 	live.label.links.focus.button_down.emit()
 	live.visible_rows[2].revision = "updated"
 	live.label.links.focus.pressed.emit()
@@ -530,6 +530,8 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	controls.updates.version = "0.8.0"
 	controls.updates.available = true
 	await visit(study,live,args,"tab/1","app")
+	assert(controls.buttons.questions.text == "气泡操作" and controls.buttons.questions.get_meta("on"))
+	assert(controls.buttons.summaries.get_meta("on"))
 	assert(controls.buttons.update_now.visible and controls.buttons.update_now.text == "重启更新")
 	assert(not controls.buttons.has("next") and not controls.buttons.has("prev"))
 	# Current options fit. Exercise overflow with a shorter detail viewport.
@@ -694,7 +696,10 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 		if seat.attention:
 			seat.mode = "wait"
 	var controls = live.controls
-	assert(not controls.summaries)
+	assert(controls.summaries and live.feed.questions)
+	controls.buttons.summaries.pressed.emit()
+	assert(not controls.summaries and live.feed.questions)
+	assert(not live.projects.settings.get_value("classroom","hover_excerpts"))
 	live.until = 0
 	study.overlay.test_point = Vector2(.5,.33)
 	controls.buttons.summaries.pressed.emit()
@@ -779,7 +784,9 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	await render(study,live,3)
 	assert(live.label.heading.get_line_count() == 1 and live.label.body.text == "修改布局" and panel.size.y <= compact_size.y)
 	if OS.get_name() in ["macOS","Windows","Linux"]:
-		assert(not live.feed.questions and live.feed.source == "orca")
+		assert(live.feed.questions and live.feed.source == "orca")
+		controls.buttons.questions.pressed.emit()
+		assert(not live.feed.questions and not live.projects.settings.get_value("classroom","orca_terminal_questions"))
 		controls.buttons.questions.pressed.emit()
 		assert(live.projects.settings.get_value("classroom","orca_terminal_questions"))
 		for multiple in [false,true]:
@@ -963,7 +970,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 			assert(panel.get_texture().get_image().save_png(permission_path) == OK)
 		controls.buttons.questions.pressed.emit()
 		assert(not live.feed.questions and live.rows.all(func(s): return not s.has("prompt")))
-		print("PASS Orca opt-in: single, multiple, explicit submit, clearing")
+		print("PASS Orca actions: single, multiple, explicit submit, clearing")
 	for seat in details:
 		seat.reply = excerpt
 	controls.buttons.summaries.pressed.emit()
@@ -975,7 +982,7 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	assert(not live.label.text.contains(excerpt) and live.label.heading.get_line_count() == 1 and live.label.body.text.is_empty())
 	assert(live.rows.all(func(s): return not s.has("summary") and not s.has("reply")))
 	study.overlay.test_point = Vector2(-1,-1)
-	print("PASS local excerpt: opt-in, placement, immediate clear and stale poll discard")
+	print("PASS local excerpt: default on, placement, immediate clear and stale poll discard")
 
 func check_narrow(study,live,desk_width: int) -> void:
 	var projects = live.projects

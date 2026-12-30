@@ -53,8 +53,8 @@ Manual updates · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/d
 
 ## Answer from the desktop
 
-1. **Check the result.** In Settings → App Settings, enable **Task excerpts on hover**. Read the latest reply and open supported project files such as images and PDFs in your system viewer.
-2. **Reply in place.** Enable **Bubble actions · Beta** for your source. Choose an answer or type one when available, then submit. After completion, try a follow-up like “Export another copy with a transparent background.”
+1. **Check the result.** Hover over a student to read the latest reply and open supported project files such as images and PDFs in your system viewer.
+2. **Reply in place.** Choose an answer or type one when available, then submit. After completion, try a follow-up like “Export another copy with a transparent background.”
 3. **Get back to your day.** Mark the result read locally or step through waiting agents with the arrows.
 
 | Source | Answer in the bubble | Follow up after completion |
@@ -64,7 +64,7 @@ Manual updates · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/d
 | T3 Code | Return to thread | Yes |
 | Local Codex index | Read-only | Read-only |
 
-Both settings default to off. Sending affects real sessions and may use model credits. Use trusted sessions and avoid typing in the terminal during submission. One-time approval is limited to certain new text files in Claude Code through Orca. Windows device testing of bubble actions is pending. [Try the interactive example](https://sanitor.github.io/ai_1st_pri/#reply)
+**Task excerpts on hover** and **Bubble actions** are on by default for supported sources. Change them in Settings → App Settings. Turning off excerpts also pauses bubble actions. Sending affects real sessions and may use model credits. Use trusted sessions and avoid typing in the terminal during submission. One-time approval is limited to certain new text files in Claude Code through Orca. Windows device testing of bubble actions is pending. [Try the interactive example](https://sanitor.github.io/ai_1st_pri/#reply)
 
 ## Supported systems and apps
 
@@ -104,7 +104,7 @@ Claude Code and OpenCode work through Orca. [Request a standalone integration fo
 - **Find the next decision.** Enable **Needs attention only** to show projects with waiting agents, unread results or interruptions. The page indicator highlights activity on other pages.
 - **Switch languages.** The app starts in Chinese on Chinese systems and English elsewhere. Use **中文** or **English** at the bottom of the settings sidebar to switch instantly. The × beside the gear quits the app.
 
-> **Sharing your screen?** Task excerpts are off by default. Project labels, workspaces and agent states can still be visible. Quit the overlay if those details are sensitive.
+> **Sharing your screen?** Turn off **Task excerpts on hover** before sharing. Project labels, workspaces and agent states can still be visible. Quit the overlay if those details are sensitive.
 
 ## Meet your agents
 

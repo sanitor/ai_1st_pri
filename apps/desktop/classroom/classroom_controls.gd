@@ -718,8 +718,8 @@ func layout_app(projects,overlay) -> void:
 	row_y += 10
 	app_switch("filter","仅显示需关注",projects.attention_only)
 	app_switch("summaries","悬停任务摘录",summaries)
-	if not is_demo and feed.source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows","Linux"]:
-		app_switch("questions","气泡操作 · 实验版",feed.questions and summaries,not summaries)
+	if not is_demo and feed.supports_actions():
+		app_switch("questions","气泡操作",feed.questions and summaries,not summaries)
 		buttons.questions.tooltip_text = Ui.text("悬停读取当前请求。提交会答题、追加消息或处理一次性授权。请勿输入敏感信息。")
 	row_y += 10
 	if not updates.store.is_empty():

@@ -31,6 +31,9 @@ var lock := Mutex.new()
 func spec() -> Dictionary:
 	return catalog[catalog.find_custom(func(item): return item.id == source)]
 
+func supports_actions() -> bool:
+	return source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows","Linux"]
+
 func action_key() -> String:
 	return source+"_terminal_questions"
 
@@ -39,7 +42,7 @@ func restore(settings: ConfigFile) -> void:
 	var saved = settings.get_value("classroom","source","orca")
 	if catalog.any(func(item): return item.id == saved):
 		source = saved
-	questions = OS.get_name() in ["macOS","Windows","Linux"] and settings.get_value("classroom",action_key(),false) == true
+	questions = supports_actions() and settings.get_value("classroom",action_key(),true) == true
 	var paths = settings.get_value(source,"folders",[])
 	folders = []
 	if paths is Array:
@@ -230,7 +233,7 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 		return {"changed":true}
 	var payload := {"source":source,"folders":folders,"fixture":fixture,
 		"focus":pending_focus,"revision":revision,"summaries":summaries}
-	payload.terminalQuestions = questions and summaries and source in ["orca","t3code","thinkrail"]
+	payload.terminalQuestions = questions and summaries and supports_actions()
 	requested_target = ""
 	if summaries and now-hover_started >= 250 and not focusing:
 		requested_target = hover_target
