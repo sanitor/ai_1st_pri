@@ -63,6 +63,9 @@ jobs:
           path: dist/*.snap*
           if-no-files-found: error
           retention-days: 14
+      - name: Compare real discovery code in strict and classic sandboxes
+        working-directory: dist
+        run: bash ../scripts/test-snap-confinement.sh
   upload:
     needs: snap
     if: github.event_name == 'workflow_dispatch' && inputs.upload && github.ref == 'refs/heads/main'

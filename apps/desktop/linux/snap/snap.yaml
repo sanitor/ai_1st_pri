@@ -7,6 +7,10 @@ description: |
   students at the screen edge. Hover to read a session, spot requests for
   input, and return to the right client. Customize outfits and hairstyles.
 
+  AI First Pri runs locally on your device. We collect no personal data
+  or telemetry. Optional replies go to the selected local client, which
+  may contact its own service provider.
+
   Requires a Vulkan-capable desktop and a supported local client such as
   Orca for live sessions. Try ai-first-pri --demo without an account.
   Live replies may use third-party credits. Classic access is needed to
