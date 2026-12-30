@@ -1,6 +1,11 @@
 name: Ubuntu Store candidate
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to Snap Store for review without releasing to any channel
+        type: boolean
+        default: false
   push:
     branches: [ubuntu-store]
 permissions:
@@ -34,15 +39,21 @@ jobs:
           export GODOT="$RUNNER_TEMP/editor/Godot_v4.5.1-stable_linux.x86_64"
           python scripts/package-3d-linux.py --rebuild --snap
       - name: Verify packaged desktop integration and run installed Snap
+        shell: bash
         run: |
           cd dist
           sha256sum -c *.snap.sha256
           unsquashfs -d extracted *.snap
-          desktop-file-validate extracted/meta/gui/*.desktop
+          test -s extracted/meta/gui/icon.svg
           test -f extracted/runtime/snap-store
           test ! -e extracted/runtime/updates/client.cjs
           test -x extracted/linux/install-gnome-extension.sh
           sudo snap install --dangerous --classic ./*.snap
+          # snapd expands the icon path and rewrites Exec on installation.
+          entry=/var/lib/snapd/desktop/applications/ai-first-pri_ai-first-pri.desktop
+          desktop-file-validate "$entry"
+          test -s "$(sed -n 's/^Icon=//p' "$entry")"
+          grep -F '/snap/bin/ai-first-pri' "$entry"
           /snap/bin/ai-first-pri --check | tee check.log
           grep -F 'PASS 144 poses' check.log
           cat *.snap.sha256 >> "$GITHUB_STEP_SUMMARY"
@@ -52,3 +63,21 @@ jobs:
           path: dist/*.snap*
           if-no-files-found: error
           retention-days: 14
+  upload:
+    needs: snap
+    if: github.event_name == 'workflow_dispatch' && inputs.upload && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: snap-store
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ubuntu-store-amd64
+      - run: |
+          sha256sum -c *.snap.sha256
+          sudo snap install snapcraft --classic
+      - name: Upload without releasing
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          test -n "$SNAPCRAFT_STORE_CREDENTIALS"
+          snapcraft upload ./ai-first-pri_*_amd64.snap

@@ -6,5 +6,5 @@ Comment[zh_CN]=在桌面边缘的小教室里查看编程助手的进度
 Exec=ai-first-pri
 Icon=${SNAP}/meta/gui/icon.svg
 Terminal=false
-Categories=Development;Utility;
+Categories=Development;
 StartupWMClass=AI 1st Pri Clay Study
