@@ -44,6 +44,13 @@ var text := ""
 var panel_hovered := false
 var gnome_bridge := false
 
+# Share native CJK faces across settings, desk signs, bubbles and reply fields.
+static func chinese_font(weight: int) -> SystemFont:
+	var face := SystemFont.new()
+	face.font_names = PackedStringArray(["PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","WenQuanYi Micro Hei","Droid Sans Fallback"])
+	face.font_weight = weight
+	return face
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var regular := SystemFont.new()
@@ -51,18 +58,12 @@ func _init() -> void:
 	var bold := SystemFont.new()
 	bold.font_names = PackedStringArray(["Arial Rounded MT Bold","Arial","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans","Noto Sans CJK SC"])
 	bold.font_weight = 700
-	# Let Godot resolve CJK glyphs. Some macOS font collections are
-	# readable on disk but cannot be opened directly by FreeType.
-	# Other windows borrow the original classroom typeface from this control.
+	regular.fallbacks = [chinese_font(400)]
+	bold.fallbacks = [chinese_font(600)]
 	var classroom := SystemFont.new()
 	classroom.font_weight = 700
 	classroom.font_names = PackedStringArray(["Arial Rounded MT","Arial Rounded MT Bold","Comic Sans MS","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans"])
-	var fallback := SystemFont.new()
-	fallback.font_names = PackedStringArray(["YouYuan","幼圆","Microsoft YaHei UI","Noto Sans CJK SC","WenQuanYi Micro Hei","Droid Sans Fallback"])
-	var rounded := FontVariation.new()
-	rounded.base_font = fallback
-	rounded.variation_embolden = 1.05
-	classroom.fallbacks = [rounded]
+	classroom.fallbacks = [chinese_font(500)]
 	add_theme_font_override("font",classroom)
 	for label in [heading,count,agent]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE

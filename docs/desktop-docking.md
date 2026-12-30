@@ -2,6 +2,14 @@
 
 已接入桌面版，跨平台实机验收待完成。适用于 Windows、macOS 和 Ubuntu 的 Godot 桌面版。每次只展示一个来源、一间教室。默认保持主屏右侧、纵向居中。
 
+## 设置导航
+
+左侧依次为「应用设置」「来源」「外观」「关于」，外观下设「项目」「成员」。首次打开默认进入应用设置，后续恢复上次选中的页面。沿用已保存的页面编号，来源仍为 0，应用设置仍为 1。
+
+应用设置把语言、缩放、帧率、停靠位置、会话选项和更新选项放在同一列，左侧是名称，右侧是控件。内容超高时只滚动右侧正文，标题和导航固定。桌面项目仍由门牌下方的分页控件切换。默认窗口为 828 × 522 逻辑像素，按系统 DPI 和可用空间适配。设置正文跟随项目桌牌字号（12 逻辑像素），标题大 3 逻辑像素。设置窗口按屏幕像素密度绘制文字。中文优先使用系统字体，macOS 用苹方，Windows 用微软雅黑 UI，Linux 用 Noto Sans CJK SC，缺失时回退。
+
+来源图标随包保存在 `apps/desktop/sources/icons/`，只用于识别对应产品，运行时不请求官网。图标分别取自 [Orca](https://orca.dev/icon.png)、[T3 Code](https://t3.codes/apple-touch-icon.png)、[ThinkRail](https://thinkrail.ai/apple-touch-icon.png) 和 [OpenAI Codex](https://openai.com/codex/) 的 [应用图标](https://images.ctfassets.net/kftzwdyauwt9/YgXvGzKvVcDvpJGOFyroe/777616dd860276400c9c955688dce373/codex-app.png.png?w=128)。各图标及商标归相应权利人所有。
+
 ## M10.1 关于
 
 设置左栏末尾增加「关于 / About」，复用右侧详情页。显示图标、应用名、版本、发行渠道和更新方式。提供 [GitHub 仓库](https://github.com/sanitor/ai_1st_pri)、[发行记录](https://github.com/sanitor/ai_1st_pri/releases)、[反馈问题](https://github.com/sanitor/ai_1st_pri/issues)、项目许可及随包第三方声明。反馈入口提醒先移除私有会话和密钥。隐私说明按发行渠道匹配。

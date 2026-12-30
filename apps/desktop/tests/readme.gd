@@ -84,7 +84,7 @@ func sign_click() -> void:
 	live.click(self,click)
 
 func paste(canvas: Image, window: Window, at: Vector2i) -> void:
-	var shot := window.get_texture().get_image()
+	var shot := live.controls.Metrics.capture_canvas(window) as Image if window == live.controls.panel else window.get_texture().get_image()
 	if shot.get_format() != canvas.get_format():
 		shot.convert(canvas.get_format())
 	canvas.blend_rect(shot,Rect2i(Vector2i.ZERO,shot.get_size()),at)
@@ -185,7 +185,7 @@ func studio() -> void:
 			editor.main.rotate_preview(sin(turn)*.94)
 			point.x = editor.position.x+177+sin(turn)*67
 		await settle(2)
-		save_frame(panel.get_texture().get_image(),"editor",i,point)
+		save_frame(live.controls.Metrics.capture_canvas(panel),"editor",i,point)
 
 # Isolated transparent Godot frames for the launch film. The host desktop and
 # the third-party conversation are drawn separately, never screen captured.

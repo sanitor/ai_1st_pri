@@ -479,7 +479,7 @@ func review_fit(editor,folder: String) -> void:
 			editor.refresh()
 			editor.main.heads[0].head.get_node("Crop").visible = row == 1
 			await settle()
-			var frame := editor.panel.get_texture().get_image().get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
+			var frame := preload("res://classroom/settings_metrics.gd").capture_canvas(editor.panel).get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
 			profile.blit_rect(frame,Rect2i(27,151,332,250),Vector2i(332*col,250*row))
 	assert(profile.save_png(folder.path_join("portrait-skull.png")) == OK)
 	var eyes := Image.create(7*216,2*118,false,Image.FORMAT_RGBA8)
@@ -490,7 +490,7 @@ func review_fit(editor,folder: String) -> void:
 			editor.look.eyes = col
 			editor.main.display([editor.look],false)
 			await settle()
-			var face := editor.panel.get_texture().get_image().get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
+			var face := preload("res://classroom/settings_metrics.gd").capture_canvas(editor.panel).get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
 			eyes.blit_rect(face,Rect2i(85,247,216,118),Vector2i(col*216,row*118))
 	assert(eyes.save_png(folder.path_join("portrait-eyes.png")) == OK)
 	editor.look = saved.duplicate()
@@ -502,7 +502,7 @@ func review_fit(editor,folder: String) -> void:
 			editor.yaw = [0.,-.75,-PI*.5,PI][col]
 			editor.refresh()
 			await settle()
-			var image := editor.panel.get_texture().get_image().get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
+			var image := preload("res://classroom/settings_metrics.gd").capture_canvas(editor.panel).get_region(Rect2i(Vector2i(editor.position),editor.CANVAS)) as Image
 			sheet.blit_rect(image,Rect2i(27,94,332,312),Vector2i(332*col,312*row))
 	assert(sheet.save_png(folder.path_join("portrait-fit.png")) == OK)
 	editor.look = saved

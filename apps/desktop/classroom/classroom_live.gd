@@ -118,8 +118,8 @@ func setup_label(study,args) -> void:
 		controls.feed = feed
 		if not replay and not demo and not audit and not args.has("--orca-integration"):
 			controls.updates.setup(projects,feed.node_path)
-		var tab = projects.settings.get_value("classroom","settings_tab",0)
-		controls.tab = tab if tab is int and tab in [0,1,2,3] else 0
+		var tab = projects.settings.get_value("classroom","settings_tab",1)
+		controls.tab = tab if tab is int and tab in [0,1,2,3] else 1
 		controls.agent = projects.settings.get_value("classroom","agent_tab",false) == true
 		controls.expanded = projects.settings.get_value("classroom","appearance_expanded",controls.tab == 2) == true
 		controls.setup(study,label.get_theme_font("font"))
@@ -306,8 +306,8 @@ func control_action(key: String,study) -> void:
 			save_warning()
 		return
 	match key:
-		"language":
-			Ui.locale = "en" if Ui.locale == "zh" else "zh"
+		"language/zh","language/en":
+			Ui.locale = key.get_slice("/",1)
 			study.root.title = Ui.text("AI 一小")
 			if editor:
 				editor.queue_redraw()

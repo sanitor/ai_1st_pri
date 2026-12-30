@@ -200,22 +200,23 @@ func box(rect: Rect2, color: Color, radius: int, border := Color.TRANSPARENT, st
 		shape.border_color = border
 	draw_style_box(shape,rect)
 
-func text_at(value: String, rect: Rect2, px: int, color := INK, align := HORIZONTAL_ALIGNMENT_CENTER, localize := true) -> void:
+const BODY := preload("res://classroom/settings_metrics.gd").BODY
+
+func text_at(value: String, rect: Rect2, color := INK, align := HORIZONTAL_ALIGNMENT_CENTER, localize := true) -> void:
 	if localize:
 		value = Ui.text(value)
-	while px > 12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > rect.size.x-4:
-		px -= 1
+	var px := BODY
 	var baseline := rect.get_center().y+(font.get_ascent(px)-font.get_descent(px))*.5
 	draw_string(font,Vector2(rect.position.x,roundf(baseline)),value,align,rect.size.x,px,color)
 
-func button(key: String, value: String, rect: Rect2, on := false, px := 17) -> void:
+func button(key: String, value: String, rect: Rect2, on := false) -> void:
 	hits[key] = rect
 	var bg := FOREST if on else (Color("ffe6b0") if hover == key else Color("fffefd"))
 	box(rect,bg,14,GOLD if hover == key else (FOREST if on else RIM),2 if hover == key else 1)
-	text_at(value,rect,px,Color.WHITE if on else INK)
+	text_at(value,rect,Color.WHITE if on else INK)
 
 func swatches(key: String, colors: Array, y: float, caption: String) -> void:
-	text_at(caption,Rect2(389,y,72,38),17,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	text_at(caption,Rect2(389,y,72,38),INK,HORIZONTAL_ALIGNMENT_LEFT)
 	for i in colors.size():
 		var c := Vector2(472+i*40,y+19)
 		var action := key+"/"+str(i)
@@ -245,7 +246,7 @@ func cards() -> void:
 			draw_line(center+Vector2(-13,13),center+Vector2(13,-13),MUTED,3.,true)
 		else:
 			draw_texture_rect_region(grid.get_texture(),Rect2(center-Vector2(47,47),Vector2(94,94)),tile)
-		text_at(names[value],Rect2(rect.position+Vector2(0,92),Vector2(151,24)),15,INK if selected else MUTED)
+		text_at(names[value],Rect2(rect.position+Vector2(0,92),Vector2(151,24)),INK if selected else MUTED)
 		if selected:
 			var c := rect.position+Vector2(132,18)
 			draw_circle(c,10,GOLD,true,-1,true)
@@ -277,7 +278,7 @@ func eye_sample(center: Vector2, kind: int) -> void:
 			draw_circle(light,2.7,Color.WHITE,true,-1,true)
 
 func adjust(key: String, caption: String, x: float) -> void:
-	text_at(caption,Rect2(x,460,144,26),15,MUTED)
+	text_at(caption,Rect2(x,460,144,26),MUTED)
 	for i in 5:
 		var action := key+"/"+str(i)
 		var rect := Rect2(x+29*i,492,26,30)
@@ -298,7 +299,7 @@ func expressions() -> void:
 		var key: String = ["brow","mouth","cheeks"][row]
 		var count: int = Portrait.MAXIMUM[key]+1
 		var y := 145.+row*110
-		text_at(labels[row],Rect2(389,y,200,23),17,INK,HORIZONTAL_ALIGNMENT_LEFT)
+		text_at(labels[row],Rect2(389,y,200,23),INK,HORIZONTAL_ALIGNMENT_LEFT)
 		for i in count:
 			var rect := Rect2(389+i*96,y+28,86,69)
 			var action := key+"/"+str(i)
@@ -307,7 +308,7 @@ func expressions() -> void:
 			var c := rect.get_center()
 			if key == "cheeks":
 				if i == 0:
-					text_at("素颜",rect,16)
+					text_at("素颜",rect)
 				for side in [-1,1]:
 					var d := c+Vector2(17*side,0)
 					if i in [1,3]:
@@ -341,42 +342,42 @@ func _draw() -> void:
 		var caption: String = ["撤销","重做"][i]
 		var rect := Rect2(702+90*i,20,76,40)
 		if (undo_stack if i == 0 else redo_stack).is_empty():
-			text_at(caption,rect,16,Color("b39e86"))
+			text_at(caption,rect,Color("b39e86"))
 		else:
-			button(key,caption,rect,false,16)
+			button(key,caption,rect,false)
 	box(Rect2(26,82,334,448),MINT,24)
 	for i in 13:
 		var c := Vector2(50+(i*79)%289,107+(i*47)%384)
 		draw_circle(c,2.+i%3,Color("ffffff88"),true,-1,true)
 	draw_texture_rect(main.get_texture(),Rect2(27,91,332,332),false)
-	text_at("左右拖动旋转",Rect2(26,409,334,31),15,FOREST)
-	button("left","‹",Rect2(82,455,49,44),false,26)
+	text_at("左右拖动旋转",Rect2(26,409,334,31),FOREST)
+	button("left","‹",Rect2(82,455,49,44),false)
 	button("front","正面",Rect2(140,455,106,44))
-	button("right","›",Rect2(255,455,49,44),false,26)
+	button("right","›",Rect2(255,455,49,44),false)
 	for i in 4:
-		button("tab/"+str(i),TABS[i],Rect2(389+121*i,82,112,44),i == tab,18)
+		button("tab/"+str(i),TABS[i],Rect2(389+121*i,82,112,44),i == tab)
 	if tab == 2:
 		expressions()
 	else:
 		cards()
 	if tab == 0:
 		for i in SETS.size():
-			button("page/"+str(i),SETS[i],Rect2(389+i*162,143,151,39),i == hair_page,16)
+			button("page/"+str(i),SETS[i],Rect2(389+i*162,143,151,39),i == hair_page)
 		swatches("tint",Portrait.HAIR,480,"发色")
 	elif tab == 1:
 		swatches("iris",Portrait.EYES,408,"瞳色")
-		button("original","原版眼睛",Rect2(745,408,119,37),false,15)
+		button("original","原版眼睛",Rect2(745,408,119,37),false)
 		adjust("size","大小",433)
 		adjust("gap","间距",667)
 	elif tab == 3:
 		for i in ACCESSORIES.size():
-			button("group/"+str(i),ACCESSORIES[i],Rect2(389+i*121,143,112,39),i == accessory,15)
+			button("group/"+str(i),ACCESSORIES[i],Rect2(389+i*121,143,112,39),i == accessory)
 		swatches(COLORS[accessory],PALETTES[accessory],480,"镜框色" if accessory == 0 else "颜色")
 	draw_line(Vector2(28,549),Vector2(868,549),RIM,1.)
 	button("random","随机造型",Rect2(28,565,145,41))
 	button("reset","恢复默认",Rect2(185,565,145,41))
 	if look != original:
 		button("cancel","放弃修改",Rect2(554,565,134,41))
-		button("save","保存造型",Rect2(702,563,166,44),true,18)
+		button("save","保存造型",Rect2(702,563,166,44),true)
 	else:
-		text_at("已保存",Rect2(702,563,166,44),17,FOREST)
+		text_at("已保存",Rect2(702,563,166,44),FOREST)

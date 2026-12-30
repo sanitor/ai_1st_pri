@@ -437,10 +437,20 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(controls.hit(controls.exit_button.get_center()) == "quit")
 	assert(not controls.gear.intersects(controls.exit_button))
 	var settings_window: int = controls.panel.get_window_id()
-	assert(controls.source_caption.visible and not controls.buttons.filter.visible)
+	assert(controls.app_scroll.visible and controls.buttons.filter.is_visible_in_tree())
+	assert(controls.panel.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS)
+	assert(controls.panel.get_texture().get_image().get_size() == controls.panel.size)
+	assert(controls.buttons["tab/1"].position.y < controls.buttons["tab/0"].position.y)
+	var density: float = controls.Metrics.SCALE
+	assert(Vector2(controls.SIZE)*density == Vector2(828,522))
+	assert(controls.buttons.filter.get_theme_font_size("font_size")*density == 12)
+	assert(controls.detail_title.get_theme_font_size("font_size")*density == 15)
 	await visit(study,live,args,"tab/3","about")
 	assert(controls.buttons.github.visible and controls.about_icon.texture != null)
 	await visit(study,live,args,"tab/0","source")
+	assert(controls.source_caption.visible and not controls.buttons["language/en"].is_visible_in_tree())
+	for spec in live.feed.catalog:
+		assert(controls.buttons["source/"+spec.id].icon != null)
 	await visit(study,live,args,"tab/2","project")
 	assert(controls.buttons["cut/0"].visible and controls.buttons["scope/1"].visible)
 	var selected: Dictionary = projects.selected()
@@ -521,8 +531,34 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	controls.updates.available = true
 	await visit(study,live,args,"tab/1","app")
 	assert(controls.buttons.update_now.visible and controls.buttons.update_now.text == "重启更新")
-	controls.buttons.update_download.pressed.emit()
+	assert(not controls.buttons.has("next") and not controls.buttons.has("prev"))
+	# Current options fit. Exercise overflow with a shorter detail viewport.
+	assert(not controls.app_scroll.get_v_scroll_bar().visible)
+	var full_height: float = controls.app_scroll.size.y
+	controls.app_scroll.size.y -= 56
+	await render(study,live,2)
+	var wheel := InputEventMouseButton.new()
+	wheel.position = controls.buttons.filter.get_global_rect().get_center()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	controls.panel.push_input(wheel,true)
+	await render(study,live,2)
+	assert(controls.app_scroll.scroll_vertical > 0)
+	assert(controls.buttons.update_download.get_global_rect().end.y <= controls.app_scroll.get_rect().end.y)
+	wheel.pressed = false
+	controls.panel.push_input(wheel,true)
+	motion.position = controls.buttons.update_download.get_global_rect().get_center()
+	controls.panel.push_input(motion,true)
+	assert(controls.panel.gui_get_hovered_control() == controls.buttons.update_download)
+	for down in [true,false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = controls.buttons.update_download.get_global_rect().get_center()
+		controls.panel.push_input(click,true)
+		await render(study,live,1)
 	assert(not controls.updates.auto_download)
+	controls.app_scroll.size.y = full_height
 	controls.buttons.update_check.pressed.emit()
 	controls.buttons.update_channel.pressed.emit()
 	assert(controls.updates.channel == "stable" and controls.updates.version.is_empty())
@@ -533,11 +569,7 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(controls.buttons.filter.visible and not controls.buttons.project_next.visible)
 	var moved := centered+Vector2i(30,18)
 	controls.panel.position = moved
-	controls.buttons.next.pressed.emit()
-	await render(study,live,2)
-	assert(projects.page == 1)
-	controls.buttons.prev.pressed.emit()
-	await render(study,live,2)
+	assert(controls.app_scroll.scroll_vertical == 0)
 	assert(projects.page == 0)
 	projects.path = file
 	controls.buttons.filter.pressed.emit()
@@ -566,12 +598,12 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 		assert(preview.save_png(args[args.find("--settings-save")+1]) == OK)
 	controls.buttons["tab/1"].pressed.emit()
 	await render(study,live,2)
-	assert(controls.buttons.next.disabled)
+	assert(not controls.app_scroll.get_v_scroll_bar().visible)
 	for down in [true,false]:
 		var press := InputEventMouseButton.new()
 		press.button_index = MOUSE_BUTTON_LEFT
 		press.pressed = down
-		press.position = controls.buttons.minus.get_rect().get_center()
+		press.position = controls.buttons.minus.get_global_rect().get_center()
 		controls.panel.push_input(press,true)
 		await render(study,live,1)
 	await render(study,live,2)
@@ -581,9 +613,9 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(saved.get_value("classroom","attention_only") and saved.has_section("projects"))
 	assert(saved.get_value("uniforms","p1") == [2,2,1])
 	var current: String = projects.selected().id
-	controls.buttons.language.pressed.emit()
+	controls.buttons["language/en"].pressed.emit()
 	await render(study,live,2)
-	assert(controls.heading.text == "Classroom" and controls.buttons.language.text == "中文")
+	assert(controls.heading.text == "Classroom" and controls.app_labels["语言"].text == "Language")
 	assert(controls.buttons.filter.text == "Needs attention only" and controls.buttons.filter.get_meta("on"))
 	assert(saved.get_value("projects","p1") == true)
 	assert(saved.get_value("classroom","settings_tab") == 1)
@@ -600,9 +632,9 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 			assert(Engine.max_fps == rate)
 		assert(saved.load(file) == OK and saved.get_value("classroom","fps") == rate)
 	assert(saved.load(file) == OK and saved.get_value("classroom","language") == "en")
-	controls.buttons.language.pressed.emit()
+	controls.buttons["language/zh"].pressed.emit()
 	await render(study,live,2)
-	assert(controls.heading.text == "教室设置" and controls.buttons.language.text == "English")
+	assert(controls.heading.text == "教室设置" and controls.app_labels["语言"].text == "语言")
 	projects.path = ""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	controls.buttons.reset.pressed.emit()
@@ -650,7 +682,7 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	await render(study,live,3)
 	assert(not projects.attention_only and projects.project_ids == projects.groups.keys())
 	assert(study.root.size == size and live.feed.pending_focus.is_empty())
-	print("PASS controls: project pages, attention filter, group membership, restore, zoom and preferences")
+	print("PASS controls: scroll, source icons, language, project pages, attention filter, group membership, restore, zoom and preferences")
 
 
 func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:

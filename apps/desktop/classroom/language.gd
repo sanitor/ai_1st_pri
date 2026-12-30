@@ -12,6 +12,7 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"语言":"Language","缩放":"Zoom","停靠位置":"Dock position",
 	"运行帧率":"Frame rate","跟随显示器刷新率":"Match display refresh rate",
 	"拖动时临时提升至 60 FPS，松手后恢复。":"Temporarily targets 60 FPS while dragging.",
 	"源码运行":"Source build","恢复窗口":"Restore window",
