@@ -30,6 +30,8 @@ func run() -> void:
 	Ui.locale = "zh"
 	assert(Ui.text("等待") == "等待")
 	test_update_notice()
+	test_minimized()
+	test_dock()
 	test_completion_leads()
 	test_initial_styles()
 	test_attention()
@@ -136,16 +138,24 @@ func run() -> void:
 		var edge: float = width*(.5+Live.RIGHT_SHIFT)+2.11*roundi(width*180./136.)/span
 		assert(edge < width and edge >= width*.97)
 		for columns in [1,2,5]:
-			controls.layout_tools(width*columns,width,roundi(width*180./136.),2)
-			assert(controls.gear.position.y == controls.exit_button.position.y)
-			assert(controls.gear.end.x < controls.exit_button.position.x)
-			assert(controls.exit_button.end.x < width*columns and controls.exit_button.end.x > width*(columns-.06))
-			assert(controls.exit_button.end.y < roundi(width*180./136.*.16))
-			assert(controls.pages.end.x < controls.gear.position.x)
+			var total: int = maxi(width,90)*columns
+			controls.layout_tools(total,2,false,false)
+			assert(controls.gear.position.x == controls.exit_button.position.x)
+			assert(controls.gear.position.y >= controls.exit_button.end.y)
+			assert(controls.minimize.position.y == controls.exit_button.position.y)
+			assert(controls.minimize.end.x <= controls.exit_button.position.x)
+			assert(controls.board.encloses(controls.gear))
+			assert(controls.board.encloses(controls.minimize))
+			assert(controls.board.size == Vector2(86,34))
+			assert(controls.board.encloses(controls.exit_button))
+			assert(controls.board.end.x == total-2)
+			assert(controls.pages.position.y > controls.board.end.y)
+			assert(controls.hit(controls.minimize.get_center()) == "minimize")
+			assert(controls.hit(controls.board.get_center()) == "drag")
 			assert(controls.hit(controls.gear.get_center()) == "gear")
 			assert(controls.hit(controls.exit_button.get_center()) == "quit")
 			assert(controls.hit(controls.pages.get_center()) == "next")
-			controls.layout_tools(width*columns,width,180,1)
+			controls.layout_tools(total,1,true,false)
 			assert(not controls.pages.has_area())
 	var live := Live.new()
 	live.controls = controls
@@ -358,3 +368,58 @@ func test_update_notice() -> void:
 	projects.save_preference("update_notice",{"from":"0.8.0","version":"0.8.1","channel":"stable","state":"ready"})
 	updates.restore(projects)
 	assert(updates.state == "idle")
+
+func test_dock() -> void:
+	const Overlay := preload("res://overlay/windows_overlay.gd")
+	assert(Overlay.display_fps(-1.) == 60 and Overlay.display_fps(0.) == 60)
+	assert(Overlay.display_fps(59.94) == 60 and Overlay.display_fps(143.98) == 144)
+	var area := Rect2i(-1920,-80,1920,1080)
+	var primary := Rect2i(0,0,2560,1440)
+	var layout := [primary,area]
+	assert(Overlay.drop_position(layout,Vector2i(-1,6),0) == 1)
+	assert(Overlay.drop_position(layout,Vector2i(0,6),1) == 0)
+	assert(Overlay.match_screen(layout,{"rect":area}) == 1)
+	assert(Overlay.match_screen([area,primary],{"rect":area}) == 0)
+	assert(Overlay.match_screen([primary],{"rect":area}) == -1)
+	var overlay := Overlay.new()
+	overlay.restore_dock({"rect":area,"left":true,"vertical":.75},false)
+	assert(overlay.left and overlay.vertical == .75)
+	overlay.restore_dock({"vertical":3.},false)
+	assert(not overlay.left and overlay.vertical == 1.)
+
+func test_minimized() -> void:
+	var p := Projects.new()
+	p.minimized = true
+	var seats := []
+	for mode in ["idle","write","done","error","wait"]:
+		var member := seat(mode,mode)
+		member.mode = mode
+		member.attention = mode in ["wait","error","done"]
+		seats.append(member)
+	p.update(seats)
+	assert(p.delegate_id == "wait" and p.seats.size() == 1)
+	p.locked_id = "write"
+	p.rebuild()
+	assert(p.delegate_id == "write")
+	p.locked_id = ""
+	p.rebuild()
+	assert(p.delegate_id == "wait")
+	for expected in ["error","done","write","idle",""]:
+		seats.pop_back()
+		p.update(seats)
+		assert(p.delegate_id == expected)
+	var first := seat("a","x")
+	var second := seat("b","x")
+	first.mode = "wait"
+	second.mode = "wait"
+	first.attention = true
+	second.attention = true
+	p.event_order = {"a":{"order":2},"b":{"order":1}}
+	p.choose(first)
+	p.update([first,second])
+	assert(p.delegate_id == "b" and p.chosen_leads.x == "a")
+	p.update([second,first])
+	assert(p.delegate_id == "b")
+	second.linked = false
+	p.update([second,first])
+	assert(p.delegate_id == "a")

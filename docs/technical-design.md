@@ -12,6 +12,10 @@ macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO�
 
 [在桌面处理 Agent 的小事](desktop-actions.md)梳理了等待答复、完成消灯和跨项目连续处理的交互，以及各来源需要验证的能力。默认保持只读。[气泡操作](orca-questions.md)按来源分别开启。已接入答题、跟进、产物查看与限定的单次授权，三个编排器已在 macOS 隔离项目中验证，Windows 实机验收待完成。
 
+## M10 桌面交互规划
+
+[关于、班级门牌、多屏停靠与最小化](desktop-docking.md)记录交互约定、平台边界和分阶段验收条件。
+
 ## T3 macOS 发布包瘦身
 
 **3D 版路线图 · 已完成初测，尚未实施。** 保持应用自带运行时，用户无须另装 Node.js 或 Godot。[签名与商店发行](mac-app-store.md)仍优先推进。

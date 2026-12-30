@@ -6,6 +6,33 @@ var row_limit := 1
 const MAX_MEMBERS := 4
 var member_slots := MAX_MEMBERS
 var groups := {}
+var minimized := false
+var delegate_id := ""
+var locked_id := ""
+var event_order := {}
+
+static func urgency(seat: Dictionary) -> int:
+	if not seat.linked:
+		return 5
+	if seat.attention:
+		return {"wait":0,"error":1,"done":2}.get(seat.mode,3)
+	return 3 if seat.mode == "write" else 4
+
+func delegate() -> Dictionary:
+	var best := {}
+	for members in groups.values():
+		for seat in members:
+			if seat.id == locked_id:
+				return seat
+			if best.is_empty() or urgency(seat) < urgency(best):
+				best = seat
+			elif urgency(seat) == urgency(best) and best.id != delegate_id:
+				var a: int = event_order.get(seat.id,{}).get("order",0)
+				var b: int = event_order.get(best.id,{}).get("order",0)
+				if seat.id == delegate_id or a < b or (a == b and seat.id < best.id):
+					best = seat
+	return best
+
 var project_ids := []
 var attention_only := false
 var other_page_attention := false
@@ -20,7 +47,7 @@ var completed_events := {}
 var page := 0
 var member_page := 0
 var seats := []
-var cells := [] # x counts leftward from the rightmost desk
+var cells := [] # x counts inward from the dock edge
 var height := 1
 var width := 1
 var settings := ConfigFile.new()
@@ -285,6 +312,15 @@ func rebuild() -> void:
 	member_pages = 1
 	hidden_attention = false
 	page = clampi(page,0,page_count-1)
+	if minimized:
+		height = 1
+		var lead := delegate()
+		delegate_id = lead.get("id","")
+		if not lead.is_empty():
+			seats.append(lead)
+			cells.append(Vector2i.ZERO)
+		last_size = Vector2i.ZERO
+		return
 	var ids := project_ids.slice(page*row_limit,(page+1)*row_limit)
 	other_page_attention = attention_counts.keys().any(func(id): return id not in ids)
 	height = maxi(1,ids.size())
@@ -323,7 +359,7 @@ func layout(study, online: bool) -> void:
 		var student: Node3D = study.classmates[i][0].head.get_parent()
 		if cell.x == 0:
 			var sign: Board = signs[cell.y]
-			var prefix := "▸ " if groups[seat.projectId].size()>1 and expanded != seat.projectId else ""
+			var prefix := "▸ " if not minimized and groups[seat.projectId].size()>1 and expanded != seat.projectId else ""
 			sign.display(prefix+str(seat.projectName),false,str(seat.projectName))
 			sign.follow(student,study.camera,study.overlay.ui_scale())
 		elif cell.x == 1 and member_pages > 1:

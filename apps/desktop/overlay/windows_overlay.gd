@@ -2,6 +2,26 @@ extends RefCounted
 
 var window: Window
 var monitor := -1
+var left := false
+var vertical := .5
+var preferred := {}
+var topology := []
+const FOLLOW_DISPLAY := 0
+const FPS_OPTIONS := [30,60,FOLLOW_DISPLAY]
+var fps := 30
+const Preview := preload("res://overlay/dock_preview.gd")
+var preview: Preview
+var next_preview_placement := 0
+var preview_position: Vector2i
+var drag_screen := -1
+var original_monitor := -1
+var last_pointer := Vector2i.ZERO
+var dragging := false
+var grip := Vector2i.ZERO
+var initial_pointer := Vector2i.ZERO
+var moved := false
+var page_strip := false
+
 var logical_height := 180
 var last_area := Rect2i()
 var last_dpi := 0
@@ -43,6 +63,163 @@ var desired_size := Vector2i.ZERO
 var desired_position := Vector2i.ZERO
 var wm_reapply_budget := 0
 
+static func displays() -> Array:
+	var result := []
+	for i in DisplayServer.get_screen_count():
+		result.append(Rect2i(DisplayServer.screen_get_position(i),DisplayServer.screen_get_size(i)))
+	return result
+
+static func match_screen(areas: Array, saved: Dictionary) -> int:
+	var rect = saved.get("rect")
+	if not rect is Rect2i:
+		return -1
+	if rect in areas:
+		return areas.find(rect)
+	var index := -1
+	for i in areas.size():
+		if areas[i].size == rect.size:
+			if index >= 0:
+				return -1
+			index = i
+	return index
+
+func restore_dock(saved: Variant, override_monitor: bool) -> void:
+	topology = displays()
+	if saved is Dictionary:
+		left = saved.get("left") == true
+		var y = saved.get("vertical")
+		if y is float and is_finite(y):
+			vertical = clampf(y,0.,1.)
+		if not override_monitor:
+			preferred = saved
+			monitor = match_screen(topology,preferred)
+
+static func drop_position(areas: Array, pointer: Vector2i, fallback: int) -> int:
+	for i in areas.size():
+		if areas[i].has_point(pointer):
+			return i
+	return fallback
+
+func drag_pointer() -> Vector2i:
+	if DisplayServer.get_name() == "Wayland" and gnome_bridge:
+		# Native Wayland has no global pointer. Query the shell only on press/release.
+		var result := []
+		if OS.execute("gdbus",["call","--session","--dest","org.aifirstpri.Desktop",
+			"--object-path","/org/aifirstpri/Desktop","--method","org.aifirstpri.Desktop.GetPointer"],result) == 0 and not result.is_empty():
+			var pair := str(result[0]).strip_edges().trim_prefix("(").trim_suffix(")").split(",")
+			if pair.size() == 2:
+				return Vector2i(int(pair[0]),int(pair[1]))
+		return desired_position+Vector2i(window.get_mouse_position())
+	return DisplayServer.mouse_get_position()
+
+func set_fps(value: Variant) -> void:
+	# Preserve the high-refresh preference from the earlier five-option build.
+	if value is int and value in [90,120]:
+		value = FOLLOW_DISPLAY
+	fps = value if value is int and value in FPS_OPTIONS else 30
+	apply_fps()
+
+static func display_fps(hz: float) -> int:
+	return roundi(hz) if is_finite(hz) and hz >= 1. else 60
+
+func apply_fps() -> void:
+	var target := fps
+	if fps == FOLLOW_DISPLAY:
+		var count := DisplayServer.get_screen_count()
+		var screen := monitor if monitor >= 0 and monitor < count else DisplayServer.get_primary_screen()
+		target = display_fps(DisplayServer.screen_get_refresh_rate(screen)) if count > 0 else 60
+	elif dragging:
+		target = maxi(60,target)
+	if Engine.max_fps != target:
+		Engine.max_fps = target
+
+func begin_drag(point: Vector2) -> void:
+	grip = Vector2i(point)
+	initial_pointer = drag_pointer()
+	last_pointer = initial_pointer
+	topology = displays()
+	original_monitor = monitor
+	drag_screen = monitor if monitor >= 0 and monitor < topology.size() else DisplayServer.get_primary_screen()
+	next_preview_placement = 0
+	dragging = true
+	moved = false
+	apply_fps()
+
+static func dock_origin(area: Rect2i, extent: Vector2i, on_left: bool, fraction: float) -> Vector2i:
+	return Vector2i(area.position.x if on_left else area.end.x-extent.x,
+		area.position.y+floori(maxi(0,area.size.y-extent.y)*fraction))
+
+func drag_fraction(pointer: Vector2i) -> float:
+	var travel := last_area.size.y-desired_size.y
+	if travel <= 0:
+		return .5
+	var value := clampf(float(pointer.y-grip.y-last_area.position.y)/travel,0.,1.)
+	return .5 if absf(value-.5)*travel <= 14.*ui_scale() else value
+
+func drag_tick() -> void:
+	# Wayland reports motion relative to the stationary window during the grab.
+	var pointer := initial_pointer+Vector2i(window.get_mouse_position())-grip if DisplayServer.get_name() == "Wayland" else DisplayServer.mouse_get_position()
+	move_drag(pointer)
+
+func move_drag(pointer: Vector2i) -> void:
+	if topology.is_empty() or drag_screen < 0 or drag_screen >= topology.size():
+		return
+	var wayland := DisplayServer.get_name() == "Wayland"
+	if pointer == last_pointer and not (wayland and moved):
+		return
+	last_pointer = pointer
+	if not moved:
+		if pointer.distance_to(initial_pointer) < 6.*ui_scale():
+			return
+		moved = true
+		if not preview:
+			preview = Preview.new()
+			preview.attach(window)
+		preview.capture(window,left)
+	var target := drop_position(topology,pointer,drag_screen)
+	if target != drag_screen and target < DisplayServer.get_screen_count():
+		# Only reflow on screen crossings, never on ordinary pointer motion.
+		drag_screen = target
+		monitor = target
+		layout()
+	var on_left: bool = pointer.x < topology[drag_screen].get_center().x
+	var pos := dock_origin(last_area,desired_size,on_left,drag_fraction(pointer))
+	preview.present(Rect2i(pos,desired_size),on_left,ui_scale())
+	if wayland and gnome_bridge:
+		# Coalesce shell requests, including the last movement before a pause.
+		var now := Time.get_ticks_msec()
+		if next_preview_placement == 0 or (pos != preview_position and now >= next_preview_placement):
+			place_via_gnome(preview,pos,true,true)
+			preview_position = pos
+			next_preview_placement = now+100
+	elif not wayland:
+		window.position = pointer-grip
+
+func end_drag(cancel: bool) -> bool:
+	if preview:
+		preview.clear()
+	var pointer := initial_pointer if cancel else drag_pointer()
+	var commit := not cancel and (moved or pointer.distance_to(initial_pointer) >= 6.*ui_scale())
+	topology = displays()
+	if commit and not topology.is_empty():
+		monitor = drop_position(topology,pointer,DisplayServer.get_primary_screen())
+		left = pointer.x < topology[monitor].get_center().x
+		layout()
+		vertical = drag_fraction(pointer)
+		preferred = {"rect":topology[monitor],"left":left,"vertical":vertical}
+	else:
+		commit = false
+		if monitor != original_monitor:
+			monitor = original_monitor
+			layout()
+	dragging = false
+	apply_fps()
+	place()
+	return commit
+
+func header_size() -> int:
+	return aligned((60. if page_strip else 40.)*ui_scale())
+
 static func probe_gnome_bridge() -> bool:
 	if OS.get_name() != "Linux" or DisplayServer.get_name() == "headless":
 		return false
@@ -76,7 +253,7 @@ func aligned(value: float) -> int:
 	return roundi(roundf(value/step)*step)
 
 func desk_width() -> int:
-	return maxi(1,aligned(seat_height*136./180.))
+	return maxi(aligned(90.*ui_scale()) if project_view else 1,aligned(seat_height*136./180.))
 
 func row_capacity() -> int:
 	return 1+floori(maxi(0,last_area.size.y-header-seat_height)/float(row_step))
@@ -156,6 +333,8 @@ func invalidate() -> void:
 	cached_frame = -1
 
 func layout() -> void:
+	if fps == FOLLOW_DISPLAY:
+		apply_fps()
 	invalidate()
 	var screens := DisplayServer.get_screen_count()
 	if screens <= 0:
@@ -177,7 +356,8 @@ func layout() -> void:
 		# Even at maximum zoom, leave space for one additional project member.
 		seat_height = mini(seat_height,maxi(1,floori(floori(last_area.size.x*.5)*180./136.)))
 		seat_height = mini(seat_height,maxi(1,floori(last_area.size.y/1.16)))
-		header = aligned(seat_height*.16)
+		header = header_size()
+		seat_height = mini(seat_height,maxi(1,last_area.size.y-header))
 	# Match the visible head-to-shoe overlap in the Flutter classroom,
 	# accounting for transparent padding in the 3D viewport.
 	row_step = maxi(1,aligned(seat_height*.72)) if reflow.is_valid() else seat_height
@@ -199,9 +379,10 @@ func place() -> void:
 		total = header+height+(rows-1)*row_step
 	var width := desk_width() if reflow.is_valid() else aligned(height*136./180.)
 	desired_size = Vector2i(width*columns,total)
-	desired_position = Vector2i(last_area.end.x-desired_size.x,
-		last_area.position.y+floori((last_area.size.y-desired_size.y)*.5))
 	window.size = desired_size
+	if dragging:
+		return
+	desired_position = dock_origin(last_area,desired_size,left,vertical)
 	window.position = desired_position
 	wm_reapply_budget = 6 if OS.get_name() == "Linux" else 0
 	if gnome_bridge:
@@ -260,7 +441,11 @@ func request_pixels() -> void:
 
 func update_region() -> void:
 	frame_id += 1
-	if wm_reapply_budget > 0 and desired_size.x > 0 and desired_size.y > 0:
+	if dragging:
+		window.mouse_passthrough = false
+		if not layered:
+			return
+	if not dragging and wm_reapply_budget > 0 and desired_size.x > 0 and desired_size.y > 0:
 		if window.size != desired_size or (DisplayServer.get_name() != "Wayland" and window.position != desired_position):
 			window.size = desired_size
 			if DisplayServer.get_name() != "Wayland":
@@ -268,7 +453,14 @@ func update_region() -> void:
 			if gnome_bridge:
 				place_via_gnome(window,desired_position,true,true)
 			wm_reapply_budget -= 1
-	if Time.get_ticks_msec() >= next_layout:
+	if not dragging and Time.get_ticks_msec() >= next_layout:
+		if fps == FOLLOW_DISPLAY:
+			apply_fps()
+		var current := displays()
+		if project_view and current != topology and not current.is_empty():
+			topology = current
+			monitor = match_screen(topology,preferred)
+			layout()
 		var screens := DisplayServer.get_screen_count()
 		if screens > 0:
 			var screen := monitor

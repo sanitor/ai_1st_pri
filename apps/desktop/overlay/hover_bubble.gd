@@ -14,6 +14,7 @@ const EDGE := Color("a65a28")
 var paper := StyleBoxFlat.new()
 const MAX_HEIGHT_FRACTION := .70
 var tail_y := 0.
+var opens_right := false
 var pixels := 0
 var panel: Window
 var heading := Label.new()
@@ -522,7 +523,7 @@ func dismiss() -> void:
 	dismissed = old
 
 # Keep the current student while the pointer crosses the gap or travels
-# left across other members in an expanded row. Stopping releases the lock.
+# toward the panel across an expanded row. Stopping releases the lock.
 func retain(pointer: Vector2i, now: int) -> bool:
 	var prev := last_pointer
 	var delta := pointer-prev
@@ -534,10 +535,13 @@ func retain(pointer: Vector2i, now: int) -> bool:
 	if panel_hovered or bounds.has_point(pointer) or (entry.visible and entry.has_focus() and panel.has_focus()):
 		hold_until = now+180
 		return true
-	if OS.get_name() == "Linux" and pointer.x <= -5000 and prev.x >= bounds.end.x and prev.x <= bounds.end.x+48 and prev.y >= bounds.position.y and prev.y < bounds.end.y:
+	var edge := bounds.position.x if opens_right else bounds.end.x
+	var sign_x := -1 if opens_right else 1
+	var gap := (prev.x-edge)*sign_x
+	if OS.get_name() == "Linux" and pointer.x <= -5000 and gap >= 0 and gap <= 48 and prev.y >= bounds.position.y and prev.y < bounds.end.y:
 		hold_until = now+220
 		return true
-	if delta.x < 0 and pointer.x >= bounds.end.x and pointer.y >= bounds.position.y and pointer.y < bounds.end.y:
+	if delta.x*sign_x < 0 and (pointer.x-edge)*sign_x >= 0 and pointer.y >= bounds.position.y and pointer.y < bounds.end.y:
 		hold_until = now+180
 	return now < hold_until
 
@@ -579,7 +583,7 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 		dismissed = ""
 	elif not id.is_empty():
 		return
-	var room := anchor.x-area.position.x
+	var room := area.end.x-anchor.x if opens_right else anchor.x-area.position.x
 	visible = not content.is_empty() and room >= 100
 	if not visible:
 		if panel.visible or not seat_id.is_empty():
@@ -644,9 +648,9 @@ func present(content: String, anchor: Vector2i, area: Rect2i, scale_factor: floa
 	var width := mini(room,roundi(limit*scale_factor))
 	fit(width-tail-2*inset,floori(area.size.y*MAX_HEIGHT_FRACTION)-2*inset,scale_factor)
 	width = ceili(size.x)+tail+2*inset
-	position = Vector2(inset,inset)
+	position = Vector2(inset+tail if opens_right else inset,inset)
 	var extent := Vector2i(width,ceili(size.y)+2*inset)
-	var origin := Vector2i(anchor.x-width,clampi(anchor.y-extent.y/2,area.position.y,area.end.y-extent.y))
+	var origin := Vector2i(anchor.x if opens_right else anchor.x-width,clampi(anchor.y-extent.y/2,area.position.y,area.end.y-extent.y))
 	# Clamping a tall bubble to the work area must not move its pointer
 	# onto a different student.
 	var edge := minf(size.y*.5,pixels*1.9)
@@ -705,10 +709,11 @@ func _draw() -> void:
 	draw_style_box(paper,Rect2(Vector2.ZERO,size))
 	if not header.is_empty():
 		draw_header()
-	var a := Vector2(size.x-paper.border_width_right*.5,tail_y)
+	var direction := -1 if opens_right else 1
+	var a := Vector2(paper.border_width_right*.5 if opens_right else size.x-paper.border_width_right*.5,tail_y)
 	var reach := maxi(10,roundi(pixels*.8))
-	var tip := a+Vector2(reach,1)
+	var tip := a+Vector2(direction*reach,1)
 	var top := a-Vector2(0,reach*.58)
 	var bottom := a+Vector2(0,reach*.58)
-	draw_colored_polygon(PackedVector2Array([top,tip,bottom,bottom-Vector2(2,0),top-Vector2(2,0)]),PAPER)
+	draw_colored_polygon(PackedVector2Array([top,tip,bottom,bottom-Vector2(2*direction,0),top-Vector2(2*direction,0)]),PAPER)
 	draw_polyline(PackedVector2Array([top,tip,bottom]),EDGE,paper.border_width_right,true)

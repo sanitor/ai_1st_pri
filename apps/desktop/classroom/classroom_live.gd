@@ -107,6 +107,9 @@ func setup_label(study,args) -> void:
 		var saved = projects.settings.get_value("classroom","height",180)
 		if saved is int:
 			study.overlay.logical_height = clampi(saved,90,320)
+		study.overlay.restore_dock(projects.settings.get_value("classroom","dock",{}),args.has("--monitor"))
+		study.overlay.set_fps(projects.settings.get_value("classroom","fps",30))
+		projects.minimized = projects.settings.get_value("classroom","minimized",false) == true
 		controls = preload("res://classroom/classroom_controls.gd").new()
 		feed.restore(projects.settings)
 		attention.load_source(feed.source,projects.settings)
@@ -116,7 +119,7 @@ func setup_label(study,args) -> void:
 		if not replay and not demo and not audit and not args.has("--orca-integration"):
 			controls.updates.setup(projects,feed.node_path)
 		var tab = projects.settings.get_value("classroom","settings_tab",0)
-		controls.tab = tab if tab is int and tab in [0,1,2] else 0
+		controls.tab = tab if tab is int and tab in [0,1,2,3] else 0
 		controls.agent = projects.settings.get_value("classroom","agent_tab",false) == true
 		controls.expanded = projects.settings.get_value("classroom","appearance_expanded",controls.tab == 2) == true
 		controls.setup(study,label.get_theme_font("font"))
@@ -169,8 +172,7 @@ func change_source(study, id: String, folders = null) -> void:
 	projects.page = 0
 	projects.collapse()
 	projects.update([])
-	projects.last_size = Vector2i.ZERO
-	arrange(study)
+	study.overlay.layout()
 	study.overlay.invalidate()
 	if not saved:
 		save_warning()
@@ -184,8 +186,67 @@ func folder_chosen(ok: bool, paths: PackedStringArray, _filter: int, study, epoc
 		change_source(study,feed.source,feed.folders+[path])
 		controls.folder_index = feed.folders.size()-1
 
+func save_dock(overlay) -> void:
+	if not projects.save_preference("dock",overlay.preferred):
+		save_warning()
+
+func minimize(study, value: bool) -> void:
+	var target: String = visible_rows[0].projectId if not visible_rows.is_empty() else ""
+	if controls.panel.visible:
+		close_settings()
+	label.clear_content()
+	preview_id = ""
+	projects.locked_id = ""
+	projects.collapse()
+	projects.minimized = value
+	study.overlay.layout()
+	if not value and target in projects.project_ids:
+		projects.page = floori(projects.project_ids.find(target)/float(projects.row_limit))
+		projects.rebuild()
+		arrange(study)
+	if not projects.save_preference("minimized",value):
+		save_warning()
+
 func control_action(key: String,study) -> void:
 	if audit or close_from > 0.:
+		return
+	if key.begins_with("fps/"):
+		study.overlay.set_fps(int(key.get_slice("/",1)))
+		if not projects.save_preference("fps",study.overlay.fps):
+			save_warning()
+		return
+	if key in ["dock_screen","dock_side","dock_reset"]:
+		var overlay = study.overlay
+		var areas: Array = overlay.displays()
+		if areas.is_empty():
+			return
+		var current: int = overlay.monitor if overlay.monitor >= 0 and overlay.monitor < areas.size() else DisplayServer.get_primary_screen()
+		if key == "dock_reset":
+			overlay.monitor = -1
+			overlay.left = false
+			overlay.vertical = .5
+			overlay.preferred = {}
+		else:
+			overlay.monitor = (current+1)%areas.size() if key == "dock_screen" else current
+			if key == "dock_side":
+				overlay.left = not overlay.left
+			overlay.preferred = {"rect":areas[overlay.monitor],"left":overlay.left,"vertical":overlay.vertical}
+		overlay.layout()
+		save_dock(overlay)
+		return
+	if key in ["minimize","restore"]:
+		minimize(study,key == "minimize")
+		return
+	if key in controls.LINKS or key == "licenses":
+		var url: String = controls.LINKS.get(key,controls.REPO+"/blob/main/LICENSE")
+		if key == "licenses":
+			var file := ProjectSettings.globalize_path("res://").path_join("../LICENSE.txt").simplify_path()
+			if FileAccess.file_exists(file):
+				OS.shell_show_in_file_manager(file)
+				return
+		if OS.shell_open(url) != OK:
+			DisplayServer.clipboard_set(url)
+			controls.hint.text = url
 		return
 	if key.begins_with("update_"):
 		if not controls.updates.control(key,projects):
@@ -310,12 +371,17 @@ func control_action(key: String,study) -> void:
 			projects.selected_id = ""
 			projects.page = 0
 			projects.update(rows)
-			arrange(study)
+			study.overlay.layout()
 			if not projects.save_preference("attention_only",projects.attention_only):
 				save_warning()
 
 func reflow(study) -> void:
 	var overlay = study.overlay
+	if projects:
+		overlay.page_strip = false
+		overlay.header = overlay.header_size()
+		overlay.page_strip = not projects.minimized and projects.project_ids.size() > overlay.row_capacity()
+		overlay.header = overlay.header_size()
 	var anchor := page*page_size
 	row_limit = overlay.row_capacity()
 	page = floori(float(anchor)/page_size)
@@ -375,7 +441,7 @@ func animate_slide(study, dt: float) -> void:
 		student.transform = Transform3D(dest.basis.scaled(Vector3.ONE*scale_factor),
 			camera.position.lerp(center,scale_factor)) if progress < 1. else dest
 		student.visible = progress > 0.
-		bubbles[i].column = projects.width-1-cell.x*progress+RIGHT_SHIFT
+		bubbles[i].column = projected_column(study.overlay,cell.x*progress)
 		bubbles[i].modulate.a = opacity
 		if cell.x == 1 and projects.member_pages > 1:
 			projects.pager.follow(student,camera,study.overlay.ui_scale())
@@ -383,6 +449,10 @@ func animate_slide(study, dt: float) -> void:
 	study.overlay.invalidate()
 	if close_from == 0. and slide_time >= OPEN_DURATION:
 		slide_targets.clear()
+
+func projected_column(overlay, offset: float) -> float:
+	var shift: float = .5-(.5-RIGHT_SHIFT)*overlay.aligned(overlay.seat_height*136./180.)/overlay.desk_width()
+	return offset-shift if overlay.left else overlay.columns-1-offset+shift
 
 func arrange(study, slide := false) -> void:
 	slide_targets.clear()
@@ -414,10 +484,10 @@ func arrange(study, slide := false) -> void:
 	var far_z: float = distance+depth+8.+(6.*projects.MAX_MEMBERS if projects else 0.)
 	var cell_width: float = extent*study.root.size.x/(study.root.size.y*overlay.columns)
 	if projects:
-		# Extend only the left edge of the frustum. The original desks stay
+		# Extend the frustum toward the screen interior. The original desks stay
 		# on the optical axis, even when the last member page is narrower.
 		var near_scale := near_z/distance
-		var shift: float = -(.5*(overlay.columns-1)+RIGHT_SHIFT)*cell_width*near_scale
+		var shift: float = (.5*(overlay.columns-1)-projected_column(overlay,0.))*cell_width*near_scale
 		study.camera.set_frustum(extent*near_scale,Vector2(shift,header_span*.5*near_scale),near_z,far_z)
 	else:
 		study.camera.set_perspective(rad_to_deg(2.*atan(extent/(2.*distance))),near_z,far_z)
@@ -429,7 +499,7 @@ func arrange(study, slide := false) -> void:
 		student.visible = i < count
 		var cell := cell_at(i)
 		var col: int = overlay.columns-1-cell.x
-		var x: float = -cell.x*cell_width if projects else (col-(overlay.columns-1)*.5)*span*136./180.
+		var x: float = (1. if overlay.left else -1.)*cell.x*cell_width if projects else (col-(overlay.columns-1)*.5)*span*136./180.
 		var y := ((height-1)*.5-cell.y)*pitch
 		# Move each lower row toward the camera along its projection ray.
 		# Scale by the same factor to preserve the individual character size.
@@ -444,8 +514,9 @@ func arrange(study, slide := false) -> void:
 		bubbles[i].row_step = overlay.row_step
 		bubbles[i].row = cell.y
 		bubbles[i].row_count = height
-		bubbles[i].column = col+(RIGHT_SHIFT if projects else 0.)
+		bubbles[i].column = projected_column(overlay,cell.x) if projects else col
 		bubbles[i].column_count = overlay.columns
+		bubbles[i].dock_left = overlay.left
 		bubbles[i].visible = false
 	if projects:
 		projects.layout(study,online)
@@ -507,7 +578,13 @@ func refresh_attention(study) -> void:
 		save_warning()
 	var old_cells: Array = projects.cells
 	var old_ids := visible_rows.map(func(s): return s.id)
+	projects.event_order = attention.events
+	projects.locked_id = label.seat_id if projects.minimized and label.panel.visible else ""
+	var old_count: int = projects.project_ids.size()
 	projects.update(rows)
+	if old_count != projects.project_ids.size():
+		study.overlay.layout()
+		return
 	visible_rows = projects.seats
 	if old_cells != projects.cells or old_ids != visible_rows.map(func(s): return s.id):
 		arrange(study)
@@ -568,7 +645,12 @@ func local_action(id: String, token: String, key: String, study) -> void:
 		var seat: Dictionary = rows[index]
 		if seat.projectId not in projects.project_ids or close_from > 0.:
 			return
-		projects.show_waiting(seat)
+		if projects.minimized:
+			projects.locked_id = ""
+			projects.delegate_id = target
+			projects.rebuild()
+		else:
+			projects.show_waiting(seat)
 		arrange(study)
 		preview_id = target
 		preview_until = Time.get_ticks_msec()+2500
@@ -619,6 +701,8 @@ func seat_at(study, pos: Vector2) -> int:
 	if not Rect2(Vector2.ZERO,size).has_point(pos):
 		return -1
 	var col: int = study.overlay.columns-1-floori(pos.x*study.overlay.columns/size.x)
+	if study.overlay.left:
+		col = study.overlay.columns-1-col
 	var step: int = study.overlay.row_step
 	var y: float = pos.y-study.overlay.header
 	if y < 0.:
@@ -676,11 +760,23 @@ func click(study, event: InputEventMouseButton) -> void:
 		return
 	if controls and event.button_index == MOUSE_BUTTON_LEFT:
 		var key: String = controls.hit(event.position)
+		if key == "drag":
+			if DisplayServer.get_name() != "Wayland" or study.overlay.gnome_bridge:
+				label.clear_content()
+				study.overlay.begin_drag(event.position)
+			else:
+				study.root.start_drag()
+			return
 		if not key.is_empty():
 			control_action(key,study)
 			return
 		if controls.panel.visible:
 			close_settings()
+		if projects.minimized and seat_at(study,event.position) >= 0:
+			minimize(study,false)
+			return
+	if projects and projects.minimized:
+		return
 	if projects and event.button_index == MOUSE_BUTTON_MIDDLE:
 		if projects.turn(not event.ctrl_pressed):
 			arrange(study)
@@ -800,6 +896,17 @@ func poll(study, now: int) -> void:
 
 func tick(study, dt: float) -> void:
 	var now := Time.get_ticks_msec()
+	if study.overlay.dragging:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			if study.overlay.end_drag(false):
+				save_dock(study.overlay)
+		else:
+			study.overlay.drag_tick()
+		return
+	if projects and projects.minimized and not projects.locked_id.is_empty() and (not label.panel.visible or label.seat_id != projects.locked_id):
+		projects.locked_id = ""
+		projects.rebuild()
+		arrange(study)
 	if not replay and not demo:
 		poll(study,now)
 	var poll_time := Time.get_ticks_msec()-now
@@ -814,7 +921,9 @@ func tick(study, dt: float) -> void:
 	var pointer: Vector2 = study.overlay.local_pointer()
 	var hovered := seat_at(study,pointer)
 	var filtered_empty: bool = projects != null and projects.attention_only and visible_rows.is_empty() and online
-	if controls and not controls.hit(pointer).is_empty():
+	var tool: String = controls.hit(pointer) if controls else ""
+	var tip: String = controls.hover_tool(tool,now) if controls else ""
+	if not tool.is_empty():
 		hovered = -1
 	if slide_targets.has(hovered):
 		hovered = -1
@@ -939,12 +1048,28 @@ func tick(study, dt: float) -> void:
 		feed.hover(question_target,now)
 	var cell := cell_at(maxi(0,hovered))
 	var x := roundi((study.overlay.columns-1-cell.x)*size.x/study.overlay.columns)
+	label.opens_right = study.overlay.left
+	if label.opens_right:
+		x = roundi((cell.x+1)*size.x/study.overlay.columns)
 	var y := roundi(study.overlay.header+study.overlay.row_step*cell.y+height*.38)
-	if controls and controls.panel.visible:
+	if not tip.is_empty() and not hold and preview_id.is_empty():
+		x = roundi(controls.board.end.x if label.opens_right else controls.board.position.x)
+		y = roundi(pointer.y)
+		text = tip
+		header = {}
+		detail = ""
+		id = ""
+		options = []
+		keys = []
+		token = ""
+	if controls and (controls.panel.visible or (projects.minimized and visible_rows.is_empty() and tip.is_empty())):
 		text = ""
 	label.present(text,study.root.position+Vector2i(x,y),study.overlay.last_area,study.overlay.ui_scale(),header,detail,id,options,keys,token)
 	if visible_rows.is_empty():
-		study.classmates[0][0].head.get_parent().visible = not filtered_empty
+		study.classmates[0][0].head.get_parent().visible = not filtered_empty and not (projects and projects.minimized)
+		if projects and projects.minimized:
+			bubbles[0].hide()
+			return
 		if filtered_empty:
 			bubbles[0].hide()
 	for i in maxi(1,visible_rows.size()):

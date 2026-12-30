@@ -17,7 +17,7 @@ func capture(root: Window, panel: Window) -> Image:
 
 func check_axis(study,live) -> void:
 	var size := Vector2(study.root.size)
-	var center := Vector2(size.x-(.5-live.RIGHT_SHIFT)*size.x/study.overlay.columns,(size.y+study.overlay.header)*.5)
+	var center := Vector2(size.x-(.5-live.RIGHT_SHIFT)*study.overlay.aligned(study.overlay.seat_height*136./180.),(size.y+study.overlay.header)*.5)
 	var axis: Vector3 = -study.camera.basis.z
 	var projected: Vector2 = study.camera.unproject_position(study.camera.position+axis*100.)
 	assert(projected.distance_to(center) < .01)
@@ -38,7 +38,8 @@ func run(study,live,path: String) -> void:
 		var mode = ["write","write","idle","error","done","wait","wait","done","error","write","idle"][i]
 		seats.append({"id":str(i),"projectId":"p"+str(p),"projectName":names[p],
 			"workspace":"fixture","agent":"demo","mode":mode,"linked":true,"attention":i==6})
-	for i in range(6,live.row_limit+1):
+	var fixture_count: int = maxi(6,live.row_limit+1)
+	for i in range(6,fixture_count):
 		var extra: Dictionary = seats[0].duplicate()
 		extra.id = "extra"+str(i)
 		extra.projectId = "p"+str(i)
@@ -47,7 +48,7 @@ func run(study,live,path: String) -> void:
 	live.accept(study,seats)
 	await render(study,live,40)
 	assert(not projects.pager.visible)
-	assert(projects.groups.size() == maxi(6,live.row_limit+1) and live.visible_rows[1].id == "6")
+	assert(projects.groups.size() == fixture_count and live.visible_rows[1].id == "6")
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	var hit_y: float = study.overlay.header+study.overlay.row_step+study.overlay.seat_height*.32
@@ -276,6 +277,7 @@ func run(study,live,path: String) -> void:
 	await render(study,live,3)
 	assert(projects.page == 1 and live.visible_rows[0].projectId == projects.groups.keys()[live.row_limit])
 	await check_controls(study,live,reduced,file,args)
+	await check_dock(study,live,args)
 	live.accept(study,[])
 	await render(study,live,2)
 	assert(live.visible_rows.is_empty())
@@ -283,6 +285,82 @@ func run(study,live,path: String) -> void:
 	await check_sources(study,live)
 	print("PASS projects: priority, pinned identity, exact clicks, styles, save/reload, member and project pages")
 	study.quit()
+
+func check_dock(study,live,args: PackedStringArray) -> void:
+	var overlay = study.overlay
+	var controls = live.controls
+	var projects = live.projects
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	live.control_action("dock_side",study)
+	await render(study,live,4)
+	assert(overlay.left and controls.board.position.x == roundf(overlay.ui_scale()*2))
+	if DisplayServer.get_name() != "Wayland":
+		assert(study.root.position.x == overlay.last_area.position.x)
+	overlay.test_point = controls.gear.get_center()/Vector2(study.root.size)
+	await render(study,live,2)
+	controls.hover_time -= 400
+	await render(study,live,3)
+	assert(live.label.text == "设置" and live.label.opens_right)
+	var board: Rect2 = controls.board
+	event.position = projects.signs[1].get_rect().get_center()
+	overlay.test_point = event.position/Vector2(study.root.size)
+	live.click(study,event)
+	await render(study,live,12)
+	assert(projects.width > 1 and board == controls.board)
+	assert(projects.signs[1].get_rect().get_center().x < overlay.desk_width())
+	overlay.test_point = Vector2(1.33/overlay.columns,(overlay.header+overlay.row_step+overlay.seat_height*.4)/study.root.size.y)
+	await render(study,live,5)
+	if DisplayServer.get_name() != "Wayland":
+		assert(live.label.panel.position.x == study.root.position.x+2*overlay.desk_width())
+	if args.has("--settings-save"):
+		var folder := args[args.find("--settings-save")+1].get_base_dir()
+		assert(study.root.get_texture().get_image().save_png(folder.path_join("dock-left.png")) == OK)
+	overlay.test_point = Vector2(-1,-1)
+	event.position = controls.minimize.get_center()
+	live.click(study,event)
+	await render(study,live,3)
+	assert(projects.minimized and live.visible_rows.size() == 1 and controls.board == board)
+	assert(overlay.header > 0 and overlay.columns == 1 and projects.expanded.is_empty())
+	assert(not controls.pages.has_area() and controls.hit(controls.minimize.get_center()) == "restore")
+	assert(controls.hit(controls.exit_button.get_center()) == "quit")
+	event.position = controls.board.get_center()
+	live.click(study,event)
+	assert(overlay.dragging and projects.minimized and Engine.max_fps == 60)
+	assert(controls.drag_area.mouse_default_cursor_shape == Control.CURSOR_MOVE)
+	var pointer: Vector2i = overlay.last_area.get_center()
+	overlay.initial_pointer = pointer-Vector2i(100,0)
+	overlay.last_pointer = overlay.initial_pointer
+	overlay.move_drag(pointer)
+	assert(overlay.preview.visible and overlay.preview.unfocusable and overlay.preview.mouse_passthrough)
+	overlay.end_drag(true)
+	assert(not overlay.preview.visible and overlay.preview.ghost.texture == null and Engine.max_fps == 30)
+	event.position = controls.gear.get_center()
+	live.click(study,event)
+	await render(study,live,2)
+	assert(controls.panel.visible and projects.minimized)
+	live.close_settings()
+	await render(study,live,2)
+	if args.has("--settings-save"):
+		var folder := args[args.find("--settings-save")+1].get_base_dir()
+		assert(study.root.get_texture().get_image().save_png(folder.path_join("minimized.png")) == OK)
+	assert(study.classmates.slice(1).all(func(s): return not s[0].head.get_parent().visible))
+	assert(projects.settings.get_value("classroom","minimized"))
+	event.position = controls.minimize.get_center()
+	live.click(study,event)
+	await render(study,live,3)
+	assert(not projects.minimized and controls.hit(event.position) == "minimize")
+	live.click(study,event)
+	await render(study,live,3)
+	assert(projects.minimized)
+	event.position = projects.signs[0].get_rect().get_center()
+	live.click(study,event)
+	await render(study,live,3)
+	assert(not projects.minimized and controls.board.has_area() and live.feed.pending_focus.is_empty())
+	live.control_action("dock_reset",study)
+	await render(study,live,2)
+	assert(not overlay.left and overlay.monitor == -1)
+	print("PASS dock: left edge, hover, expansion, minimize, restore")
 
 func check_sources(study,live) -> void:
 	var controls = live.controls
@@ -360,6 +438,8 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	assert(not controls.gear.intersects(controls.exit_button))
 	var settings_window: int = controls.panel.get_window_id()
 	assert(controls.source_caption.visible and not controls.buttons.filter.visible)
+	await visit(study,live,args,"tab/3","about")
+	assert(controls.buttons.github.visible and controls.about_icon.texture != null)
 	await visit(study,live,args,"tab/0","source")
 	await visit(study,live,args,"tab/2","project")
 	assert(controls.buttons["cut/0"].visible and controls.buttons["scope/1"].visible)
@@ -510,6 +590,15 @@ func check_controls(study,live,seats: Array,file: String,args: PackedStringArray
 	await visit(study,live,args,"tab/2","project-en")
 	assert(controls.project_caption.text == "小课堂" and projects.selected().id == current)
 	await visit(study,live,args,"tab/1","app-en")
+	assert(study.overlay.FPS_OPTIONS == [30,60,0])
+	for rate in [60,0,30]:
+		controls.buttons["fps/"+str(rate)].pressed.emit()
+		if rate == 0:
+			var screen: int = study.overlay.monitor if study.overlay.monitor >= 0 else DisplayServer.get_primary_screen()
+			assert(Engine.max_fps == study.overlay.display_fps(DisplayServer.screen_get_refresh_rate(screen)))
+		else:
+			assert(Engine.max_fps == rate)
+		assert(saved.load(file) == OK and saved.get_value("classroom","fps") == rate)
 	assert(saved.load(file) == OK and saved.get_value("classroom","language") == "en")
 	controls.buttons.language.pressed.emit()
 	await render(study,live,2)

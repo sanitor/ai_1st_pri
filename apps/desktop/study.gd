@@ -1097,6 +1097,13 @@ func _process(dt: float) -> bool:
 func handle(event: InputEvent) -> void:
 	if profile_overlay:
 		return
+	if overlay and overlay.dragging:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			overlay.end_drag(true)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			if overlay.end_drag(false):
+				live.save_dock(overlay)
+		return
 	if overlay and event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_RIGHT:

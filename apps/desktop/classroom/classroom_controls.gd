@@ -2,8 +2,7 @@ extends Node2D
 
 const Ui := preload("res://classroom/language.gd")
 
-# Only the two small controls live in the desktop column. Settings have their
-# own transient surface, so opening them never changes the 3D projection.
+# Settings use a separate surface to keep the classroom projection stable.
 signal action(key: String)
 const INK := Color("583122")
 const EDGE := Color("aa612c")
@@ -12,6 +11,18 @@ const ALERT := Color("ffb454")
 var font: Font
 var updates := preload("res://classroom/updates.gd").new()
 var update_label: Label
+var board := Rect2()
+var minimize := Rect2()
+var source_name := ""
+var drag_area: Control
+var tool_areas := []
+var hot := ""
+var hover_time := 0
+const TOOLTIPS := {"minimize":"最小化","restore":"恢复窗口","gear":"设置","quit":"退出"}
+
+var about_icon: TextureRect
+const REPO := "https://github.com/sanitor/ai_1st_pri"
+const LINKS := {"github":REPO,"releases":REPO+"/releases","issues":REPO+"/issues"}
 var gear := Rect2()
 var exit_button := Rect2()
 var page := Panel.new()
@@ -34,7 +45,7 @@ const DETAIL := Color("fff9ed")
 var expanded := false
 var detail_title: Label
 var cards := []
-const TABS := ["来源","应用设置","外观"]
+const TABS := ["来源","应用设置","外观","关于"]
 const ACCENT := Color("226957")
 var tab := 0
 var agent := false
@@ -51,9 +62,9 @@ var panel := Window.new()
 var buttons := {}
 var state := []
 var is_demo := false
-var filtered := false
 var summaries := false
 var alert := false
+var minimized := false
 var page_text := ""
 var unit := 1.
 var title_bar: Control
@@ -76,6 +87,21 @@ func setup(study, face: Font) -> void:
 	font = face
 	z_index = 8
 	root.add_child(self)
+	# Keep cursor hints local to this window and leave the settings cursor alone.
+	drag_area = Control.new()
+	drag_area.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	add_child(drag_area)
+	for i in 3:
+		var area := Control.new()
+		area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		add_child(area)
+		tool_areas.append(area)
+	if DisplayServer.get_name() != "headless":
+		var image := Image.new()
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M12 1L17 6H13.5V10.5H18V7L23 12L18 17V13.5H13.5V18H17L12 23L7 18H10.5V13.5H6V17L1 12L6 7V10.5H10.5V6H7Z" fill="#252525" stroke="white" stroke-width="1.2" stroke-linejoin="round"/></svg>'
+		if image.load_svg_from_string(svg) == OK:
+			Input.set_custom_mouse_cursor(ImageTexture.create_from_image(image),Input.CURSOR_MOVE,Vector2(12,12))
+			tree_exiting.connect(func(): Input.set_custom_mouse_cursor(null,Input.CURSOR_MOVE))
 	panel.visible = false
 	panel.force_native = true
 	panel.borderless = true
@@ -112,6 +138,12 @@ func setup(study, face: Font) -> void:
 	for item in [source_caption,connection,hint]:
 		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		item.clip_text = true
+	about_icon = TextureRect.new()
+	about_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var image := Image.load_from_file(ProjectSettings.globalize_path("res://classroom.svg"))
+	if image:
+		about_icon.texture = ImageTexture.create_from_image(image)
+	page.add_child(about_icon)
 	heading = caption("教室设置")
 	note = caption("")
 	update_label = caption("")
@@ -123,8 +155,10 @@ func setup(study, face: Font) -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_bar = DesktopPopup.add_title_bar(panel,page)
 	title_bar.size = Vector2(SIZE.x-76,65)
-	var keys := ["update_check","update_download","update_channel","update_notes","update_now","tab/0","tab/1","tab/2","scope/0","scope/1","turn/left","turn/front","turn/right","location","download","recheck","folder_add","folder_next","folder_remove","language","close","filter","summaries","questions","minus","reset","plus","prev","next",
+	var keys := ["update_check","update_download","update_channel","update_notes","update_now","tab/0","tab/1","tab/2","tab/3","github","releases","issues","licenses","dock_reset","dock_screen","dock_side","scope/0","scope/1","turn/left","turn/front","turn/right","location","download","recheck","folder_add","folder_next","folder_remove","language","close","filter","summaries","questions","minus","reset","plus","prev","next",
 		"project_prev","project_next","member_prev","member_next"]
+	for rate in study.overlay.FPS_OPTIONS:
+		keys.append("fps/"+str(rate))
 	for spec in feed.catalog:
 		keys.append("source/"+spec.id)
 	var palette := preload("res://classroom/project_rows.gd").PALETTES
@@ -173,11 +207,26 @@ func emit_action(key: String) -> void:
 	else:
 		action.emit(key)
 
+func hover_tool(key: String, now: int) -> String:
+	if hot != key:
+		hot = key
+		hover_time = now
+		queue_redraw()
+	if now-hover_time < 320:
+		return ""
+	if hot == "drag":
+		return source_name+" · "+Ui.text("拖动停靠")
+	return Ui.text(TOOLTIPS.get(hot,""))
+
 func hit(point: Vector2) -> String:
+	if minimize.has_point(point):
+		return "restore" if minimized else "minimize"
 	if exit_button.has_point(point):
 		return "quit"
 	if gear.has_point(point):
 		return "gear"
+	if board.has_point(point) and point.x < minimize.position.x:
+		return "drag"
 	if pages.has_point(point):
 		return "next"
 	if empty.has_point(point):
@@ -237,6 +286,10 @@ func draw_icon(button: Button, key: String) -> void:
 				var y := i*7-7
 				button.draw_line(c+Vector2(-9,y),c+Vector2(9,y),ink,1.5,true)
 				button.draw_circle(c+Vector2(4 if i == 1 else -4,y),3,ink)
+		"tab/3":
+			button.draw_circle(c,10,ink,false,1.8,true)
+			button.draw_circle(c+Vector2(0,-4),1.5,ink)
+			button.draw_line(c,c+Vector2(0,6),ink,2,true)
 		"tab/2":
 			var arrow := Vector2(165,23)
 			var direction := Vector2.DOWN if expanded else Vector2.RIGHT
@@ -263,6 +316,7 @@ func navigation(key: String, title: String, selected: bool, y: int, indent := 0)
 	place(button,Rect2(12+indent,y,184-indent,46),16,1.)
 
 func layout_source(online: bool) -> void:
+	connection.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var spec: Dictionary = feed.spec()
 	section.text = Ui.text("选择一个桌面应用")
 	place(section,Rect2(256,114,800,36),18,1.)
@@ -436,33 +490,43 @@ func layout_options(projects, seat: Dictionary, colors: Array, cuts: Array, face
 	style_hint.add_theme_color_override("font_color",ACCENT if fixed and part != 2 else INK)
 	place(style_hint,Rect2(598,596,474,44),16,1.)
 
-func layout_tools(width: int, stride: int, height: int, page_count: int) -> void:
-	# Keep controls against the upper right edge as members expand to the left.
-	var diameter := floorf(stride*19./136.)
-	var y := roundf((roundf(height*.16)-diameter)*.5)
-	var x := width-y-2.*diameter-roundf(diameter*.18)
-	gear = Rect2(x,y,diameter,diameter)
-	exit_button = Rect2(x+diameter+roundf(diameter*.18),y,diameter,diameter)
-	pages = Rect2() if page_count == 1 else Rect2(x-diameter*2.48,y,diameter*2.18,diameter)
+func layout_tools(width: int, page_count: int, left: bool, single: bool) -> void:
+	minimized = single
+	pages = Rect2()
+	var w := roundf(86.*unit)
+	board = Rect2(roundf(2.*unit) if left else width-roundf(2.*unit)-w,roundf(2.*unit),w,roundf(34.*unit))
+	var button := Vector2(15,15)*unit
+	exit_button = Rect2(board.position+Vector2(board.size.x-17.*unit,2.*unit),button)
+	minimize = Rect2(exit_button.position-Vector2(button.x,0),button)
+	gear = Rect2(exit_button.position+Vector2(0,button.y),button)
+	if drag_area:
+		drag_area.position = board.position
+		drag_area.size = Vector2(minimize.position.x-board.position.x,board.size.y)
+		for i in tool_areas.size():
+			var rect: Rect2 = [minimize,exit_button,gear][i]
+			tool_areas[i].position = rect.position
+			tool_areas[i].size = rect.size
+	if not minimized and page_count > 1:
+		pages = Rect2(board.get_center().x-27.*unit,board.end.y+2.*unit,54.*unit,20.*unit)
 
 func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	var root: Window = overlay.window
-	var show_empty: bool = projects.attention_only and projects.project_ids.is_empty() and online
+	var show_empty: bool = not projects.minimized and projects.attention_only and projects.project_ids.is_empty() and online
 	alert = projects.other_page_attention and online
 	var seat: Dictionary = projects.selected() if tab == 2 and panel.visible and page.visible else {}
 	var colors: Array = projects.outfit(seat.projectId,default_blue) if not agent and not seat.is_empty() else []
 	var cuts: Array = projects.cuts(seat.projectId,default_blue) if not colors.is_empty() else []
 	var face := Portrait.read(projects.settings,seat.id,projects.appearance(seat,default_blue)[1]) if not colors.is_empty() else {}
-	var snapshot := [updates.revision,tab,agent,expanded,garment_tab,cuts,face,seat.get("conversation",""),online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
+	var snapshot := [overlay.fps,overlay.left,overlay.monitor,projects.minimized,updates.revision,tab,agent,expanded,garment_tab,cuts,face,seat.get("conversation",""),online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
 		projects.groups[seat.projectId].map(func(s): return s.id) if not seat.is_empty() else [],root.size,root.position,overlay.last_area,overlay.last_dpi,overlay.logical_height,
 		projects.page,projects.page_count,projects.attention_only,summaries,feed.questions,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
 	if state == snapshot:
 		return
 	state = snapshot
-	filtered = projects.attention_only
 	page_text = "%d/%d"%[projects.page+1,projects.page_count]
-	unit = clampf(overlay.seat_height/180.,.75,2.5)
-	layout_tools(root.size.x,overlay.desk_width(),overlay.seat_height,projects.page_count)
+	unit = overlay.ui_scale()
+	source_name = feed.spec().label
+	layout_tools(root.size.x,projects.page_count,overlay.left,projects.minimized)
 	empty = Rect2()
 	if show_empty:
 		empty = Rect2(root.size.x*.06,overlay.header+overlay.seat_height*.61,root.size.x*.88,roundf(unit*29.))
@@ -479,6 +543,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	panel.title = Ui.text("AI 一小 · 教室设置")
 	heading.text = Ui.text("教室设置 · 演示" if is_demo else "教室设置")
 	place(heading,Rect2(23,12,180,42),19,1.)
+	section.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail_title.text = Ui.text(TABS[tab] if tab != 2 else ("成员造型" if agent else "项目服装"))
 	place(detail_title,Rect2(234,10,730,46),23,1.)
 	buttons.language.text = "中文" if Ui.locale == "en" else "English"
@@ -486,7 +551,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	buttons.close.text = "×"
 	place(buttons.close,Rect2(SIZE.x-58,14,38,38),22,1.)
 	for i in TABS.size():
-		navigation("tab/"+str(i),TABS[i],tab == i and (i != 2 or not expanded),86+i*54)
+		navigation("tab/"+str(i),TABS[i],tab == i and (i != 2 or not expanded),86+i*54+(108 if expanded and i == 3 else 0))
 	if expanded:
 		navigation("scope/0","项目",tab == 2 and not agent,246,20)
 		navigation("scope/1","成员",tab == 2 and agent,298,20)
@@ -494,11 +559,63 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 		layout_source(online)
 	elif tab == 1:
 		layout_app(projects,overlay)
+	elif tab == 3:
+		layout_about()
 	else:
 		layout_options(projects,seat,colors,cuts,face)
 
+func layout_about() -> void:
+	place(about_icon,Rect2(282,109,96,96),16,1.)
+	section.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	section.text = "AI First Pri"
+	place(section,Rect2(403,110,600,44),30,1.)
+	var version := updates.current
+	if version.is_empty() and FileAccess.file_exists("res://VERSION"):
+		version = FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	var channel := "GitHub · "+updates.channel.capitalize()
+	if FileAccess.file_exists("res://microsoft-store"):
+		channel = Ui.text("由 Microsoft Store 更新")
+	elif FileAccess.file_exists("res://snap-store"):
+		channel = Ui.text("由 Snap Store 更新")
+	elif version.is_empty():
+		channel = Ui.text("源码运行")
+	connection.text = ("v"+version if not version.is_empty() else "Dev")+"   ·   "+OS.get_name()+"   ·   "+channel
+	connection.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	place(connection,Rect2(403,161,620,36),17,1.)
+	var keys := ["github","releases","issues","licenses"]
+	var labels := ["GitHub","发行记录","反馈问题","开源许可"]
+	for i in keys.size():
+		var button: Button = buttons[keys[i]]
+		button.text = Ui.text(labels[i])+"   ↗"
+		button.tooltip_text = LINKS.get(keys[i],"")
+		place(button,Rect2(282+(i%2)*384,258+floori(i/2.)*83,364,65),18,1.)
+	hint.text = Ui.text("反馈前请移除私人会话、密钥和个人信息。")
+	place(hint,Rect2(265,424,780,48),16,1.)
+	note.text = Ui.text("会话在本机处理。主动发送的回复将交给所选客户端。")
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	place(note,Rect2(244,506,825,52),16,1.)
+
 func layout_app(projects,overlay) -> void:
+	var screen: int = overlay.monitor if overlay.monitor >= 0 else DisplayServer.get_primary_screen()
+	buttons.dock_screen.text = Ui.text("显示器 %d")%[screen+1]+"  ↻"
+	buttons.dock_screen.disabled = DisplayServer.get_screen_count() < 2
+	buttons.dock_side.text = Ui.text("停靠右侧" if overlay.left else "停靠左侧")
+	buttons.dock_reset.text = Ui.text("恢复主屏右侧")
+	var dock_keys := ["dock_screen","dock_side","dock_reset"]
+	for i in dock_keys.size():
+		place(buttons[dock_keys[i]],Rect2(276+i*258,616,244,48),16,1.)
 	var compact := updates.available
+	var rate_y := 284 if compact else 390
+	section.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	section.text = Ui.text("运行帧率")
+	place(section,Rect2(288,rate_y,185,44),17,1.)
+	for i in overlay.FPS_OPTIONS.size():
+		var rate: int = overlay.FPS_OPTIONS[i]
+		var key := "fps/"+str(rate)
+		var follow: bool = rate == overlay.FOLLOW_DISPLAY
+		var title := "跟随显示器刷新率" if follow else str(rate)+" FPS"
+		segment(key,title,overlay.fps == rate,Rect2(474+i*140,rate_y,282 if follow else 132,44))
+		buttons[key].tooltip_text = Ui.text("拖动时临时提升至 60 FPS，松手后恢复。") if rate == 30 else ""
 	var labels := ["仅显示需关注","悬停任务摘录","气泡操作 · 实验版"]
 	var keys := ["filter","summaries","questions"]
 	var values := [projects.attention_only,summaries,feed.questions and summaries]
@@ -516,24 +633,24 @@ func layout_app(projects,overlay) -> void:
 			var style := box(Color("fffefb") if mode in ["normal","disabled"] else Color("ffebc6"),15,0)
 			style.content_margin_left = 26
 			button.add_theme_stylebox_override(mode,style)
-		place(button,Rect2(276,(84+i*62 if compact else 115+i*84),760,54 if compact else 72),18,1.)
+		place(button,Rect2(276,(76+i*52 if compact else 92+i*74),760,46 if compact else 62),18,1.)
 		button.queue_redraw()
 	buttons.minus.text = "−"
 	buttons.reset.text = Ui.text("大小  %d%%")%roundi(overlay.logical_height/1.8)
 	buttons.plus.text = "+"
 	buttons.minus.disabled = overlay.logical_height <= 90
 	buttons.plus.disabled = overlay.logical_height >= 320
-	place(buttons.minus,Rect2(276,282 if compact else 403,66,55),18,1.)
-	place(buttons.reset,Rect2(354,282 if compact else 403,604,55),15,1.)
-	place(buttons.plus,Rect2(970,282 if compact else 403,66,55),18,1.)
+	place(buttons.minus,Rect2(276,232 if compact else 322,66,45),18,1.)
+	place(buttons.reset,Rect2(354,232 if compact else 322,604,45),15,1.)
+	place(buttons.plus,Rect2(970,232 if compact else 322,66,45),18,1.)
 	buttons.prev.text = Ui.text("上一页")
 	buttons.next.text = Ui.text("下一页")+(" !" if alert else "")
 	for key in ["prev","next"]:
-		buttons[key].disabled = projects.page_count == 1
-		place(buttons[key],Rect2(276 if key == "prev" else 662,350 if compact else 502,374,51),14,1.)
+		buttons[key].disabled = projects.minimized or projects.page_count == 1
+		place(buttons[key],Rect2(276 if key == "prev" else 662,336 if compact else 465,374,48),14,1.)
 	note.text = Ui.text("%d / %d 个项目     第 %d / %d 页")%[projects.project_ids.size(),projects.groups.size(),projects.page+1,projects.page_count]
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	place(note,Rect2(276,402 if compact else 566,760,40),14,1.)
+	place(note,Rect2(276,394 if compact else 542,760,40),14,1.)
 
 	if not updates.store.is_empty():
 		note.text += "     ·     v"+updates.current+"     "+Ui.text(updates.store)
@@ -578,24 +695,52 @@ func badge(rect: Rect2, text: String, hot: bool) -> void:
 func _draw() -> void:
 	if state.is_empty():
 		return
+	if not board.has_area():
+		return
+	var radius_px := roundi(unit*5)
+	draw_style_box(box(Color("b86b33"),radius_px,0),board)
+	draw_style_box(box(Color("ffc875"),radius_px,0),board.grow(-1.5*unit))
+	var plaque := Rect2(board.position+Vector2(3,3)*unit,board.size-Vector2(36,7)*unit)
+	draw_style_box(box(Color("df954b"),roundi(unit*3),0),plaque)
+	draw_style_box(box(Color("fff0c7"),roundi(unit*2),0),plaque.grow(-unit))
+	var px := roundi(15*unit)
+	while px > roundi(9*unit) and font.get_string_size(source_name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > plaque.size.x-4*unit:
+		px -= 1
+	var caption_text := source_name
+	while caption_text.length() > 1 and font.get_string_size(caption_text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > plaque.size.x-4*unit:
+		caption_text = caption_text.trim_suffix("…").left(-1)+"…"
+	var line_y := plaque.get_center().y+(font.get_ascent(px)-font.get_descent(px))*.5
+	draw_string(font,Vector2(plaque.position.x+2*unit,line_y),caption_text,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x-4*unit,px,INK)
 	var center := gear.get_center()
-	var radius := gear.size.x*.5
-	draw_circle(center,radius,ALERT if filtered else PAPER,true,-1,true)
-	draw_circle(center,radius,EDGE,false,1.2*unit,true)
+	var mid := minimize.get_center()
+	var thick := 1.25*unit
+	if minimized:
+		var side := (7. if hot == "restore" else 6.)*unit
+		var offset := Vector2(1,-1)*unit
+		var front := Rect2(mid-offset-Vector2.ONE*side*.5,Vector2.ONE*side)
+		var back := front
+		back.position += 2.*offset
+		var color := ACCENT if hot == "restore" else INK
+		draw_polyline(PackedVector2Array([front.position+Vector2(2*unit,0),back.position,
+			Vector2(back.end.x,back.position.y),back.end,front.end-Vector2(0,2*unit)]),color,thick,true)
+		draw_rect(front,color,false,thick,true)
+	else:
+		var half_line := Vector2(4.7 if hot == "minimize" else 3.8,0)*unit
+		draw_line(mid-half_line,mid+half_line,ACCENT if hot == "minimize" else INK,thick,true)
+	var ink := ACCENT if hot == "gear" else INK
+	var radius := (5. if hot == "gear" else 4.25)*unit
 	for n in 8:
 		var v := Vector2.from_angle(n*TAU/8.)*radius
-		draw_line(center+v*.43,center+v*.68,INK,2.25*unit,true)
-	draw_circle(center,radius*.42,INK,false,2.*unit,true)
+		draw_line(center+v*.63,center+v,ink,thick,true)
+	draw_circle(center,radius*.62,ink,false,thick,true)
 	if updates.state in ["available","ready","manual"]:
-		var dot := center+Vector2(.68,-.68)*radius
-		draw_circle(dot,radius*.39,PAPER)
-		draw_circle(dot,radius*.29,ACCENT)
+		var dot := center+Vector2(-7,-3)*unit
+		draw_circle(dot,2.4*unit,PAPER)
+		draw_circle(dot,1.8*unit,ACCENT)
 	var cross := exit_button.get_center()
-	draw_circle(cross,radius,Color("ffddc4"),true,-1,true)
-	draw_circle(cross,radius,EDGE,false,1.2*unit,true)
 	for side in [-1.,1.]:
-		var line := Vector2(radius*.38,radius*.38*side)
-		draw_line(cross-line,cross+line,INK,2.*unit,true)
+		var line := Vector2(1,side)*unit*(3.5 if hot == "quit" else 2.7)
+		draw_line(cross-line,cross+line,Color("ba2612") if hot == "quit" else INK,thick,true)
 	if pages.has_area():
 		badge(pages,page_text,alert)
 	if empty.has_area():

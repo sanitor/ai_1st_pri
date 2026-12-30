@@ -265,7 +265,7 @@ def main():
             # keeps running, or a later coroutine can still print a PASS marker.
             markers = ["PASS live replay"]
             if args.projects:
-                markers = ["PASS narrow layouts:", "PASS projects:", "PASS controls:", "PASS local excerpt:"]
+                markers = ["PASS dock:", "PASS narrow layouts:", "PASS projects:", "PASS controls:", "PASS local excerpt:"]
             if args.demo_check:
                 markers = ["PASS offline classroom:", "PASS portrait editor:"]
                 if sys.platform == "darwin":

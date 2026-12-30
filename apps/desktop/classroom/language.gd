@@ -12,6 +12,14 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"运行帧率":"Frame rate","跟随显示器刷新率":"Match display refresh rate",
+	"拖动时临时提升至 60 FPS，松手后恢复。":"Temporarily targets 60 FPS while dragging.",
+	"源码运行":"Source build","恢复窗口":"Restore window",
+	"最小化":"Minimize","设置":"Settings","退出":"Quit","拖动停靠":"Drag to dock",
+	"关于":"About","发行记录":"Releases","反馈问题":"Report an issue","开源许可":"Licenses",
+	"显示器 %d":"Display %d","停靠右侧":"Dock right","停靠左侧":"Dock left","恢复主屏右侧":"Reset to primary display",
+	"反馈前请移除私人会话、密钥和个人信息。":"Remove private conversations, credentials and personal details before reporting an issue.",
+	"会话在本机处理。主动发送的回复将交给所选客户端。":"Sessions are processed locally. Replies you send are passed to the selected client.",
 	"由 Snap Store 更新":"Updated by Snap Store",
 	"由 Microsoft Store 更新":"Updated by Microsoft Store",
 	"重试":"Retry","软件更新":"Software updates","自动检查":"Auto-check","自动下载":"Auto-download","检查更新":"Check for updates",
