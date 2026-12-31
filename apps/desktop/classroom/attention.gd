@@ -7,8 +7,10 @@ var queue := []
 var serial := 0
 var section := ""
 var dirty := false
+var observed := {}
 
 func reset() -> void:
+	observed.clear()
 	marks.clear()
 	events.clear()
 	queue.clear()
@@ -42,6 +44,7 @@ func remove(id: String) -> void:
 		marks.erase(id)
 
 func disconnect_source() -> void:
+	observed.clear()
 	for id in marks.keys():
 		if not marks[id].event.begins_with("stable:"):
 			remove(id)
@@ -50,7 +53,19 @@ func disconnect_source() -> void:
 
 func observe(rows: Array) -> void:
 	var fresh := {}
+	var next_observed := {}
 	for seat in rows:
+		# With no upstream read receipt, only announce an observed transition.
+		# A new run may start and finish entirely between polls.
+		if seat.linked:
+			var completion: String = seat.get("completionKey","")
+			if seat.mode == "idle" and not completion.is_empty() and observed.has(seat.id):
+				var last: Dictionary = observed[seat.id]
+				if last.mode in ["write","wait","done"] or last.completion != completion:
+					seat.mode = "done"
+					seat.attention = true
+					seat.eventId = completion
+			next_observed[seat.id] = {"mode":seat.mode,"completion":completion}
 		if not seat.linked or not seat.attention or seat.mode not in ["wait","error","done"]:
 			continue
 		var stamp: String = seat.get("eventId","")
@@ -61,6 +76,7 @@ func observe(rows: Array) -> void:
 			serial += 1
 			previous = {"token":token,"order":serial,"mode":seat.mode}
 		fresh[seat.id] = previous
+	observed = next_observed
 	events = fresh
 	for id in marks.keys():
 		if not events.has(id) or marks[id].event != events[id].token:

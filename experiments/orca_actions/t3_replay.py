@@ -24,6 +24,7 @@ const source=t3.create({options:{binary:{file:process.argv[2],args:[]},folders:[
   assert.equal(matches.length,1)
   const id=matches[0].id
   const row=(await source.snapshot(true,id,id)).find(x=>x.id===id)
+  assert.match(row.completionKey,/^[a-f0-9]{64}$/)
   assert.equal(row.reply,'fixture')
   assert.equal(row.prompt.kind,'follow')
   const answer={id,token:row.prompt.token,indices:[],text:'Follow up'}

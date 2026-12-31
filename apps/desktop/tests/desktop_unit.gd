@@ -34,6 +34,7 @@ func run() -> void:
 	test_dock()
 	test_completion_leads()
 	test_initial_styles()
+	test_observed_completion()
 	test_attention()
 	test_bubble_actions()
 	var projects := Projects.new()
@@ -225,6 +226,35 @@ func test_initial_styles() -> void:
 	assert(restored.initialize_styles([seat("later","new")]))
 	assert(restored.outfit("new",true) == p.outfit("new",true))
 	assert(restored.settings.has_section_key("initial_portraits","later"))
+
+func test_observed_completion() -> void:
+	var tracker := preload("res://classroom/attention.gd").new()
+	var historical := seat("t3","project")
+	historical.mode = "idle"
+	historical.completionKey = "one"
+	tracker.observe([historical])
+	assert(historical.mode == "idle")
+	var active := seat("t3","project")
+	active.mode = "write"
+	tracker.observe([active])
+	var done := historical.duplicate()
+	done.completionKey = "two"
+	tracker.observe([done])
+	assert(done.mode == "done" and done.attention)
+	assert(tracker.mark_read("t3",tracker.events.t3.token))
+	var again := historical.duplicate()
+	again.completionKey = "two"
+	tracker.observe([again])
+	tracker.apply([again])
+	assert(again.mode == "idle" and not again.attention)
+	var quick := historical.duplicate()
+	quick.completionKey = "three"
+	tracker.observe([quick])
+	tracker.apply([quick])
+	assert(quick.mode == "done" and quick.attention)
+	tracker.disconnect_source()
+	tracker.observe([historical])
+	assert(historical.mode == "idle")
 
 func test_attention() -> void:
 	var inbox := preload("res://classroom/attention.gd").new()

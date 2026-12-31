@@ -114,6 +114,10 @@ function create({options,signal,checkVersion},run) {
           space:row.projectId,workspace:'T3 Code · '+session.split(':').at(-1).slice(0,8),session,
           agent:row.providerInstanceId||'T3 Code',mode:mode(row),title:row.title,lastAssistantMessage:row.lastAssistantMessage,
           url:threadLink(row.link,session)},summaries)
+        // T3 exposes a stable run ID but no read receipt. Let the classroom
+        // compare consecutive snapshots, never light every historical thread.
+        if (row.status==='completed' && seat.mode==='idle' && typeof row.latestRunId==='string' && row.latestRunId.trim())
+          seat.completionKey=key(seat.id,row.latestRunId)
         if (summaries && (detail===seat.id || hover===seat.id)) {
           if (seat.mode==='wait') seat.hint='unsupported'
           if (seat.mode==='idle' && seat.canFocus) {

@@ -28,6 +28,22 @@ test('catalog only, version gates, no implicit folder or fallback',async()=>{
   await assert.rejects(dispatch({source:'t3code'}),/folders/)
 })
 
+test('T3 exposes a local completion key only for identified finished runs, even with excerpts disabled',async()=>{
+  const row={projectId:'p',threadId:'s',status:'completed',latestRunId:'first'}
+  const adapter=t3.create(context('t3code',['folder']),async args=>args[0]==='--version'?'0.1.17':JSON.stringify([row]))
+  const snapshot=async()=> (await adapter.snapshot(false))[0]
+  const first=await snapshot()
+  assert.match(first.completionKey,/^[0-9a-f]{64}$/)
+  assert.equal(first.mode,'idle')
+  row.latestRunId='second'
+  assert.notEqual((await snapshot()).completionKey,first.completionKey)
+  row.waitingForInput=true
+  assert.equal((await snapshot()).completionKey,undefined)
+  row.waitingForInput=false
+  row.latestRunId=null
+  assert.equal((await snapshot()).completionKey,undefined)
+})
+
 test('T3 lists unique folders, excludes children, revalidates changed links and fails atomically',async()=>{
   const row = {projectId:'p',threadId:'s',title:'private',status:'running',link:'t3-thread://v2/env/s'}
   const calls = []

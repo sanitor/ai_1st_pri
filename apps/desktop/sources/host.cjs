@@ -24,6 +24,8 @@ function present(row, summaries, actions) {
   if (!['idle','wait','write','error','done'].includes(mode) ||
       [linked,attention,canFocus].some(x=>typeof x!=='boolean')) throw Error('Invalid session')
   const view = {id,projectId,projectName,agent,workspace,mode,linked,attention,canFocus,revision}
+  if (linked && mode==='idle' && typeof row.completionKey==='string' && /^[a-f0-9]{64}$/.test(row.completionKey))
+    view.completionKey=row.completionKey
   if (attention && typeof row.eventId==='string' && /^[a-f0-9]{64}$/.test(row.eventId)) view.eventId=row.eventId
   if (questions && linked && row.followKey) view.followKey=row.followKey
   if (summaries && linked && row.activity) view.activity=row.activity
