@@ -55,6 +55,7 @@ var playing := false
 var shirt_material: ShaderMaterial
 var paper_material: ShaderMaterial
 var phase := 0.0
+var motion_seed := -1
 var perspective := false
 var ao_material: ShaderMaterial
 var clay := ShaderMaterial.new()
@@ -346,6 +347,9 @@ func start() -> void:
 			return
 		var folder := args[args.find("--frames")+1]
 		var demo := args.has("--cycle")
+		var thinking := args.has("--thinking")
+		if thinking:
+			motion_seed = 0
 		for mode in PREVIEWS:
 			if args.has("--"+mode+"-cycle"):
 				demo = true
@@ -353,7 +357,9 @@ func start() -> void:
 		var reel := args.has("--reel")
 		var turntable := args.has("--turntable")
 		for i in (576 if reel else (288 if demo else 144)):
-			if turntable:
+			if thinking:
+				pose(2.*PERIOD-2.+i/30.)
+			elif turntable:
 				figure.rotation.y = TAU*i/144.
 				center_model()
 			elif reel:
@@ -627,7 +633,31 @@ func toggle_mode(mode: Mode) -> void:
 		blend = 1. if target_mode != Mode.WRITE else 0.
 		pose(phase)
 
+# Every few lines, stay at the apex of the pen lift to think. The easing
+# joins the original stroke at full speed and reaches zero speed at the hold.
 func write_pose(t: float) -> void:
+	var thought := 0.
+	var glance := 0.
+	if motion_seed >= 0:
+		const PAUSE := 1.24
+		const BRAKE := .18
+		var lines := 2+motion_seed%4
+		var cycle := PERIOD*lines+PAUSE
+		var turn := floori(t/cycle)
+		var local := fposmod(t,cycle)
+		var apex := PERIOD*(lines-.1)
+		var elapsed := local-apex
+		if elapsed >= PAUSE+BRAKE*.5:
+			t = local-PAUSE
+		elif elapsed > -BRAKE*.5:
+			var stop := clampf(elapsed/BRAKE+.5,0.,1.)
+			var go := clampf((elapsed-PAUSE)/BRAKE+.5,0.,1.)
+			t = apex-.5*BRAKE*(1.-stop)*(1.-stop)+.5*BRAKE*go*go
+			thought = smoothstep(-.09,.45,elapsed)*(1.-smoothstep(.76,1.33,elapsed))
+			var side := 1. if (turn+(motion_seed >> 2))%2 == 0 else -1.
+			glance = side*smoothstep(.02,.56,elapsed)*(1.-smoothstep(.69,1.23,elapsed))
+		else:
+			t = local
 	var u := fposmod(t,PERIOD)/PERIOD
 	var w := TAU*u
 	# Ease into and out of the line while retaining an even writing speed.
@@ -649,8 +679,8 @@ func write_pose(t: float) -> void:
 	arm.origin.y += paper-point.y+.215*lift
 	# Cancel the elbow arc so successive strokes stay on one line.
 	arm.origin.z += tip.z-point.z+.094*sin(stroke*2)*envelope-.092*lift
-	var tilt := .061-.029*cos(w*2)-.073*lift
-	var head := around(NECK,Basis(Vector3.UP,.185*(.5-along))*Basis(Vector3.RIGHT,tilt))
+	var tilt := .061-.029*cos(w*2)-.073*lift-.205*thought
+	var head := around(NECK,Basis(Vector3.UP,.185*(.5-along)+.29*glance)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.BACK,-.065*glance))
 	var blink := 1.0-.93*exp(-pow((u-.869)/.015,2))
 	apply_pose(arm,arm,head,blink,lift)
 
@@ -763,6 +793,7 @@ func check_motion() -> void:
 	assert(start.x-finish.x > .65 and absf(start.z-finish.z) < .01)
 	assert(returned.distance_to(start) < .02)
 	print("Writer left to right: ",start," -> ",finish," return=",returned)
+	check_thinking()
 	check_idle()
 	check_done()
 	check_rest()
@@ -910,6 +941,28 @@ func check_wrist() -> float:
 	var swing := Quaternion(Vector3.BACK,local.basis.z.normalized())
 	var thumb := Basis(swing).transposed()*local.basis.x
 	return atan2(thumb.y,thumb.x)
+
+func check_thinking() -> void:
+	for seed: int in [0,7]:
+		motion_seed = seed
+		var apex := (2+seed%4-.1)*PERIOD
+		var previous := Vector3.ZERO
+		var last_head := Basis.IDENTITY
+		for i in 100:
+			pose(apex-.5+i/45.)
+			var point: Vector3 = parts.pencil.transform*tip
+			var head: Basis = parts.head.transform.basis
+			if i:
+				assert(previous.distance_to(point)<.11)
+				assert(last_head.get_rotation_quaternion().angle_to(head.get_rotation_quaternion())<.05)
+			if i >= 23 and i <= 77:
+				assert(point.y > PAGE_BASE+.16)
+			assert(parts.grip.transform == parts.pencil.transform)
+			check_wrist()
+			last_head = head
+			previous = point
+	motion_seed = -1
+	print("PASS thinking: continuous pen lift, wrist and neck")
 
 func check_idle() -> void:
 	raised_mode = Mode.IDLE

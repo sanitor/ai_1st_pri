@@ -1092,6 +1092,7 @@ func tick(study, dt: float) -> void:
 				Portrait.apply(study.parts,Portrait.read(projects.settings,seat.id,look[1]))
 			displayed[i] = look
 		study.bubble = bubbles[i]
+		study.motion_seed = hash(seat.id) & 0x7fffffff
 		study.phase = state[0]
 		study.blend = state[1]
 		study.write_time = state[2]
