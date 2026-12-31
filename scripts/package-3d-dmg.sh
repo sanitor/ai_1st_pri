@@ -17,7 +17,7 @@ trap cleanup EXIT
 mkdir "$tmp/source"
 ditto "${DMG_SOURCE:-dist}/AI First Pri.app" "$tmp/source/AI First Pri.app"
 ln -s /Applications "$tmp/source/Applications"
-hdiutil create -volname "AI First Pri $tag" -srcfolder "$tmp/source" -format UDZO -fs HFS+ "$tmp/$name"
+hdiutil create -volname "AI First Pri $tag" -srcfolder "$tmp/source" -format ULMO -fs HFS+ "$tmp/$name"
 hdiutil verify "$tmp/$name"
 hdiutil attach -readonly -nobrowse -mountpoint "$tmp/mount" "$tmp/$name"
 app="$tmp/mount/AI First Pri.app"
