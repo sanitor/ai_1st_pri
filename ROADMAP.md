@@ -27,7 +27,7 @@
 ## M11 来源能力
 
 - [x] 07 ★统一能力模型
-- [ ] 08 ★平台与功能验收矩阵
+- [x] 08 ★[平台与功能验收矩阵](docs/source-acceptance.md)
 - [ ] 09 ★Orca 里的 Codex
 - [ ] 10 ★Orca 里的 Claude Code
 - [ ] 11 ★Orca 里的 OpenCode
