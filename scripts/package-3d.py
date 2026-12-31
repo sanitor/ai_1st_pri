@@ -1,4 +1,5 @@
 """Build and smoke-test the portable Windows x64 ZIP. Run with Python 3.11."""
+from contextlib import contextmanager
 import argparse
 import ctypes
 import struct
@@ -10,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,6 +124,24 @@ def stage(folder, template, node_zip, version, editor, store=False):
     metadata.unlink()
 
 
+@contextmanager
+def package_workspace():
+    work = tempfile.TemporaryDirectory(prefix="AI First Pri ", dir=DIST)
+    try:
+        yield Path(work.name)
+    finally:
+        # On hosted Windows runners a scanner can still hold the extracted
+        # executable after WaitForExit. Never retry the build or smoke tests.
+        for attempt in range(7):
+            try:
+                work.cleanup()
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) != 32 or attempt == 6:
+                    raise
+                time.sleep(0.1 * 2**attempt)
+
+
 def main():
     parser = argparse.ArgumentParser()
     channel = parser.add_mutually_exclusive_group()
@@ -154,7 +174,7 @@ def main():
     markers = ("PASS LOD:", "PASS 144 poses", "PASS wardrobe:", "PASS neck:")
     run([editor, *CHECK], APP, markers)
     name = f"AI-First-Pri-v{version}-Windows-x64.zip"
-    with tempfile.TemporaryDirectory(prefix="AI First Pri ", dir=DIST) as work:
+    with package_workspace() as work:
         folder = Path(work) / "stage"
         stage(folder, template, node_zip, version, editor, args.store)
         if args.store:
