@@ -1,0 +1,20 @@
+name: Feature or source request · 功能或来源建议
+description: Describe a workflow or request support for an AI app · 描述使用场景或推荐 AI 应用
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What interrupts your day? · 什么时候需要切回原应用？
+      description: Use a fictional example. 请用虚构例子，避免泄露隐私。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What should happen in the classroom? · 希望在教室里完成什么？
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Platform, client version and public project link · 平台、客户端版本和公开项目链接

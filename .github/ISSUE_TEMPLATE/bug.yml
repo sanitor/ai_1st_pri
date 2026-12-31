@@ -1,0 +1,42 @@
+name: Bug report · 问题反馈
+description: Report a desktop, rendering, source or update problem · 桌面、渲染、来源或更新问题
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue · 公开反馈**
+        Use fictional projects. Remove messages, access tokens, account details, paths and screenshots of your real desktop.
+        请用虚构项目复现。不要粘贴真实对话、令牌、账号、路径或工作桌面截图。
+  - type: input
+    id: build
+    attributes:
+      label: App version and install channel · 应用版本及安装渠道
+      placeholder: v0.8.1 Beta · GitHub DMG
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS, architecture and display setup · 操作系统、架构和显示器
+      description: Include scaling for layout issues, GPU for rendering issues, and X11 or Wayland on Linux.
+      placeholder: macOS 15 arm64 · 2 displays · 2× and 1×
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source, agent and versions · 来源、Agent 及版本
+      placeholder: Orca 1.4.319 / Codex CLI
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · 复现步骤
+      description: Can you reproduce it in the offline demo? 离线演示能否复现？
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior · 预期和实际表现
+    validations:
+      required: true
