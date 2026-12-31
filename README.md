@@ -82,6 +82,8 @@ Before sharing your screen, turn on **Privacy mode** in [App Settings](docs/scre
 
 ## Supported systems and apps
 
+[Check actions for your client](docs/compatibility.md)
+
 ![macOS, Windows and Ubuntu are available. Orca is the default. T3 Code, ThinkRail and Codex in ChatGPT are experimental. Microsoft Copilot desktop is under evaluation.](docs/screenshots/support.svg)
 
 Tested on Apple Silicon, Windows 11 x64, Ubuntu 24.04 (X11 / GNOME 46) and Ubuntu 26.04 (Wayland / GNOME 50). Some Mac session jumps and minimized-window restores still need validation. ThinkRail may require manual chat selection without Accessibility permission. On Linux, Orca discovery checks `/opt/Orca/orca-ide` and the Orca CLI shim while ignoring the GNOME screen reader at `/usr/bin/orca`.

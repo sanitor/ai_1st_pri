@@ -84,6 +84,8 @@
 
 ## 支持的系统和应用
 
+[按客户端查看可用操作](docs/compatibility.md#中文)
+
 ![支持 macOS、Windows 和 Ubuntu。Orca 默认可用，T3 Code、ThinkRail 和 ChatGPT 中的 Codex 为实验接入，Microsoft Copilot 桌面版还在预研。](docs/screenshots/support-zh.svg)
 
 实测 Apple Silicon Mac、Windows 11 x64 以及 Ubuntu 24.04（X11 / GNOME 46）与 Ubuntu 26.04（Wayland / GNOME 50）。Mac 上部分会话跳转和最小化恢复仍待验证。ThinkRail 没有辅助功能权限时可能需要手动选择聊天；Linux 下支持 Orca（自动识别 `/opt/Orca/orca-ide` 与 CLI shim，规避系统屏幕阅读器 `/usr/bin/orca`）、本地 Codex、T3 Code 与 ThinkRail。
