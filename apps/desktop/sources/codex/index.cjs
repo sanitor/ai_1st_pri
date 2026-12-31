@@ -49,7 +49,7 @@ function lastReply(history) {
   }
 }
 
-function readRows(home,summaries) {
+function readRows(home,summaries,detail) {
   if (!existsSync(home)) throw new SourceError('noIndex')
   let state,history
   try {
@@ -69,7 +69,6 @@ function readRows(home,summaries) {
       ' AS unread FROM threads WHERE '+filters.join(' AND ')+' ORDER BY updated_at DESC,id'
     ).all()
     const latest = history?.prepare('SELECT status,rollout_ordinal FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1')
-    const reply = summaries && history ? lastReply(history) : null
     const seats = []
     for (const row of rows) {
       if (!uuid.test(row.id) || !row.cwd) continue
@@ -79,14 +78,26 @@ function readRows(home,summaries) {
       const folder = path.normalize(row.cwd)
       const project = row.project || (process.platform==='win32'?folder.toLowerCase():folder)
       const url = 'codex://threads/'+row.id
-      const lastAssistantMessage=reply?.get(row.id)?.text
       const seat = linkedSession({source:'codex',instance:home,project,name:path.basename(folder)||'Codex',
         space:project,session:row.id,workspace:row.id.slice(-8),agent:'Codex',
-        mode:mode(status,row.unread),title:row.title,lastAssistantMessage,url},summaries)
+        mode:mode(status,row.unread),title:row.title,url},summaries)
+      // List refreshes need captions, never the full transcript of every thread.
+      // The desktop bridge also supplies detail when revalidating an artifact.
+      if (summaries && history && seat.id===detail) {
+        const lastAssistantMessage=lastReply(history)?.get(row.id)?.text
+        if (lastAssistantMessage) {
+          const {reply}=require('../seat_summary.cjs').hoverDetails({lastAssistantMessage})
+          if (reply) {
+            delete seat.summary
+            seat.reply=reply
+          }
+          Object.defineProperty(seat,'lastAssistantMessage',{value:lastAssistantMessage})
+        }
+      }
       if (seat.attention && Number.isInteger(turn?.rollout_ordinal)) {
         seat.eventId = createHash('sha256').update(JSON.stringify([seat.id,turn.rollout_ordinal,status])).digest('hex')
       }
-      seats.push({...seat,thread:row.id,root:folder,lastAssistantMessage})
+      seats.push(Object.assign(seat,{thread:row.id,root:folder}))
     }
     return seats
   } catch (error) {
@@ -115,9 +126,9 @@ async function desktopAvailable(signal) {
 }
 
 function create({signal},home=process.env.CODEX_HOME||path.join(homedir(),'.codex'),available=desktopAvailable) {
-  async function snapshot(summaries) {
+  async function snapshot(summaries,_interactive,detail) {
     signal.throwIfAborted()
-    return readRows(home,summaries)
+    return readRows(home,summaries,detail)
   }
   return {
     snapshot,
