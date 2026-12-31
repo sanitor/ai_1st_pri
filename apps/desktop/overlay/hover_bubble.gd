@@ -51,19 +51,45 @@ static func chinese_font(weight: int) -> SystemFont:
 	face.font_weight = weight
 	return face
 
+# SystemFont loads the entire PingFang collection for each weight on macOS.
+# Resolve faces by family and weight, since TTC ordering can change between releases.
+static func chinese_faces() -> Dictionary:
+	var faces := {}
+	if OS.get_name() == "macOS":
+		var path := OS.get_system_font_path("PingFang SC")
+		if path.get_extension().to_lower() == "ttc" and FileAccess.file_exists(path):
+			var collection := FontFile.new()
+			collection.data = FileAccess.get_file_as_bytes(path)
+			for index in collection.get_face_count():
+				var variant := FontVariation.new()
+				variant.base_font = collection
+				variant.variation_face_index = index
+				if variant.get_font_name() != "PingFang SC":
+					continue
+				var weight := variant.get_font_weight()
+				if weight in [400,500,600]:
+					faces[weight] = variant
+				if faces.size() == 3:
+					break
+	for weight in [400,500,600]:
+		if not faces.has(weight):
+			faces[weight] = chinese_font(weight)
+	return faces
+
 func _init() -> void:
+	var faces := chinese_faces()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var regular := SystemFont.new()
 	regular.font_names = PackedStringArray(["Arial","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans","Noto Sans CJK SC"])
 	var bold := SystemFont.new()
 	bold.font_names = PackedStringArray(["Arial Rounded MT Bold","Arial","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans","Noto Sans CJK SC"])
 	bold.font_weight = 700
-	regular.fallbacks = [chinese_font(400)]
-	bold.fallbacks = [chinese_font(600)]
+	regular.fallbacks = [faces[400]]
+	bold.fallbacks = [faces[600]]
 	var classroom := SystemFont.new()
 	classroom.font_weight = 700
 	classroom.font_names = PackedStringArray(["Arial Rounded MT","Arial Rounded MT Bold","Comic Sans MS","Segoe UI","Ubuntu","Noto Sans","DejaVu Sans"])
-	classroom.fallbacks = [chinese_font(500)]
+	classroom.fallbacks = [faces[500]]
 	add_theme_font_override("font",classroom)
 	for label in [heading,count,agent]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE

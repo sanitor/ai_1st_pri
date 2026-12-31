@@ -274,6 +274,14 @@ func test_attention() -> void:
 
 # This runs from both package scripts, including Windows without a desktop GPU.
 func test_bubble_actions() -> void:
+	var faces := preload("res://overlay/hover_bubble.gd").chinese_faces()
+	for weight in [400,500,600]:
+		var face: Font = faces[weight]
+		if face is FontVariation:
+			assert(face.get_font_name() == "PingFang SC" and face.get_font_weight() == weight)
+			assert(face.has_char("课".unicode_at(0)))
+			if faces[400] is FontVariation:
+				assert(face.base_font == faces[400].base_font)
 	var feed := preload("res://classroom/session_feed.gd").new()
 	var settings := ConfigFile.new()
 	for id in ["orca","thinkrail","t3code"]:
