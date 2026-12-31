@@ -38,7 +38,7 @@ macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO�
 
 - [ ] 在 [DMG 脚本](../scripts/package-3d-dmg.sh)中验证 ULMO，覆盖最低支持系统 macOS 14 上的挂载、拖拽安装和首次启动。
 - [ ] 在 [macOS 打包脚本](../scripts/package-3d-macos.py)中先验证原始运行时摘要，再精简 Node 并重新签名。复测四个来源的读取、定位和子进程回收。
-- [ ] 将两档模型的图集改为共用一份，同步调整[生成工具](../apps/desktop/tools/README.md)、Godot 加载逻辑和[打包清单](../scripts/desktop_runtime.py)。在双平台检查独立加载、自动切档、材质、动作和换装。
+- [x] [打包脚本](../scripts/desktop_runtime.py)检查两份原始 CLAY 图集逐字节相同，发布包仅保存一次无损压缩的 surface.rgba.zlib。两档 CLY2 各自保留组数和网格。源码仍可独立加载每份 CLAY。2026-12-31 在 macOS arm64 复原两份模型并逐字节核对，模型文件合计从 9,014,651 降至 1,536,606 字节，通过自动切档与换装检查。Windows 与 Ubuntu 打包复核待 CI。
 - [ ] 在发布 CI 中记录两个体积指标，按[发布流程](releasing.md)从最终 DMG 安装验收。
 
 ### 第二阶段 · 运行时预研

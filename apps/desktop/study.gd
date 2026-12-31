@@ -69,15 +69,26 @@ func _initialize() -> void:
 func load_model(model: String) -> bool:
 	var path := "res://generated/models/"+model+".bin"
 	var file := FileAccess.open(path, FileAccess.READ)
-	if not file or file.get_buffer(4).get_string_from_ascii() != "CLAY":
+	var magic := file.get_buffer(4).get_string_from_ascii() if file else ""
+	if magic not in ["CLAY","CLY2"]:
 		push_error("Run python run.py --rebuild --lod auto --check to regenerate models")
 		return false
 	var groups := file.get_32()
 	if levels.is_empty():
-		var image := Image.create_from_data(1024,1024,false,Image.FORMAT_RGBA8,file.get_buffer(4194304))
+		const ATLAS_BYTES := 1024*1024*4
+		var pixels: PackedByteArray
+		if magic == "CLY2":
+			var packed := FileAccess.get_file_as_bytes("res://generated/models/surface.rgba.zlib")
+			pixels = packed.decompress(ATLAS_BYTES,FileAccess.COMPRESSION_DEFLATE)
+		else:
+			pixels = file.get_buffer(ATLAS_BYTES)
+		if pixels.size() != ATLAS_BYTES:
+			push_error("Missing or invalid desktop surface atlas")
+			return false
+		var image := Image.create_from_data(1024,1024,false,Image.FORMAT_RGBA8,pixels)
 		clay.shader = load("res://render/clay.gdshader")
 		clay.set_shader_parameter("surface_data",ImageTexture.create_from_image(image))
-	else:
+	elif magic == "CLAY":
 		# Both simplifications use the original UVs and the same atlas.
 		file.seek(file.get_position()+4194304)
 	var meshes := {}

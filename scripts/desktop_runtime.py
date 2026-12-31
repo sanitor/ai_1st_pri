@@ -2,8 +2,25 @@
 from pathlib import Path
 import shutil
 import sys
+import zlib
 
 APP = Path(__file__).resolve().parents[1] / "apps/desktop"
+
+
+def pack_models(source, target):
+    """Keep editable CLAY assets standalone. Each packaged LOD uses one shared RGBA atlas."""
+    atlas_size = 1024 * 1024 * 4
+    atlas = None
+    for name in ("lod5000.bin", "lod15000.bin"):
+        data = (source / name).read_bytes()
+        if data[:4] != b"CLAY" or len(data) <= 8 + atlas_size:
+            raise ValueError(f"Invalid desktop model: {name}")
+        texture = data[8:8 + atlas_size]
+        if atlas is not None and texture != atlas:
+            raise ValueError("Desktop LOD atlases differ. Rebuild both before packaging.")
+        atlas = texture
+        (target / name).write_bytes(b"CLY2" + data[4:8] + data[8 + atlas_size:])
+    (target / "surface.rgba.zlib").write_bytes(zlib.compress(atlas, 9))
 
 
 def copy_runtime(runtime):
@@ -20,8 +37,7 @@ def copy_runtime(runtime):
                 shutil.copy2(src, runtime / folder)
     models = Path("generated/models")
     (runtime / models).mkdir(parents=True)
-    for name in ("lod5000.bin", "lod15000.bin"):
-        shutil.copy2(APP / models / name, runtime / models)
+    pack_models(APP / models, runtime / models)
     for name in ("project.godot", "classroom.svg", "study.gd"):
         shutil.copy2(APP / name, runtime)
     shutil.copytree(APP / "sources", runtime / "sources", ignore=shutil.ignore_patterns("*.cs"))
