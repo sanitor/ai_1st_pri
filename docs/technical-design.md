@@ -18,7 +18,7 @@ macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO�
 
 ## T3 macOS 发布包瘦身
 
-**3D 版路线图 · 已完成初测，尚未实施。** 保持应用自带运行时，用户无须另装 Node.js 或 Godot。[签名与商店发行](mac-app-store.md)仍优先推进。
+**3D 版路线图 · 第一阶段已在 macOS 本地打包验证。** 保持应用自带运行时，用户无须另装 Node.js 或 Godot。[签名与商店发行](mac-app-store.md)仍优先推进。
 
 ### 体积基线
 
@@ -34,12 +34,12 @@ macOS 与 Windows 使用同一份 study.gd、Mobile 渲染管线、实时 SSAO�
 
 ### 第一阶段 · 保留现有架构
 
-目标为 DMG 小于 50 MB、安装后小于 190 MB。下载目标已在副本上达到。按当前数据，去掉一份重复图集后预计约 189.8 MB，余量很小，需用完整发布包复测。
+目标为 DMG 小于 50 MB、安装后小于 190 MB。2026-12-31 在 macOS 26.5.1 测得本地 arm64 DMG 为 47.74 MB，安装内容 187.54 MB。此包未含 Velopack，最终发布包体积以 CI 为准。
 
 - [ ] 已启用 ULMO。2026-12-31，macOS 26.5.1 同一未包裹 Velopack 的 arm64 测试应用，UDZO 为 77,326,830 字节，ULMO 为 50,114,482 字节。两者均验证挂载、复制、签名、启动和模型。最低系统 macOS 14 以及最终更新包仍需复测。
-- [ ] 在 [macOS 打包脚本](../scripts/package-3d-macos.py)中先验证原始运行时摘要，再精简 Node 并重新签名。复测四个来源的读取、定位和子进程回收。
+- [x] [macOS 打包脚本](../scripts/package-3d-macos.py)校验压缩包后对暂存的 Node 执行 strip -x，重新签名并运行版本检查。二进制从 117,675,408 减到 93,045,792 字节。精简版通过 81 项 Node 测试和子进程回收检查。另验证了 Orca 与 Codex 的只读快照、ThinkRail 多选与跟进、T3 追加与新轮次。窗口定位见[验收矩阵](source-acceptance.md)。
 - [x] [打包脚本](../scripts/desktop_runtime.py)检查两份原始 CLAY 图集逐字节相同，发布包仅保存一次无损压缩的 surface.rgba.zlib。两档 CLY2 各自保留组数和网格。源码仍可独立加载每份 CLAY。2026-12-31 在 macOS arm64 复原两份模型并逐字节核对，模型文件合计从 9,014,651 降至 1,536,606 字节，通过自动切档与换装检查。Windows 与 Ubuntu 打包复核待 CI。
-- [ ] 在发布 CI 中记录两个体积指标，按[发布流程](releasing.md)从最终 DMG 安装验收。
+- [ ] CI 已增加下载和解压体积报告，待运行并按[发布流程](releasing.md)从带更新器的最终 DMG 安装验收。
 
 ### 第二阶段 · 运行时预研
 

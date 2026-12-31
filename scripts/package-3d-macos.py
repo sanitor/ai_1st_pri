@@ -139,6 +139,11 @@ boot_splash/bg_color=Color(0,0,0,0)""")
             (binary / "node").write_bytes(tar.extractfile(node+"/bin/node").read())
             (binary / "node").chmod(0o755)
             (resources / "LICENSE-Node.txt").write_bytes(tar.extractfile(node+"/LICENSE").read())
+        # Only modify the staged binary after fetch() verifies the pinned archive.
+        # Keep global exports for native extensions and re-sign the Mach-O.
+        run(["strip", "-x", binary / "node"])
+        run(["codesign", "--force", "--sign", "-", binary / "node"])
+        run([binary / "node", "--version"], markers=["v24.13.0"])
         shutil.copy2(ROOT / "LICENSE", resources / "LICENSE.txt")
         notices_for(runtime, engine, run)
         build_reveal(binary)
