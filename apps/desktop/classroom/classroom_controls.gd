@@ -12,6 +12,7 @@ var font: Font
 var updates := preload("res://classroom/updates.gd").new()
 var update_label: Label
 var board := Rect2()
+var sign: SubViewport
 var minimize := Rect2()
 var source_name := ""
 var drag_area: Control
@@ -98,6 +99,9 @@ func setup(study, face: Font) -> void:
 	font = face
 	z_index = 8
 	root.add_child(self)
+	sign = preload("res://render/class_sign.gd").new()
+	add_child(sign)
+	sign.setup()
 	# Keep cursor hints local to this window and leave the settings cursor alone.
 	drag_area = Control.new()
 	drag_area.mouse_default_cursor_shape = Control.CURSOR_MOVE
@@ -765,12 +769,8 @@ func _draw() -> void:
 		return
 	if not board.has_area():
 		return
-	var radius_px := roundi(unit*5)
-	draw_style_box(box(Color("b86b33"),radius_px,0),board)
-	draw_style_box(box(Color("ffc875"),radius_px,0),board.grow(-1.5*unit))
-	var plaque := Rect2(board.position+Vector2(3,3)*unit,board.size-Vector2(36,7)*unit)
-	draw_style_box(box(Color("df954b"),roundi(unit*3),0),plaque)
-	draw_style_box(box(Color("fff0c7"),roundi(unit*2),0),plaque.grow(-unit))
+	draw_texture_rect(sign.get_texture(),board,false)
+	var plaque := Rect2(board.position+Vector2(3,3)*unit,board.size-Vector2(38,7)*unit)
 	var px := roundi(15*unit)
 	while px > roundi(9*unit) and font.get_string_size(source_name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > plaque.size.x-4*unit:
 		px -= 1

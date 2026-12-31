@@ -57,8 +57,12 @@ func run(study,live,path: String) -> void:
 	var tooltip: Window = live.label.panel
 	assert(tooltip.visible and tooltip.position.x+tooltip.size.x == study.root.position.x)
 	var sign = projects.signs[1]
-	assert(sign is MeshInstance3D and sign.caption.font == live.label.heading.get_theme_font("font"))
-	assert(sign.mesh.get_aabb().size.x < 3.718 and sign.mesh.get_aabb().size.z > .2)
+	assert(sign.desk is MeshInstance3D and sign.caption.font == live.label.heading.get_theme_font("font"))
+	assert(sign.desk.get_instance_shader_parameter("nameplate").x > 1.)
+	assert(live.controls.sign.find_children("*","MeshInstance3D",true,false).size() == 1)
+	var wood: Image = live.controls.sign.get_texture().get_image()
+	assert(wood.get_pixel(0,0).a < .1 and wood.get_pixel(172,68).a > .9)
+	assert(absf(wood.get_pixel(80,68).b - wood.get_pixel(275,68).b) < .08)
 	assert(live.label.paper.content_margin_top == live.label.paper.content_margin_left)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--hover-save"):
@@ -101,7 +105,11 @@ func run(study,live,path: String) -> void:
 		assert(is_equal_approx(live.bubbles[2].column,4.+live.RIGHT_SHIFT-live.spread))
 		if projects.pager.visible:
 			var edge: Vector3 = Vector3.UP*projects.pager.HALF.y
-			assert(projects.pager.to_global(edge).is_equal_approx(member.to_global(projects.pager.CENTER+edge)))
+			assert(projects.pager.desk == study.classmates[2][0].desk)
+			var plate: Vector4 = projects.pager.desk.get_instance_shader_parameter("nameplate")
+			var top: Vector3 = member.to_local(projects.pager.to_global(edge))
+			assert(top.is_equal_approx(Vector3(0.,plate.z+edge.y*plate.y,projects.pager.FACE_CENTER_Z)))
+			assert(top.y <= 2.281)
 		if frame == 1:
 			event.position = Vector2(main_width*3.5,hit_y)
 			live.click(study,event)

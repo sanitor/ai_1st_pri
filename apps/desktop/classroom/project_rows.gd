@@ -350,9 +350,9 @@ func layout(study, online: bool) -> void:
 		return
 	last_size = study.root.size
 	last_online = online
-	pager.hide()
+	pager.detach()
 	for sign in signs:
-		sign.hide()
+		sign.detach()
 	for i in seats.size():
 		var cell: Vector2i = cells[i]
 		var seat: Dictionary = seats[i]

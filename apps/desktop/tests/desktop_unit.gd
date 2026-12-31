@@ -42,15 +42,15 @@ func run() -> void:
 	var b := seat("b","one")
 	var c := seat("c","two")
 	projects.update([a,b,c])
-	# The nameplate is real relief attached under the top and within the outer edges of the legs.
+	# The classroom only adds lettering to the model's own desk plaque.
 	var board = projects.signs[0]
-	var size: Vector3 = board.mesh.get_aabb().size
-	assert(size.x > 3.5 and size.x < 2.*(1.644+.43/2.) and size.z > .2)
-	assert(Board.CENTER.y+size.y/2. <= 2.586-.499/2.+.012)
-	assert(Board.CENTER.z+size.z/2. > 2.45+.105/2.)
+	assert(board.get_child_count() == 1 and board.caption is Label3D)
+	assert(Board.APRON_WIDTH > 2.*Board.HALF.x and Board.MAX_WIDTH < 2.*(1.644+.43/2.))
 	board.display("long project ".repeat(30))
 	assert(board.caption.text.ends_with("…"))
-	assert(board.caption.font.get_string_size(board.caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,board.caption.font_size).x*board.caption.pixel_size <= size.x)
+	assert(board.caption.font.get_string_size(board.caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,board.caption.font_size).x*Board.TYPE_SIZE/board.caption.font_size <= Board.WIDTH)
+	board.fit_caption(36.)
+	assert(board.caption.text.length() > 1)
 	# Select the second student, retain across polls and fall back on removal.
 	assert(projects.toggle(0,Vector2(82,63)))
 	assert(projects.expanded == "one" and projects.pinned == "a")

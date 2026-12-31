@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode unshaded;
-uniform bool alert = false;
 varying vec3 wood_pos;
 
 void vertex() {
@@ -9,13 +8,15 @@ void vertex() {
 
 void fragment() {
 	vec3 p = wood_pos;
-	float phase = 83.*p.y + 1.2*sin(3.7*p.x+4.*p.y) + .7*sin(7.1*p.x+p.y);
-	float grain = (.027*sin(phase)+.012*sin(phase*2.27))*exp(-.14*fwidth(phase));
-	float key = dot(normalize(NORMAL),normalize(vec3(-.38,.80,.53)));
-	float edge = smoothstep(.015,.12,.135-p.z);
-	vec3 maple = alert ? vec3(1.,.69,.30) : vec3(1.,.864,.595);
-	vec3 pigment = maple*(.93+.16*key+grain);
-	pigment *= mix(vec3(1.),vec3(.93,.76,.59),edge);
-	pigment *= 1.-vec3(.04,.09,.14)*smoothstep(.18,.435,p.y);
+	float phase = 2.9*p.y + 1.15*sin(.16*p.x+.19*p.y) + .55*sin(.36*p.x-.2*p.y);
+	float grain = .024*sin(phase) + .012*sin(phase*1.91) + .015*cos(.67*phase);
+	vec3 n = normalize(NORMAL);
+	float key = dot(n,normalize(vec3(-.38,.80,.53)));
+	float fill = max(0.,dot(n,normalize(vec3(.86,.40,.23))));
+	float shade = 1.-smoothstep(-.85,.62,key+.32*fill);
+	vec3 base = vec3(.925,.665,.315);
+	vec3 pigment = base*(.9+.24*key+.108*fill+grain) + .053*max(key,0.);
+	pigment *= exp(-shade*vec3(.06,.20,.40));
+	pigment += vec3(.12,.08,.04)*pow(max(dot(n,normalize(vec3(-.17,.48,.86))),0.),20.);
 	ALBEDO = pow(max(pigment,vec3(.0)),vec3(2.2));
 }

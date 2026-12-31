@@ -33,6 +33,8 @@ varying float anchor;
 varying float band_weight;
 uniform bool use_baked = true;
 uniform bool paper = false;
+// Per desk only. A zero scale leaves the original small plate on member desks.
+instance uniform vec4 nameplate = vec4(0.);
 uniform float palm_open = 0.;
 uniform vec3 tip;
 uniform float raise = 0.;
@@ -41,6 +43,11 @@ varying vec3 coord;
 #include "res://render/uniform.gdshaderinc"
 void vertex() {
 	trim_normal = NORMAL;
+	if (nameplate.x > 0. && VERTEX.z > 2.39 && distance(COLOR.rgb,vec3(255.,226.,175.)/255.) < .01) {
+		vec3 local = VERTEX - vec3(0.,2.05,2.45);
+		VERTEX = vec3(0.,nameplate.z,2.49) + local*vec3(nameplate.xy,.20/.105);
+		if (nameplate.w > .5) { COLOR.rgb = vec3(1.,.69,.30); }
+	}
 	// Recess the original laces under the strap or boot.
 	if (uniform_cut.z >= 2 && VERTEX.y < .9 && distance(COLOR.rgb,vec3(255.,226.,175.)/255.) < .01) {
 		VERTEX.z -= .29;
