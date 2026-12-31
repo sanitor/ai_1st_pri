@@ -58,8 +58,8 @@ var app_scroll: ScrollContainer
 var app_content: Control
 var app_labels := {}
 var row_y := 0
-const APP_KEYS := ["dock_reset","dock_screen","dock_side","language/zh","language/en","filter","summaries","questions","minus","reset","plus"]
-const SWITCHES := ["filter","summaries","questions","update_check","update_download"]
+const APP_KEYS := ["dock_reset","dock_screen","dock_side","language/zh","language/en","filter","privacy","summaries","questions","minus","reset","plus"]
+const SWITCHES := ["filter","privacy","summaries","questions","update_check","update_download"]
 var agent := false
 var section: Label
 var feed: RefCounted
@@ -74,7 +74,10 @@ var panel := Window.new()
 var buttons := {}
 var state := []
 var is_demo := false
-var summaries := false
+var privacy := false
+var summaries := false:
+	get:
+		return summaries and not privacy
 var alert := false
 var minimized := false
 var page_text := ""
@@ -398,14 +401,17 @@ func layout_source(online: bool) -> void:
 	elif online and not feed.warning.is_empty():
 		connection.text = Ui.text("已连接 · %s（已测 %s）") % [feed.warning,spec.version]
 	place(connection,Rect2(280,327,752,52))
-	var can_edit: bool = spec.get("folders",false) and not is_demo
+	var can_edit: bool = spec.get("folders",false) and not is_demo and not privacy
 	connection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.text = Ui.text(spec.help) if not is_demo else Ui.text("演示模式无需安装其他应用")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	place(hint,Rect2(280,380,752,58))
 	for key in ["folder_add","folder_next","folder_remove"]:
 		buttons[key].visible = can_edit
-	if can_edit:
+	if not can_edit:
+		buttons.folder_next.text = ""
+		buttons.folder_next.tooltip_text = ""
+	else:
 		var count: int = feed.folders.size()
 		buttons.folder_add.text = Ui.text("添加目录")
 		buttons.folder_add.tooltip_text = Ui.text(spec.help)
@@ -431,9 +437,9 @@ func layout_installation() -> void:
 		var value: String = feed.installation.get(field,"")
 		if not value.is_empty() and not details.has(value):
 			details.append(value)
-	buttons.location.visible = not is_demo and not path.is_empty()
+	buttons.location.visible = not privacy and not is_demo and not path.is_empty()
 	buttons.location.text = Ui.text("显示位置")
-	buttons.location.tooltip_text = "\n".join(details)
+	buttons.location.tooltip_text = "" if privacy else "\n".join(details)
 	buttons.download.visible = not is_demo and not url.is_empty()
 	buttons.download.text = Ui.text("修复安装" if feed.needs_repair() else "下载桌面版")
 	buttons.download.tooltip_text = url
@@ -481,13 +487,13 @@ func layout_options(projects, seat: Dictionary, colors: Array, cuts: Array, face
 		place(section,Rect2(256,300,800,44))
 		return
 	var members: Array = projects.groups[seat.projectId]
-	project_caption.text = str(seat.projectName)
-	member_caption.text = "%d/%d  %s"%[members.find(seat)+1,members.size(),seat.get("conversation",seat.agent)]
+	project_caption.text = projects.project_title(seat,privacy)
+	member_caption.text = "%d/%d  %s"%[members.find(seat)+1,members.size(),Ui.text("成员") if privacy else seat.get("conversation",seat.agent)]
 	for key in ["project","member"] if agent else ["project"]:
 		var x := (234 if key == "project" else 516) if agent else 386
 		var width := (268 if key == "project" else 336) if agent else 540
 		var label := project_caption if key == "project" else member_caption
-		label.tooltip_text = label.text if key == "project" else label.text+" · "+seat.workspace
+		label.tooltip_text = label.text if privacy or key == "project" else label.text+" · "+seat.workspace
 		place(label,Rect2(x+42,86,width-84,40))
 		for side in ["prev","next"]:
 			var button: Button = buttons[key+"_"+side]
@@ -580,7 +586,7 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	var face := Portrait.read(projects.settings,seat.id,projects.appearance(seat,default_blue)[1]) if not colors.is_empty() else {}
 	var snapshot := [overlay.fps,overlay.left,overlay.monitor,projects.minimized,updates.revision,tab,agent,expanded,garment_tab,cuts,face,seat.get("conversation",""),online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
 		projects.groups[seat.projectId].map(func(s): return s.id) if not seat.is_empty() else [],root.size,root.position,overlay.last_area,overlay.last_dpi,overlay.logical_height,
-		projects.page,projects.page_count,projects.attention_only,summaries,feed.questions,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
+		projects.page,projects.page_count,projects.attention_only,privacy,summaries,feed.questions,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
 	if state == snapshot:
 		return
 	state = snapshot
@@ -658,7 +664,7 @@ func layout_about() -> void:
 	place(note,Rect2(244,506,825,52))
 
 const ROW_WIDTH := 844
-const ROW_HEIGHT := 47
+const ROW_HEIGHT := 43
 
 func app_row(title: String) -> int:
 	var y := row_y
@@ -669,7 +675,7 @@ func app_row(title: String) -> int:
 	style.content_margin_left = 20
 	label.add_theme_stylebox_override("normal",style)
 	place(label,Rect2(0,y,ROW_WIDTH,ROW_HEIGHT))
-	return y+6
+	return y+4
 
 func app_switch(key: String, title: String, on: bool, disabled := false) -> void:
 	var button: Button = buttons[key]
@@ -721,7 +727,9 @@ func layout_app(projects,overlay) -> void:
 	place(buttons.dock_reset,Rect2(584,y,240,36))
 	row_y += 10
 	app_switch("filter","仅显示需关注",projects.attention_only)
-	app_switch("summaries","悬停任务摘录",summaries)
+	app_switch("privacy","隐私模式",privacy)
+	buttons.privacy.tooltip_text = Ui.text("隐藏项目、成员、目录和对话内容，暂停气泡操作")
+	app_switch("summaries","悬停任务摘录",summaries,privacy)
 	if not is_demo and feed.supports_actions():
 		app_switch("questions","气泡操作",feed.questions and summaries,not summaries)
 		buttons.questions.tooltip_text = Ui.text("悬停读取当前请求。提交会答题、追加消息或处理一次性授权。请勿输入敏感信息。")

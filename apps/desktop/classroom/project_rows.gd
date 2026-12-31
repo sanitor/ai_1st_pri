@@ -345,7 +345,10 @@ func rebuild() -> void:
 				width += 1
 	last_size = Vector2i.ZERO
 
-func layout(study, online: bool) -> void:
+func project_title(seat: Dictionary, privacy: bool) -> String:
+	return Ui.text("项目")+" %02d"%(groups.keys().find(seat.projectId)+1) if privacy else str(seat.projectName)
+
+func layout(study, online: bool, privacy := false) -> void:
 	if last_size == study.root.size and last_online == online:
 		return
 	last_size = study.root.size
@@ -360,7 +363,8 @@ func layout(study, online: bool) -> void:
 		if cell.x == 0:
 			var sign: Board = signs[cell.y]
 			var prefix := "▸ " if not minimized and groups[seat.projectId].size()>1 and expanded != seat.projectId else ""
-			sign.display(prefix+str(seat.projectName),false,str(seat.projectName))
+			var title := project_title(seat,privacy)
+			sign.display(prefix+title,false,title)
 			sign.follow(student,study.camera,study.overlay.ui_scale())
 		elif cell.x == 1 and member_pages > 1:
 			var alert := online and hidden_attention

@@ -115,6 +115,7 @@ func setup_label(study,args) -> void:
 		attention.load_source(feed.source,projects.settings)
 		label.action.connect(local_action.bind(study))
 		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",true) == true
+		controls.privacy = projects.settings.get_value("classroom","privacy",false) == true
 		controls.feed = feed
 		if not replay and not demo and not audit and not args.has("--orca-integration"):
 			controls.updates.setup(projects,feed.node_path)
@@ -209,6 +210,8 @@ func minimize(study, value: bool) -> void:
 
 func control_action(key: String,study) -> void:
 	if audit or close_from > 0.:
+		return
+	if controls.privacy and key in ["summaries","questions","folder_add","folder_next","folder_remove","location"]:
 		return
 	if key.begins_with("fps/"):
 		study.overlay.set_fps(int(key.get_slice("/",1)))
@@ -346,14 +349,23 @@ func control_action(key: String,study) -> void:
 					seat.erase("hint")
 					seat.erase("artifacts")
 				label.clear_content()
-		"summaries":
-			# Persist only the choice, never the content.
-			controls.summaries = not controls.summaries
-			if not projects.save_preference("hover_excerpts",controls.summaries):
-				save_warning()
+		"summaries", "privacy":
+			if key == "privacy":
+				controls.privacy = not controls.privacy
+				if not projects.save_preference("privacy",controls.privacy):
+					save_warning()
+				projects.last_size = Vector2i.ZERO
+				projects.layout(study,online,controls.privacy)
+				label.clear_content()
+				preview_id = ""
+			else:
+				controls.summaries = not controls.summaries
+				if not projects.save_preference("hover_excerpts",controls.summaries):
+					save_warning()
 			if not controls.summaries:
 				feed.invalidate()
 				for seat in rows:
+					seat.erase("activity")
 					seat.erase("summary")
 					seat.erase("conversation")
 					seat.erase("summaryRole")
@@ -519,7 +531,7 @@ func arrange(study, slide := false) -> void:
 		bubbles[i].dock_left = overlay.left
 		bubbles[i].visible = false
 	if projects:
-		projects.layout(study,online)
+		projects.layout(study,online,controls.privacy)
 		animate_slide(study,0.)
 		controls.refresh(overlay,projects,online,default_blue)
 	study.resize_lod()
@@ -530,6 +542,7 @@ func accept(study, incoming: Array) -> void:
 	for entry in incoming:
 		# A poll started before the user disabled excerpts may finish later.
 		if not controls or not controls.summaries or not entry.linked:
+			entry.erase("activity")
 			entry.erase("summary")
 			entry.erase("conversation")
 			entry.erase("summaryRole")
@@ -591,6 +604,8 @@ func refresh_attention(study) -> void:
 
 func local_action(id: String, token: String, key: String, study) -> void:
 	if not online or id != label.seat_id or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
+		return
+	if controls.privacy:
 		return
 	if key == "focus":
 		for seat in visible_rows:
@@ -914,7 +929,7 @@ func tick(study, dt: float) -> void:
 		if controls.updates.tick(projects,now):
 			study.quit()
 			return
-		projects.layout(study,online)
+		projects.layout(study,online,controls.privacy)
 		animate_slide(study,dt)
 		controls.refresh(study.overlay,projects,online,default_blue)
 		sync_editor(study)
@@ -1010,7 +1025,7 @@ func tick(study, dt: float) -> void:
 					elif feed.questions and seat.has("hint"):
 						var hint := Ui.text("缺少等待钩子或唯一可写终端，请回原会话" if seat.hint == "hook" else "请回原会话处理当前请求")
 						detail = hint if detail.is_empty() else detail+"\n\n"+hint
-			if not demo and seat.linked and seat.get("canFocus",true):
+			if not controls.privacy and not demo and seat.linked and seat.get("canFocus",true):
 				id = seat.id
 				label.focus_revision = seat.get("revision","")
 				keys.append("focus")
@@ -1022,7 +1037,10 @@ func tick(study, dt: float) -> void:
 					total += 1
 					pending += int(member.get("attention",false))
 		header = {"mode":seat.mode if seat.linked else "unlinked","count":"%d/%d"%[pending,total],"agent":seat.agent}
-		if controls and controls.summaries and seat.linked:
+		if controls and controls.privacy:
+			text = projects.project_title(seat,true)
+			header.agent = Ui.text("成员")+" %02d"%(projects.groups[seat.projectId].find(seat)+1)
+		elif controls and controls.summaries and seat.linked:
 			header.agent = seat.get("conversation",seat.agent)
 		if not speaker.is_empty():
 			header.speaker = Ui.text(speaker)

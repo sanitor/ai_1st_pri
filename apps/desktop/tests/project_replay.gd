@@ -402,6 +402,14 @@ func check_sources(study,live) -> void:
 	live.folder_chosen(true,["C:/项目 B"],0,study,feed.generation)
 	await render(study,live,2)
 	assert(feed.folders.size() == 2 and controls.buttons.folder_next.text.contains("项目 B"))
+	controls.buttons.privacy.pressed.emit()
+	feed.installation = {"desktop":"/private/Applications/T3 Code.app"}
+	await render(study,live,2)
+	assert(not controls.buttons.folder_next.visible and not controls.buttons.location.visible)
+	assert(controls.buttons.folder_next.tooltip_text.is_empty() and controls.buttons.location.tooltip_text.is_empty())
+	controls.buttons.privacy.pressed.emit()
+	await render(study,live,2)
+	assert(controls.buttons.folder_next.visible)
 	controls.buttons.folder_remove.pressed.emit()
 	assert(feed.folders == ["C:/项目 A"])
 	controls.buttons["source/thinkrail"].pressed.emit()
@@ -714,6 +722,22 @@ func check_summary(study,live,seats: Array,args: PackedStringArray) -> void:
 	live.accept(study,details.duplicate(true))
 	await render(study,live,5)
 	var panel: Window = live.label.panel
+	controls.buttons.privacy.pressed.emit()
+	assert(controls.privacy and not controls.summaries and not panel.visible)
+	assert(live.projects.settings.get_value("classroom","privacy"))
+	assert(live.projects.settings.get_value("classroom","hover_excerpts"))
+	live.accept(study,details.duplicate(true))
+	await render(study,live,5)
+	var visible: Dictionary = live.visible_rows[0]
+	var masked: String = live.projects.project_title(visible,true)
+	assert(live.projects.signs[0].text.contains(masked) and masked != visible.projectName)
+	assert(live.label.heading.text.begins_with("项目 ") and live.label.agent.text.begins_with("成员 "))
+	assert(live.label.body.text.is_empty() and live.label.action_keys.is_empty())
+	assert(live.rows.all(func(row): return not row.has("reply") and not row.has("summary")))
+	controls.buttons.privacy.pressed.emit()
+	assert(not controls.privacy and controls.summaries)
+	live.accept(study,details.duplicate(true))
+	await render(study,live,5)
 	assert(live.label.heading.get_line_count() == 1 and live.label.body.visible)
 	var pixels := panel.get_texture().get_image() as Image
 	var ink := 0
