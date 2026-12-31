@@ -12,6 +12,8 @@ VERSION=(ROOT/'VERSION').read_text().strip()
 repo='https://github.com/sanitor/ai_1st_pri'
 for asset in ['hero.webp','slow.webp','editor.webp','uniform.webp']:
     copyfile(SHOTS/asset,OUT/Path(asset).name)
+for asset in ['settings-app.png','settings-app-en.png','minimized.png']:
+    copyfile(SHOTS/'classroom'/asset,OUT/asset)
 for state in ['waiting-desktop.webp','done-desktop.webp']:
     copyfile(SHOTS/'states'/state,OUT/state)
 (OUT/'.nojekyll').touch()

@@ -51,6 +51,20 @@ Manual updates · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/d
 
 **Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell. On Ubuntu, run `./"AI First Pri" --demo` from the extracted TAR.GZ folder. The demo leaves your sessions and preferences untouched.
 
+## A row for each project, or just one student
+
+<img align="right" width="136" alt="One student under the wooden Orca sign in minimized mode" src="docs/screenshots/classroom/minimized.png">
+
+**Development preview** · These features are on main and will be available after v0.8.1.
+
+Drag the wooden sign to either edge of any display. A shadow shows where the classroom will land. Click the minus sign to keep just the student who needs you most. Click that student to return to their project.
+
+Before sharing your screen, turn on **Privacy mode** in [App Settings](docs/screenshots/classroom/settings-app-en.png). Names become numbers and bubbles show only status and counts. Turning it on clears unsent drafts. Turning it off restores your previous excerpt and action preferences.
+
+[Roadmap](ROADMAP.md) · [Source verification by platform](docs/source-acceptance.md)
+
+<br clear="right">
+
 ## Answer from the desktop
 
 1. **Check the result.** Hover over a student to read the latest reply and open supported project files such as images and PDFs in your system viewer.
@@ -78,7 +92,7 @@ Open Settings, select **Source** in the sidebar and choose an app on the right. 
 
 | AI desktop app | Tested version | Connection and navigation |
 | --- | --- | --- |
-| Orca | 1.4.314 | Enable the Orca CLI. Use **Open session** to focus the matching terminal. The classroom reconnects if you start Orca later. |
+| Orca | 1.4.314 / 1.4.319 | Enable the Orca CLI. Use **Open session** to focus the matching terminal. The classroom reconnects if you start Orca later. |
 | T3 Code (experimental) | 0.1.17 | Add folders already opened in T3 Code. Use **Open session** to open the desktop thread. |
 | ThinkRail (experimental) | 0.5.0 | Start the stable desktop app. The classroom reads its built-in interface and prompts you to select a chat if it cannot verify a unique match. |
 | Codex in ChatGPT (experimental) | ChatGPT 26.1215.5372.0 | Reads local Codex sessions. Click to open the thread or copy a resume command when the desktop protocol is unavailable. |

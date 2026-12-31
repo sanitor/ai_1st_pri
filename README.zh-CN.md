@@ -51,6 +51,20 @@
 
 **先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`，或在 Ubuntu TAR.GZ 解压目录运行 `./"AI First Pri" --demo`。演示不读取真实会话或个人设置。
 
+## 一列课桌，或者只留一位同学
+
+<img align="right" width="136" alt="最小化的教室，Orca 木牌下方只留一位同学" src="docs/screenshots/classroom/minimized.png">
+
+**开发版预览** · 以下功能在主线中，尚未包含在 v0.8.1 下载包中。
+
+把木牌拖到任意显示器的左边或右边，松手前可以预览停靠位置。需要更多空间时，点木牌上的减号，只留下最需要你关注的那位同学。点小人就能回到对应项目。
+
+准备共享屏幕？在[应用设置](docs/screenshots/classroom/settings-app.png)打开「隐私模式」，桌牌和成员名换成编号，气泡只显示状态和人数。切换会清空未发送的草稿。关闭后恢复之前的摘录和操作偏好。
+
+[看开发计划](ROADMAP.md) · [各来源验收记录](docs/source-acceptance.md)
+
+<br clear="right">
+
 ## 这一问，在气泡里就能答
 
 ![封面已完成，气泡里可打开文件、标记已读、回到原会话或追加任务](docs/screenshots/classroom/orca-summary-follow.png)
@@ -80,7 +94,7 @@
 
 | AI 桌面应用 | 实测版本 | 连接与跳转 |
 | --- | --- | --- |
-| Orca | 1.4.314 | 启用 Orca CLI。点气泡里的「打开会话」切换到对应终端。先启动教室也会自动重连。 |
+| Orca | 1.4.314 / 1.4.319 | 启用 Orca CLI。点气泡里的「打开会话」切换到对应终端。先启动教室也会自动重连。 |
 | T3 Code（实验） | 0.1.17 | 在设置里添加已在 T3 Code 打开的项目目录，点气泡里的「打开会话」打开桌面线程。 |
 | ThinkRail（实验） | 0.5.0 | 启动桌面稳定版。教室通过客户端内置接口读取状态，重名或无法确认目标时提示手动选择。 |
 | ChatGPT 中的 Codex（实验） | ChatGPT 26.1215.5372.0 | 读取本机 Codex 会话索引，点击打开对应线程。系统未注册桌面协议时复制恢复命令。 |

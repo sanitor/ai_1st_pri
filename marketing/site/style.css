@@ -80,3 +80,6 @@ legend{padding:0;margin-bottom:6px}
 .bubble label{display:flex;align-items:baseline}
 .bubble input{flex-shrink:0}
 }
+
+.preview-art{display:grid;grid-template-columns:minmax(0,1fr) 21%;align-items:center;gap:4%;background:#dfefe2;border-radius:22px;padding:5% 2% 5% 5%}
+.preview-art img{border-radius:8px}
