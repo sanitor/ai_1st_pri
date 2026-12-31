@@ -12,10 +12,14 @@ function context(id,folders=[]) {
 
 test('catalog only, version gates, no implicit folder or fallback',async()=>{
   for (const {id} of require('../sources/catalog.json')) {
-    const {create} = plugin(id)
+    const {create,spec} = plugin(id)
+    assert.ok(Array.isArray(spec.actions))
+    assert.deepEqual([...new Set(spec.actions)],spec.actions)
+    assert.ok(spec.actions.every(kind=>['question','expand','queued','queue','follow','input','create'].includes(kind)))
     const adapter = create(context(id))
     assert.equal(typeof adapter.snapshot,'function')
     assert.equal(typeof adapter.focus,'function')
+    assert.equal(typeof adapter.answer==='function',spec.actions.length>0)
   }
   assert.throws(()=>plugin('../orca'),/unknownSource/)
   assert.equal(versionWarning('v1.4.314','1.4.232'),'')

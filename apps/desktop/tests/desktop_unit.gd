@@ -301,6 +301,11 @@ func test_bubble_actions() -> void:
 	var rows := [{"id":"one","linked":true,"prompt":{"token":"new"}}]
 	feed.pending_answer = {"id":"one","token":"old","text":"secret","indices":[]}
 	assert(feed.poll(1,rows,true).has("changed") and feed.pending_answer.is_empty())
+	feed.questions = true
+	feed.next_poll = 0
+	feed.pending_answer = {"id":"one","token":"new","indices":[0]}
+	rows[0].prompt.kind = "question"
+	assert(feed.poll(2,rows,true).has("changed") and feed.pending_answer.is_empty())
 	feed.pending_answer = {"id":"one","file":true,"token":"missing"}
 	assert(feed.poll(2,rows,true).has("changed") and feed.pending_answer.is_empty())
 	assert(not feed.worker.is_started())

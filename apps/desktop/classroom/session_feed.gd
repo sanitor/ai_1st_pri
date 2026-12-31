@@ -32,7 +32,7 @@ func spec() -> Dictionary:
 	return catalog[catalog.find_custom(func(item): return item.id == source)]
 
 func supports_actions() -> bool:
-	return source in ["orca","thinkrail","t3code"] and OS.get_name() in ["macOS","Windows","Linux"]
+	return not spec().get("actions",[]).is_empty() and OS.get_name() in ["macOS","Windows","Linux"]
 
 func action_key() -> String:
 	return source+"_terminal_questions"
@@ -241,7 +241,13 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 	if not pending_answer.is_empty():
 		var index := rows.find_custom(func(s): return s.linked and s.id == pending_answer.id)
 		var opening := pending_answer.has("file")
-		if focusing or not summaries or index < 0 or (opening and not rows[index].get("artifacts",[]).any(func(item): return item.token == pending_answer.token)) or (not opening and (not payload.terminalQuestions or rows[index].get("prompt",{}).get("token") != pending_answer.token)):
+		var valid := not focusing and summaries and index >= 0
+		if valid and opening:
+			valid = rows[index].get("artifacts",[]).any(func(item): return item.token == pending_answer.token)
+		elif valid:
+			var prompt: Dictionary = rows[index].get("prompt",{})
+			valid = payload.terminalQuestions and prompt.get("kind","question") in spec().actions and prompt.get("token") == pending_answer.token
+		if not valid:
 			pending_answer = {}
 			return {"changed":true}
 		if opening:

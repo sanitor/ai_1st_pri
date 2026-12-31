@@ -17,7 +17,8 @@ function versionWarning(actual, tested) {
 }
 
 // Only the small view model crosses into Godot. Never forward provider objects.
-function present(row, summaries, questions) {
+function present(row, summaries, actions) {
+  const questions = actions.length > 0
   const {id,projectId,projectName,agent,workspace,mode,linked,attention,canFocus=linked,revision=''} = row
   for (const key of [id,projectId,agent,workspace,projectName]) required(key)
   if (!['idle','wait','write','error','done'].includes(mode) ||
@@ -27,7 +28,7 @@ function present(row, summaries, questions) {
   if (questions && linked && row.followKey) view.followKey=row.followKey
   if (summaries && linked && row.activity) view.activity=row.activity
   if (questions && linked && row.hint) view.hint=row.hint
-  if (questions && linked && row.prompt) view.prompt = row.prompt
+  if (questions && linked && row.prompt && actions.includes(row.prompt.kind)) view.prompt = row.prompt
   if (summaries && linked && row.conversation) view.conversation=row.conversation
   if (summaries && linked && row.summary && row.summaryRole==='user') view.summaryRole='user'
   if (summaries && linked && row.reply) view.reply = row.reply
@@ -42,7 +43,7 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
   const options = {...overrides,folders:spec.folders ? input.folders : []}
   const source = create({spec,options,signal,checkVersion})
   try {
-    const questions = ['orca','thinkrail','t3code'].includes(input.source) && input.terminalQuestions===true &&
+    const questions = spec.actions?.length > 0 && typeof source.answer === "function" && input.terminalQuestions===true &&
       input.summaries===true && ['darwin','win32','linux'].includes(process.platform)
     if (Object.hasOwn(input,'artifact')) {
       const {id,token}=input.artifact||{}
@@ -63,7 +64,7 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
     const summaries = input.summaries === true
     const hover=summaries && /^[a-f0-9]{64}$/.test(input.hover)?input.hover:null
     const seats = (await source.snapshot(summaries,questions?hover:null,hover)).map(row=>{
-      const view=present(row,summaries,questions)
+      const view=present(row,summaries,questions ? spec.actions : [])
       if (row.id===hover) {
         const files=artifacts(row).map(({name,token,imageUrl})=>imageUrl?{name,token,external:true}:{name,token})
         if(files.length) view.artifacts=files
