@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.8.1 Beta" src="https://img.shields.io/badge/v0.8.1-Beta-E88B38">
+  <img alt="v0.9.0 Beta" src="https://img.shields.io/badge/v0.9.0-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <img alt="Ubuntu Linux x64" src="https://img.shields.io/badge/Ubuntu-x64-E95420">
@@ -29,17 +29,17 @@
 
 ## 下载
 
-**AI First Pri v0.8.1 Beta** · [更新说明](docs/releases/v0.8.1.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.9.0 Beta** · [更新说明](docs/releases/v0.9.0.md) · [所有版本](https://github.com/sanitor/ai_1st_pri/releases)
 
 **升级提示**　点小人展开项目，再点任一成员收起并留下他。要回 AI 应用，点气泡里的「打开会话」。请先退出旧版。
 
 | 平台 | 下载 | 校验 |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Portable ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip.sha256) |
-| Ubuntu 24.04 / 26.04 x64 · Vulkan | [AppImage](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage.sha256) |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-macOS-arm64.dmg.sha256) |
+| Windows x64 · D3D12 | [Portable ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Windows-x64-Portable.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Windows-x64-Portable.zip.sha256) |
+| Ubuntu 24.04 / 26.04 x64 · Vulkan | [AppImage](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Linux-x64.AppImage) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Linux-x64.AppImage.sha256) |
 
-首次升级到 0.8 系列请手动安装。上表三种包支持在「应用设置」中检查更新、切换 Beta / Stable 频道和后台下载。更新包验证通过后，点击「重启更新」安装。Windows 和 Linux 的原地升级仍在验证。[更新机制与网络说明](docs/desktop-updates.md)
+从 v0.8.0 之前的版本升级请手动安装。上表三种包支持在「应用设置」中检查更新、切换 Beta / Stable 频道和后台下载。更新包验证通过后，点击「重启更新」安装。Windows 和 Linux 的原地升级仍在验证。[更新机制与网络说明](docs/desktop-updates.md)
 
 发行包均内置 Godot 和 Node.js。安装前请核对 SHA-256。
 
@@ -47,7 +47,7 @@
 - **Windows** 完整解压 Portable ZIP，保留 `current` 文件夹和 `Update.exe`，双击顶层 `AI First Pri.exe`。Windows 包未签名。
 - **Ubuntu / Linux** 授予 AppImage 执行权限后打开。支持 X11 与 Wayland。GNOME 扩展和手动安装脚本见下方 TAR.GZ。
 
-手动更新版 · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64.zip) · [Linux TAR.GZ](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.tar.gz)
+手动更新版 · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Windows-x64.zip) · [Linux TAR.GZ](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Linux-x64.tar.gz)
 
 **先试试虚构教室**。退出已运行的教室后，在 Mac 终端运行 `open -a "AI First Pri" --args --demo`，在 Windows 解压目录的 PowerShell 运行 `& ".\AI First Pri.exe" --demo`，或在 Ubuntu TAR.GZ 解压目录运行 `./"AI First Pri" --demo`。演示不读取真实会话或个人设置。
 
@@ -55,7 +55,7 @@
 
 <img align="right" width="136" alt="最小化的教室，Orca 木牌下方只留一位同学" src="docs/screenshots/classroom/minimized.png">
 
-**开发版预览** · 以下功能在主线中，尚未包含在 v0.8.1 下载包中。
+**v0.9.0 新功能**
 
 把木牌拖到任意显示器的左边或右边，松手前可以预览停靠位置。需要更多空间时，点木牌上的减号，只留下最需要你关注的那位同学。点小人就能回到对应项目。
 

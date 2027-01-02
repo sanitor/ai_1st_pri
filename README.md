@@ -5,7 +5,7 @@
 <p align="center">
   <a href="apps/desktop/"><img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godotengine&amp;logoColor=white"></a>
   <a href="apps/desktop/sources/host.cjs"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-43853D?logo=nodedotjs&amp;logoColor=white"></a>
-  <img alt="v0.8.1 Beta" src="https://img.shields.io/badge/v0.8.1-Beta-E88B38">
+  <img alt="v0.9.0 Beta" src="https://img.shields.io/badge/v0.9.0-Beta-E88B38">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-333333">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
   <img alt="Ubuntu Linux x64" src="https://img.shields.io/badge/Ubuntu-x64-E95420">
@@ -29,17 +29,17 @@ One column of desks leaves the rest of your screen free. Explore a technical ide
 
 ## Download
 
-**AI First Pri v0.8.1 Beta** · [Release notes](docs/releases/v0.8.1.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
+**AI First Pri v0.9.0 Beta** · [Release notes](docs/releases/v0.9.0.md) · [All releases](https://github.com/sanitor/ai_1st_pri/releases)
 
 **Upgrading?** Click a student to expand a project, then click a member to keep them visible. Use **Open session** in the bubble to switch apps. Quit the previous version first.
 
 | Platform | Download | Verify |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-macOS-arm64.dmg.sha256) |
-| Windows x64 · Vulkan | [Portable ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64-Portable.zip.sha256) |
-| Ubuntu 24.04 / 26.04 x64 · Vulkan | [AppImage](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.AppImage.sha256) |
+| macOS 14+ · Apple Silicon · Metal | [Mac DMG](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-macOS-arm64.dmg) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-macOS-arm64.dmg.sha256) |
+| Windows x64 · D3D12 | [Portable ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Windows-x64-Portable.zip) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Windows-x64-Portable.zip.sha256) |
+| Ubuntu 24.04 / 26.04 x64 · Vulkan | [AppImage](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Linux-x64.AppImage) | [SHA-256](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Linux-x64.AppImage.sha256) |
 
-Install the first 0.8 build manually. The builds above support update checks, Beta / Stable channels and background downloads in App Settings. Choose Restart & update after verification. In-place updates on Windows and Linux are still being tested. [Update and network behavior](docs/desktop-updates.md)
+Install manually if upgrading from before v0.8.0. The builds above support update checks, Beta / Stable channels and background downloads in App Settings. Choose Restart & update after verification. In-place updates on Windows and Linux are still being tested. [Update and network behavior](docs/desktop-updates.md)
 
 Release packages include Godot and Node.js. Verify the matching SHA-256 before installing.
 
@@ -47,7 +47,7 @@ Release packages include Godot and Node.js. Verify the matching SHA-256 before i
 - **Windows** — Extract the Portable ZIP, keep `current` and `Update.exe`, then open the top-level `AI First Pri.exe`. Windows builds are unsigned.
 - **Ubuntu / Linux** — Make the AppImage executable and open it. X11 and Wayland are supported. The TAR.GZ below also includes the GNOME extension and desktop installation scripts.
 
-Manual updates · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Windows-x64.zip) · [Linux TAR.GZ](https://github.com/sanitor/ai_1st_pri/releases/download/v0.8.1/AI-First-Pri-v0.8.1-Linux-x64.tar.gz)
+Manual updates · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Windows-x64.zip) · [Linux TAR.GZ](https://github.com/sanitor/ai_1st_pri/releases/download/v0.9.0/AI-First-Pri-v0.9.0-Linux-x64.tar.gz)
 
 **Try a fictional classroom.** Quit any running instance. On Mac, run `open -a "AI First Pri" --args --demo` in Terminal. On Windows, run `& ".\AI First Pri.exe" --demo` in PowerShell. On Ubuntu, run `./"AI First Pri" --demo` from the extracted TAR.GZ folder. The demo leaves your sessions and preferences untouched.
 
@@ -55,7 +55,7 @@ Manual updates · [Windows ZIP](https://github.com/sanitor/ai_1st_pri/releases/d
 
 <img align="right" width="136" alt="One student under the wooden Orca sign in minimized mode" src="docs/screenshots/classroom/minimized.png">
 
-**Development preview** · These features are on main and will be available after v0.8.1.
+**New in v0.9.0**
 
 Drag the wooden sign to either edge of any display. A shadow shows where the classroom will land. Click the minus sign to keep just the student who needs you most. Click that student to return to their project.
 

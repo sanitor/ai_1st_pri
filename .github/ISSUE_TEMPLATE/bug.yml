@@ -11,7 +11,7 @@ body:
     id: build
     attributes:
       label: App version and install channel · 应用版本及安装渠道
-      placeholder: v0.8.1 Beta · GitHub DMG
+      placeholder: v0.9.0 Beta · GitHub DMG
     validations:
       required: true
   - type: input
