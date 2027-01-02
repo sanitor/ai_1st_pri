@@ -18,7 +18,10 @@ var reveal := 0.
 var sheet := OS.get_cmdline_user_args().has("--sheet")
 
 func _ready() -> void:
-	visibility_changed.connect(update_smoothing)
+	# D3D12 on Godot 4.5.1 can corrupt the first bubble and toolbar
+	# when resolving a transparent 2D MSAA viewport. Keep 3D AA unchanged.
+	if RenderingServer.get_current_rendering_driver_name() != "d3d12":
+		visibility_changed.connect(update_smoothing)
 	get_viewport().size_changed.connect(layout)
 
 func update_smoothing() -> void:

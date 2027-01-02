@@ -33,7 +33,7 @@ flowchart LR
 
 | 层次 | 技术和职责 |
 | --- | --- |
-| 桌面运行时 | Godot 4.5.1 Standard、GDScript、Mobile 渲染管线和自定义着色器。Windows x64 与 Linux x64 使用 Vulkan，macOS 14+ Apple Silicon 使用 Metal |
+| 桌面运行时 | Godot 4.5.1 Standard、GDScript、Mobile 渲染管线和自定义着色器。Windows x64 默认使用 Direct3D 12，支持手动切换至 Vulkan，Linux x64 使用 Vulkan，macOS 14+ Apple Silicon 使用 Metal |
 | 启动与系统集成 | Windows 用 C# 启动器和窗口助手，macOS 用 Objective-C 启动器与 Swift 助手，Linux 用 POSIX Shell 启动器、纯 Node 系统集成（`sources/linux.cjs`）和可选 GNOME Shell 扩展。三端共用 Godot 场景和插件协议 |
 | 数据接入 | 随包 Node.js 24 运行 CommonJS 插件。按来源使用子进程、回环 WebSocket 或内置 SQLite |
 | 离线构建 | Python、NumPy、Embreex 生成几何与遮蔽数据。Node.js 和 meshoptimizer 生成不同精度的模型。预览动画使用 img2webp |

@@ -1,6 +1,6 @@
 # AI First Pri · AI 一小 · Windows、macOS 与 Ubuntu Linux
 
-发布包内置 Godot 4.5.1 运行时、Node.js 24 和 15,000 / 5,000 两档模型。Mac 版打开 DMG 后拖入「应用程序」，需要 macOS 14 以上的 Apple Silicon 设备。Windows 版完整解压后运行 `AI First Pri.exe`。需要支持 Vulkan 的显卡。默认连接 Orca，也可在设置中切换至 T3 Code、ThinkRail 或本地 Codex。详见[来源设置和插件接口](../../docs/orchestrators.md)。使用 `& ".\AI First Pri.exe" --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing.md)。
+发布包内置 Godot 4.5.1 运行时、Node.js 24 和 15,000 / 5,000 两档模型。Mac 版打开 DMG 后拖入「应用程序」，需要 macOS 14 以上的 Apple Silicon 设备。Windows 版完整解压后运行 `AI First Pri.exe`。默认使用 Direct3D 12，可手动切换到 Vulkan。默认连接 Orca，也可在设置中切换至 T3 Code、ThinkRail 或本地 Codex。详见[来源设置和插件接口](../../docs/orchestrators.md)。使用 `& ".\AI First Pri.exe" --demo` 可离线试用。详见[使用说明](WINDOWS.txt)和[打包与发布](../../docs/releasing.md)。
 
 源码版可以先开 AI 一小，稍后再启动 Orca。每次连接失败后等待 5 秒重试。Windows 先查找进程 PATH，再查找当前用户和系统的常规安装目录。若显示「未找到 Orca CLI」，检查安装目录下的 `resources\bin\orca.exe`。自定义安装可以将该目录加入用户 PATH 后重新启动 AI 一小。仅在 Orca 内置终端运行 `orca` 成功，无法证明从资源管理器启动的程序也能找到它。
 
@@ -196,4 +196,6 @@ node --test tests/orca_bridge.test.cjs ../../experiments/orca_live/test.cjs
 
 单屏 150% 缩放、3 个 Agent、2 个可定位。Intel 核显 Vulkan 的 900 帧实测为 30.00 FPS，最慢 51 ms。重复启动仍观察到 476–492 ms 的偶发长帧，其中一次 488 ms 帧里轮询不足 1 ms，绘制段 487 ms。CDB 采样捕获 Intel Vulkan 驱动等待 GPU 同步。此前 20 人固定场景达标不能代表实时窗口消除了长帧，触发等待的具体原因未定。
 
-仅作对照可加 `--driver d3d12`。本机 Godot 4.5.1 的 D3D12 异步读回触发 0x80070057 并退出，启动器禁用该组合，D3D12 改用同步指针采样。1800 帧真实轮询测得 29.79 FPS，P99 为 34 ms，仍有一次 491 ms 长帧。保留 Vulkan 为默认后端。
+Windows 启动器和源码预览都可通过 `--driver d3d12` 或 `--driver vulkan` 指定后端。本机 Godot 4.5.1 的 D3D12 异步读回触发 0x80070057 并退出，启动器禁用该组合，D3D12 改用同步指针采样。1800 帧真实轮询测得 29.79 FPS，P99 为 34 ms，仍有一次 491 ms 长帧。
+
+在 AMD Radeon 860M（驱动 32.0.22024.3004，150% 缩放）上，v0.6.2 的 Vulkan 窗口透明区域呈纯黑，D3D12 下能正确透出桌面。用 `--demo` 启动后，在学生背后切换两个不同颜色的背景，确认左侧留白跟随变色且桌牌仍可见。无头测试和单独读取渲染纹理无法验证桌面合成。

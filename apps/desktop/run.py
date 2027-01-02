@@ -98,7 +98,7 @@ def main():
     parser.add_argument("--orca-frames",type=int,help="frame count for --orca-check (default 300)")
     parser.add_argument("--orca-check", action="store_true", help="check live polling without switching terminals")
     parser.add_argument("--overlay", action="store_true", help="desktop probe, right click to exit")
-    parser.add_argument("--driver",choices=("vulkan","d3d12"),default="vulkan")
+    parser.add_argument("--driver",choices=("vulkan","d3d12"))
     parser.add_argument("--display-driver",choices=("auto","x11","wayland"),default="auto",
                         help="Linux display server backend (auto prefers x11/XWayland when DISPLAY is set)")
     parser.add_argument("--gpu-index", type=int, help="override automatic Windows display GPU selection")
@@ -173,6 +173,9 @@ def main():
         build_reveal(HERE / ".godot")
     engine = engine_path()
     prepare_models(args.lod, rebuild=args.rebuild)
+    # Preserve Vulkan for offline renders and explicit async readback tests.
+    if args.driver is None:
+        args.driver = "d3d12" if sys.platform == "win32" and args.overlay and not args.async_hit else "vulkan"
     driver = "metal" if sys.platform == "darwin" else args.driver
     command = [engine, "--path", str(HERE), "--rendering-method", "mobile",
                "--rendering-driver", driver, "--audio-driver", "Dummy"]

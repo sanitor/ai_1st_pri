@@ -1,6 +1,7 @@
 AI First Pri · AI 一小 · v@VERSION@ · Windows x64
 
-完整解压 ZIP，保留 runtime 目录。双击 AI First Pri.exe。需要支持 Vulkan 的显卡和驱动。
+完整解压 ZIP，保留 runtime 目录。双击 AI First Pri.exe。默认使用 Direct3D 12，可手动切换到 Vulkan。
+如需指定渲染后端，可在 PowerShell 运行 & ".\AI First Pri.exe" --driver d3d12，也可以用 --driver vulkan 切回。
 Orca 和 AI 一小可以按任意顺序启动。离线时会自动重试。请启用 Orca CLI。
 程序会查找 PATH 和常见安装目录。自定义安装时请将 resources\bin 加入 PATH。
 无需安装 Godot、Python 或 Node。
@@ -18,7 +19,8 @@ Codex（实验）只读本地 CODEX_HOME 的会话索引。点击打开 ChatGPT 
 Extract the entire archive and keep the runtime folder. Run AI First Pri.exe.
 Start Orca with its CLI enabled in either order. The classroom retries automatically.
 For custom installations add Orca's resources\bin directory to PATH.
-Requires Windows x64 and a Vulkan-capable display driver.
+Windows defaults to Direct3D 12.
+To select the renderer explicitly, run & ".\AI First Pri.exe" --driver d3d12 in PowerShell. Use --driver vulkan to switch back.
 Use & ".\AI First Pri.exe" --demo in PowerShell for an offline classroom. Right-click to customize a student.
 Click a student to expand their project. Click any member to fold the row and keep that student in view. Use Open session in the hover bubble to return to the AI app.
 Use the gear for project uniforms and student appearance. The adjacent X quits the app.

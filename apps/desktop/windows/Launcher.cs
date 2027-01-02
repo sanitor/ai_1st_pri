@@ -10,8 +10,6 @@ using System.Linq;
 // Windows GUI entry point. The child runtime resolves res:// from its own directory.
 static class Launcher {
     static readonly string Home = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime");
-    const string Render = "--rendering-method mobile --rendering-driver vulkan --audio-driver Dummy ";
-
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct Display {
         public int size;
@@ -32,13 +30,13 @@ static class Launcher {
 
     // Use Godot's own adapter order, as in display_gpu.py. On ambiguous
     // multi-monitor systems leave adapter selection to the engine.
-    static string Adapter() {
+    static string Adapter(string render) {
         var active = new HashSet<string>();
         var info = new Display { size = Marshal.SizeOf(typeof(Display)) };
         for (int i=0; EnumDisplayDevices(null,i,ref info,0); i++)
             if ((info.flags & 9) == 1) active.Add(info.adapter);
         if (active.Count != 1) return "";
-        var probe = Runtime(Render + "--minimized --verbose -s gpu_probe.gd");
+        var probe = Runtime(render + "--minimized --verbose -s gpu_probe.gd");
         probe.RedirectStandardOutput = true;
         var matches = new List<string>();
         using (var p = new Process { StartInfo = probe }) {
@@ -64,12 +62,27 @@ static class Launcher {
         try {
             string node = Path.Combine(Home,"node.exe");
             if (check && !File.Exists(node)) throw new FileNotFoundException("Extract the entire ZIP before starting AI First Pri.");
-            string options = check ? "--headless --quit-after 240 " : Render + Adapter() + "--resolution 136x180 ";
+            // Vulkan may present transparent pixels as opaque black on Windows.
+            string driver = "d3d12";
+            bool demo = false;
+            if (!check) {
+                for (int i=0; i<args.Length; i++) {
+                    if (args[i] == "--demo") demo = true;
+                    else if (args[i] == "--driver" && i+1 < args.Length &&
+                             (args[i+1] == "vulkan" || args[i+1] == "d3d12"))
+                        driver = args[++i];
+                    else throw new ArgumentException("Usage: AI First Pri.exe [--demo] [--driver vulkan|d3d12]");
+                }
+            }
+            string render = "--rendering-method mobile --rendering-driver " + driver + " --audio-driver Dummy ";
+            string options = check ? "--headless --quit-after 240 " : render + Adapter(render) + "--resolution 136x180 ";
             options += "-s study.gd -- --perspective --lod auto --blue ";
             if (check) options += "--check";
             else {
-                options += "--ssao --overlay --async-hit --projects ";
-                options += args.Length == 1 && args[0] == "--demo" ? "--classroom-demo" : "--orca-node \"" + node + "\"";
+                // Godot 4.5.1 does not support our async readback on D3D12.
+                options += "--ssao --overlay --projects ";
+                options += driver == "d3d12" ? "--point-hit " : "--async-hit ";
+                options += demo ? "--classroom-demo" : "--orca-node \"" + node + "\"";
             }
             var start = Runtime(options);
             if (!check) { Process.Start(start); return 0; }
