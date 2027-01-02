@@ -1,6 +1,8 @@
 extends RefCounted
 
 var window: Window
+var managed := false
+var target_fps := 30
 var monitor := -1
 var left := false
 var vertical := .5
@@ -130,7 +132,8 @@ func apply_fps() -> void:
 		target = display_fps(DisplayServer.screen_get_refresh_rate(screen)) if count > 0 else 60
 	elif dragging:
 		target = maxi(60,target)
-	if Engine.max_fps != target:
+	target_fps = target
+	if not managed and Engine.max_fps != target:
 		Engine.max_fps = target
 
 func begin_drag(point: Vector2) -> void:
@@ -253,7 +256,7 @@ func aligned(value: float) -> int:
 	return roundi(roundf(value/step)*step)
 
 func desk_width() -> int:
-	return maxi(aligned(90.*ui_scale()) if project_view else 1,aligned(seat_height*136./180.))
+	return maxi(aligned(114.*ui_scale()) if project_view else 1,aligned(seat_height*136./180.))
 
 func row_capacity() -> int:
 	return 1+floori(maxi(0,last_area.size.y-header-seat_height)/float(row_step))
@@ -301,7 +304,7 @@ func setup(root: Window, args: PackedStringArray) -> bool:
 		if count > 1:
 			logical_height = 120
 	# Keep the project's 30 FPS cap independent of desktop presentation.
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED,window.get_window_id())
 	if args.has("--profile-overlay"):
 		test_distance = 256 if args.has("--far") else 0
 		if point_mode and test_distance == 0:
@@ -481,7 +484,7 @@ func update_region() -> void:
 		var pixels := frame.get_data()
 		if measuring:
 			scan_end = Time.get_ticks_usec()
-		var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
+		var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE,window.get_window_id())
 		var code: int = ClassDB.class_call_static("M7Layered","present",handle,window.size.x,window.size.y,pixels,int(check_surface))
 		surface_sum = -1-code
 		if code > 0:
@@ -592,7 +595,7 @@ func apply_hit(passthrough: bool) -> void:
 	precise = true
 
 func audit(study, folder: String) -> void:
-	var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
+	var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE,window.get_window_id())
 	for screen in DisplayServer.get_screen_count():
 		monitor = screen
 		var probes := [Vector2(.03,.04),Vector2(.5,.32),Vector2(.5,.62),

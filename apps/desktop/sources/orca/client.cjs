@@ -177,17 +177,34 @@ function withTimeout(promise,ms){
   ])
 }
 
-async function snapshot(run=orca,describe,wait=false){
-  const [w,t]=await Promise.all([run('worktree','ps',...(wait?['--agent-wait']:[])),run('terminal','list')])
-  const rows=combine(w.worktrees,t.terminals,describe)
-  const remotes=remoteEnvironments(w.hostScope)
+const peerKey=id=>createHash('sha256').update(id).digest('hex')
+async function snapshot(run=orca,describe,wait=false,poll={}){
+  const remoteOnly=poll.scope && poll.scope!=='local'
+  const [w,t]=await Promise.all([
+    run('worktree','ps',...(wait && !remoteOnly?['--agent-wait']:[])),
+    remoteOnly?null:run('terminal','list')
+  ])
+  const local=poll.scope==='local'?w.worktrees.filter(item=>!item.environment?.id || item.environment.id==='local'):w.worktrees
+  const rows=remoteOnly?new Map():combine(local,t.terminals,describe)
+  const paired=remoteEnvironments(w.hostScope)
+  if(poll.scope)poll.hosts=Object.fromEntries(paired.map(r=>[peerKey(r.id),r.name]))
+  const remotes=paired.filter(r=>!poll.scope || poll.scope==='local' || peerKey(r.id)===poll.scope)
+  poll.peers=remotes.map(remote=>peerKey(remote.id))
+  poll.failed=[]
+  if(poll.scope==='local')return rows
   if(remotes.length){
     const settled=await Promise.allSettled(remotes.map(remote=>withTimeout(Promise.all([
       run('worktree','ps','--environment',remote.id,...(wait?['--agent-wait']:[])),
       run('terminal','list','--environment',remote.id)
-    ]).then(([rw,rt])=>combine(rw.worktrees||[],rt.terminals||[],describe,remote)),4500)))
-    for(const outcome of settled){
-      if(outcome.status!=='fulfilled')continue
+    ]).then(([rw,rt])=>{
+      if(!Array.isArray(rw.worktrees)||!Array.isArray(rt.terminals))throw Error('Incomplete remote snapshot')
+      return combine(rw.worktrees,rt.terminals,describe,remote)
+    }),9500)))
+    for(const [index,outcome] of settled.entries()){
+      if(outcome.status!=='fulfilled'){
+        poll.failed.push(poll.peers[index])
+        continue
+      }
       for(const [id,row] of outcome.value)if(!rows.has(id))rows.set(id,row)
     }
   }

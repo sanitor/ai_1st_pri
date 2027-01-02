@@ -12,9 +12,17 @@ var font: Font
 var updates := preload("res://classroom/updates.gd").new()
 var update_label: Label
 var board := Rect2()
-var sign: SubViewport
+const SIGN_SIZE := Vector2(110,34)
+const HOST_FONT_SIZE := 12
+var sign: Texture2D
+var host_label: Label
+var logo: Texture2D
 var minimize := Rect2()
 var source_name := ""
+var rooms
+var room_key := ""
+var source_details := ""
+var source_list
 var drag_area: Control
 var tool_areas := []
 var hot := ""
@@ -102,9 +110,21 @@ func setup(study, face: Font) -> void:
 	font = face
 	z_index = 8
 	root.add_child(self)
-	sign = preload("res://render/class_sign.gd").new()
-	add_child(sign)
-	sign.setup()
+	# A one-shot 3D viewport can resolve partially on D3D12. Use the
+	# same baked wood texture for every window, including after recreation.
+	var plank := Image.load_from_file(ProjectSettings.globalize_path("res://render/class_sign.png"))
+	if plank:
+		plank.generate_mipmaps()
+		sign = ImageTexture.create_from_image(plank)
+	host_label = Label.new()
+	host_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host_label.add_theme_font_override("font",font)
+	host_label.add_theme_color_override("font_color",INK)
+	host_label.clip_text = true
+	host_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	host_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	host_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	add_child(host_label)
 	# Keep cursor hints local to this window and leave the settings cursor alone.
 	drag_area = Control.new()
 	drag_area.mouse_default_cursor_shape = Control.CURSOR_MOVE
@@ -194,6 +214,10 @@ func setup(study, face: Font) -> void:
 	title_bar.size = Vector2(SIZE.x-76,65)
 	var keys := ["update_check","update_download","update_channel","update_notes","update_now","tab/0","tab/1","tab/2","tab/3","github","releases","issues","licenses","scope/0","scope/1","turn/left","turn/front","turn/right","location","download","recheck","folder_add","folder_next","folder_remove","close",
 		"project_prev","project_next","member_prev","member_next"]+APP_KEYS
+	if rooms:
+		source_list = preload("res://classroom/source_list.gd").new()
+		page.add_child(source_list)
+		keys.append("room/details")
 	for rate in study.overlay.FPS_OPTIONS:
 		keys.append("fps/"+str(rate))
 	for spec in feed.catalog:
@@ -272,6 +296,8 @@ func hover_tool(key: String, now: int) -> String:
 		return ""
 	if hot == "drag":
 		return source_name+" · "+Ui.text("拖动停靠")
+	if rooms and hot == "quit" and rooms.views.size() > 1:
+		return Ui.text("关闭教室")
 	return Ui.text(TOOLTIPS.get(hot,""))
 
 func hit(point: Vector2) -> String:
@@ -374,83 +400,120 @@ func navigation(key: String, title: String, selected: bool, y: int, indent := 0)
 		button.add_theme_color_override("font_"+("" if mode == "normal" else mode+"_")+"color",Color.WHITE if selected else INK)
 	place(button,Rect2(12+indent,y,184-indent,46))
 
+func room_action(key: String) -> void:
+	var id := key.get_slice("/",2)
+	match key.get_slice("/",1):
+		"find": rooms.discover()
+		"expand": source_list.expanded = not source_list.expanded
+		"settings","details":
+			source_details = id
+			folder_index = 0
+		"quit": get_tree().quit()
+		"open": rooms.open_room.call_deferred(id)
+		"close": rooms.close_room.call_deferred(id)
+	state = []
+
+func selected_feed():
+	return rooms.source_feed(source_details) if rooms and not source_details.is_empty() else feed
+
+func source_private() -> bool:
+	return privacy or (rooms != null and rooms.views.has(source_details) and rooms.views[source_details].live.controls.privacy)
+
 func layout_source(online: bool) -> void:
+	var selected = selected_feed()
+	var offset := 82 if rooms else 0
 	connection.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var spec: Dictionary = feed.spec()
+	var spec: Dictionary = selected.spec()
 	section.text = Ui.text("选择一个桌面应用")
 	place(section,Rect2(256,114,800,36))
-	var width: float = 810./feed.catalog.size()
-	for i in feed.catalog.size():
-		var item: Dictionary = feed.catalog[i]
+	var width: float = 810./selected.catalog.size()
+	for i in selected.catalog.size():
+		var item: Dictionary = selected.catalog[i]
 		var key: String = "source/"+item.id
-		segment(key,item.label,item.id == feed.source,Rect2(256+i*width,168,width-10,58))
+		segment(key,item.label,item.id == selected.source,Rect2(256+i*width,168,width-10,58))
 		var button: Button = buttons[key]
 		button.disabled = is_demo
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var group_width := (SOURCE_ICON_SIZE+10 if button.icon else 0)+font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,BODY).x
 		for mode in ["normal","hover","pressed","disabled"]:
 			button.get_theme_stylebox(mode).content_margin_left = maxf(8.,roundf((button.size.x-group_width)*.5))
-	place(cards[0],Rect2(256,254,800,214))
+	if rooms:
+		for item in selected.catalog:
+			buttons["source/"+item.id].hide()
+		section.hide()
+		detail_title.text = Ui.text("来源")+"  /  "+spec.label
+		online = rooms.views.has(spec.id) and rooms.views[spec.id].live.online
+		segment("room/details","",false,Rect2(256,100,48,48))
+		buttons["room/details"].icon = source_list.icon("back")
+		buttons["room/details"].icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		buttons["room/details"].add_theme_constant_override("icon_max_width",24)
+		buttons["room/details"].tooltip_text = Ui.text("返回来源")
+		buttons["room/details"].accessibility_name = Ui.text("返回来源")
+	place(cards[0],Rect2(256,254-offset,800,214))
 	source_caption.text = spec.label
 	if spec.get("experimental",false):
 		source_caption.text += Ui.text("（实验）")
-	place(source_caption,Rect2(280,276,752,48),TITLE)
-	connection.text = Ui.text("已连接") if online else feed.offline_text()
+	place(source_caption,Rect2(280,276-offset,752,48),TITLE)
+	connection.text = Ui.text("已连接") if online else selected.offline_text()
 	if is_demo:
 		connection.text = Ui.text("演示模式 · 未连接真实项目")
-	elif online and not feed.warning.is_empty():
-		connection.text = Ui.text("已连接 · %s（已测 %s）") % [feed.warning,spec.version]
-	place(connection,Rect2(280,327,752,52))
-	var can_edit: bool = spec.get("folders",false) and not is_demo and not privacy
+	elif rooms and not rooms.views.has(spec.id):
+		connection.text = Ui.text("检测中…") if selected.checking else (selected.offline_text() if not selected.installation.get("issue","").is_empty() else Ui.text("已安装"))
+	elif selected.stale:
+		connection.text = Ui.text("重连中")
+	elif online and not selected.warning.is_empty():
+		connection.text = Ui.text("已连接 · %s（已测 %s）") % [selected.warning,spec.version]
+	place(connection,Rect2(280,327-offset,752,52))
+	var can_edit: bool = spec.get("folders",false) and not is_demo and not source_private()
 	connection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.text = Ui.text(spec.help) if not is_demo else Ui.text("演示模式无需安装其他应用")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	place(hint,Rect2(280,380,752,58))
+	place(hint,Rect2(280,380-offset,752,58))
 	for key in ["folder_add","folder_next","folder_remove"]:
 		buttons[key].visible = can_edit
 	if not can_edit:
 		buttons.folder_next.text = ""
 		buttons.folder_next.tooltip_text = ""
 	else:
-		var count: int = feed.folders.size()
+		var count: int = selected.folders.size()
 		buttons.folder_add.text = Ui.text("添加目录")
 		buttons.folder_add.tooltip_text = Ui.text(spec.help)
 		buttons.folder_remove.text = "−"
 		buttons.folder_remove.tooltip_text = Ui.text("移除目录")
 		buttons.folder_remove.disabled = count == 0
 		buttons.folder_next.disabled = count < 2
-		var path: String = feed.folders[folder_index%count] if count else ""
+		var path: String = selected.folders[folder_index%count] if count else ""
 		buttons.folder_next.text = ("%d/%d  "%[folder_index%count+1,count]+path.get_file()) if count else Ui.text("暂无目录")
 		buttons.folder_next.clip_text = true
 		buttons.folder_next.tooltip_text = path
-		place(buttons.folder_add,Rect2(256,486,156,44))
-		place(buttons.folder_next,Rect2(426,486,566,44))
-		place(buttons.folder_remove,Rect2(1006,486,50,44))
+		place(buttons.folder_add,Rect2(256,486-offset,156,44))
+		place(buttons.folder_next,Rect2(426,486-offset,566,44))
+		place(buttons.folder_remove,Rect2(1006,486-offset,50,44))
 
-	layout_installation()
+	layout_installation(selected,offset)
 
-func layout_installation() -> void:
-	var path: String = feed.location()
-	var url: String = feed.download()
+func layout_installation(selected,offset: int) -> void:
+	var path: String = selected.location()
+	var url: String = selected.download()
 	var details := PackedStringArray()
 	for field in ["desktop","cli","runtime"]:
-		var value: String = feed.installation.get(field,"")
+		var value: String = selected.installation.get(field,"")
 		if not value.is_empty() and not details.has(value):
 			details.append(value)
-	buttons.location.visible = not privacy and not is_demo and not path.is_empty()
+	buttons.location.visible = not source_private() and not is_demo and not path.is_empty()
 	buttons.location.text = Ui.text("显示位置")
-	buttons.location.tooltip_text = "" if privacy else "\n".join(details)
+	buttons.location.tooltip_text = "" if source_private() else "\n".join(details)
 	buttons.download.visible = not is_demo and not url.is_empty()
-	buttons.download.text = Ui.text("修复安装" if feed.needs_repair() else "下载桌面版")
+	buttons.download.text = Ui.text("修复安装" if selected.needs_repair() else "下载桌面版")
 	buttons.download.tooltip_text = url
 	buttons.recheck.visible = not is_demo
-	buttons.recheck.text = Ui.text("检测中…" if feed.checking else "重新检测")
+	buttons.recheck.text = Ui.text("检测中…" if selected.checking else "重新检测")
 	var count := 1 + int(buttons.location.visible) + int(buttons.download.visible)
 	var width := int((630 - 8*(count-1))/float(count))
 	var x := 341
 	for key in ["location","download","recheck"]:
 		if buttons[key].visible:
-			place(buttons[key],Rect2(x,568,width,48))
+			place(buttons[key],Rect2(x,568-offset,width,48))
 			x += width+8
 
 func segment(key: String, title: String, selected: bool, rect: Rect2) -> void:
@@ -557,11 +620,19 @@ func layout_options(projects, seat: Dictionary, colors: Array, cuts: Array, face
 	style_hint.add_theme_color_override("font_color",ACCENT if fixed and part != 2 else INK)
 	place(style_hint,Rect2(598,596,474,44))
 
+func fit_host(value: String, width: float, px: int) -> String:
+	if font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x <= width:
+		return value
+	var prefix := value.left(64)
+	while not prefix.is_empty() and font.get_string_size(prefix+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > width:
+		prefix = prefix.left(-1)
+	return prefix+"…"
+
 func layout_tools(width: int, page_count: int, left: bool, single: bool) -> void:
 	minimized = single
 	pages = Rect2()
-	var w := roundf(86.*unit)
-	board = Rect2(roundf(2.*unit) if left else width-roundf(2.*unit)-w,roundf(2.*unit),w,roundf(34.*unit))
+	var w := roundf(SIGN_SIZE.x*unit)
+	board = Rect2(roundf(2.*unit) if left else width-roundf(2.*unit)-w,roundf(2.*unit),w,roundf(SIGN_SIZE.y*unit))
 	var button := Vector2(15,15)*unit
 	exit_button = Rect2(board.position+Vector2(board.size.x-17.*unit,2.*unit),button)
 	minimize = Rect2(exit_button.position-Vector2(button.x,0),button)
@@ -587,13 +658,32 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 	var snapshot := [overlay.fps,overlay.left,overlay.monitor,projects.minimized,updates.revision,tab,agent,expanded,garment_tab,cuts,face,seat.get("conversation",""),online,is_demo,feed.source,feed.reason,feed.checking,feed.installation,feed.warning,feed.folders,folder_index,Ui.locale,seat.get("id",""),seat.get("workspace",""),seat.get("projectName",""),seat.get("agent",""),colors,
 		projects.groups[seat.projectId].map(func(s): return s.id) if not seat.is_empty() else [],root.size,root.position,overlay.last_area,overlay.last_dpi,overlay.logical_height,
 		projects.page,projects.page_count,projects.attention_only,privacy,summaries,feed.questions,alert,show_empty,projects.project_ids.size(),projects.groups.size()]
+	if rooms:
+		snapshot.append_array([rooms.revision,source_list.expanded,source_details])
+		if tab == 0 and not source_details.is_empty():
+			var selected = selected_feed()
+			snapshot.append_array([selected.checking,selected.reason,selected.installation,selected.folders,selected.warning])
+		if tab == 0 and panel.visible:
+			for view in rooms.views.values():
+				snapshot.append_array([view.live.online,view.live.feed.stale,view.live.projects.minimized,view.overlay.left,view.overlay.monitor,view.live.controls.privacy])
 	if state == snapshot:
 		return
 	state = snapshot
 	page_text = "%d/%d"%[projects.page+1,projects.page_count]
 	unit = overlay.ui_scale()
-	source_name = feed.spec().label
+	var spec: Dictionary = feed.spec()
+	logo = buttons["source/"+spec.id].icon
+	var host := ""
+	if spec.get("hosts",false):
+		host = rooms.title(room_key,privacy) if rooms and room_key.begins_with("orca-") else Ui.text("本机")
+		host = host.replace("\n"," ").replace("\r"," ").replace("\t"," ").replace("\u2028"," ").replace("\u2029"," ")
+	source_name = spec.label if host.is_empty() else spec.label+" · "+host
+	host_label.visible = not host.is_empty()
 	layout_tools(root.size.x,projects.page_count,overlay.left,projects.minimized)
+	host_label.add_theme_font_size_override("font_size",roundi(HOST_FONT_SIZE*unit))
+	host_label.position = (board.position+Vector2(25,0)*unit).round()
+	host_label.size = Vector2(floorf(minimize.position.x-host_label.position.x-unit),board.size.y)
+	host_label.text = fit_host(host,host_label.size.x-1,roundi(HOST_FONT_SIZE*unit))
 	empty = Rect2()
 	if show_empty:
 		empty = Rect2(root.size.x*.06,overlay.header+overlay.seat_height*.61,root.size.x*.88,roundf(unit*29.))
@@ -624,7 +714,10 @@ func refresh(overlay, projects, online: bool, default_blue: bool) -> void:
 		navigation("scope/0","项目",tab == 2 and not agent,246,20)
 		navigation("scope/1","成员",tab == 2 and agent,298,20)
 	if tab == 0:
-		layout_source(online)
+		if rooms and source_details.is_empty():
+			source_list.refresh(self)
+		else:
+			layout_source(online)
 	elif tab == 1:
 		layout_app(projects,overlay)
 	elif tab == 3:
@@ -777,16 +870,14 @@ func _draw() -> void:
 		return
 	if not board.has_area():
 		return
-	draw_texture_rect(sign.get_texture(),board,false)
-	var plaque := Rect2(board.position+Vector2(3,3)*unit,board.size-Vector2(38,7)*unit)
-	var px := roundi(15*unit)
-	while px > roundi(9*unit) and font.get_string_size(source_name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > plaque.size.x-4*unit:
-		px -= 1
-	var caption_text := source_name
-	while caption_text.length() > 1 and font.get_string_size(caption_text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > plaque.size.x-4*unit:
-		caption_text = caption_text.trim_suffix("…").left(-1)+"…"
-	var line_y := plaque.get_center().y+(font.get_ascent(px)-font.get_descent(px))*.5
-	draw_string(font,Vector2(plaque.position.x+2*unit,line_y),caption_text,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x-4*unit,px,INK)
+	if sign:
+		draw_texture_rect(sign,board,false)
+	else:
+		draw_style_box(box(Color("ffd28b"),roundi(5*unit),0),board)
+	if logo:
+		var side := roundf(18*unit)
+		var x := board.position.x+4*unit if host_label.visible else (board.position.x+minimize.position.x-side)*.5
+		draw_texture_rect(logo,Rect2(Vector2(x,board.get_center().y-side*.5).round(),Vector2.ONE*side),false)
 	var center := gear.get_center()
 	var mid := minimize.get_center()
 	var thick := 1.25*unit

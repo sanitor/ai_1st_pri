@@ -55,6 +55,8 @@ func present(error: bool, cycle: float, amount: float, question := false) -> voi
 	queue_redraw()
 
 func layout() -> void:
+	if not is_inside_tree():
+		return
 	if sleeping:
 		return
 	var size := get_viewport_rect().size
@@ -68,7 +70,18 @@ func layout() -> void:
 		center.x = maxf(center.x,60.+19.*unit)
 	var pop := reveal*(1.+.14*sin(PI*reveal))
 	scale = Vector2.ONE*maxf(.001,pop*unit)
-	position = center+Vector2(13,15)*unit*(1.-pop)
+	position = center+Vector2(-13 if dock_left else 13,15)*unit*(1.-pop)
+
+func bubble_contour() -> PackedVector2Array:
+	# Mirror only the outline so the question mark stays readable.
+	var direction := -1. if dock_left else 1.
+	var contour := PackedVector2Array()
+	for i in 96:
+		if i == 10:
+			contour.append(Vector2(15.3*direction,16.6))
+		if i < 10 or i > 14:
+			contour.append(Vector2.from_angle(TAU*i/96.)*Vector2(17.8*direction,15.3))
+	return contour
 
 func _draw() -> void:
 	if sleeping:
@@ -79,13 +92,7 @@ func _draw() -> void:
 		draw_arc(center,11.,3.69,4.52,12,Color.WHITE,3.,true)
 		draw_circle(center+Vector2(7,8),1.9,Color("efffff"),true,-1,true)
 		return
-	var contour := PackedVector2Array()
-	for i in 96:
-		var angle := TAU*i/96.
-		if i == 10:
-			contour.append(Vector2(15.3,16.6))
-		if i < 10 or i > 14:
-			contour.append(Vector2.from_angle(angle)*Vector2(17.8,15.3))
+	var contour := bubble_contour()
 	var shadow := PackedVector2Array()
 	for point in contour:
 		shadow.append(point+Vector2(0,1.25))

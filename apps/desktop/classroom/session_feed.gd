@@ -3,6 +3,10 @@ extends RefCounted
 const Ui := preload("res://classroom/language.gd")
 var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string("res://sources/catalog.json"))
 var source := "orca"
+var scope := ""
+var hosts := {}
+var stale := false
+var last_good := -1
 var folders := []
 var node_path := ""
 var bridge := ProjectSettings.globalize_path("res://sources/host.cjs")
@@ -55,6 +59,8 @@ func invalidate() -> void:
 	generation += 1
 	lock.unlock()
 	installation = {}
+	stale = false
+	last_good = -1
 	checking = false
 	probe_after = 0
 	next_poll = 0
@@ -215,6 +221,13 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 			next_poll = 0
 			return {"focus":reply}
 		if reply.get("ok") and reply.get("seats") is Array:
+			var meta: Dictionary = reply.get("orcaPoll",{})
+			if source == "orca" and not scope.is_empty():
+				hosts = meta.get("hosts",{})
+				if scope != "local" and (not hosts.has(scope) or scope in meta.get("failed",[])):
+					return failed(now,"offline")
+			stale = false
+			last_good = now
 			reason = ""
 			warning = reply.get("warning","")
 			next_poll = now+2500
@@ -260,6 +273,8 @@ func poll(now: int, rows: Array, summaries: bool) -> Dictionary:
 		payload.lookup = installation.lookup
 	else:
 		probe_after = now + 60000
+	if source == "orca" and not scope.is_empty():
+		payload.orcaScope = scope
 	var job := JSON.stringify(payload)
 	worker_epoch = generation
 	if worker.start(request.bind(generation,job)) != OK:
@@ -275,4 +290,8 @@ func failed(now: int, code: String) -> Dictionary:
 	pending_answer = {}
 	answering = false
 	focusing = false
+	if scope not in ["","local"] and code == "offline" and last_good >= 0 and now-last_good < 30000:
+		stale = true
+		return {"stale":true}
+	stale = false
 	return {"failure":true}

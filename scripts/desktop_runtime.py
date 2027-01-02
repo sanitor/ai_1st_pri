@@ -33,7 +33,7 @@ def copy_runtime(runtime):
     for folder in ("classroom", "overlay", "render"):
         (runtime / folder).mkdir()
         for src in (APP / folder).iterdir():
-            if src.suffix in (".gd", ".gdshader", ".gdshaderinc"):
+            if src.suffix in (".gd", ".gdshader", ".gdshaderinc") or src.name == "class_sign.png":
                 shutil.copy2(src, runtime / folder)
     models = Path("generated/models")
     (runtime / models).mkdir(parents=True)

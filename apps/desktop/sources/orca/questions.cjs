@@ -64,11 +64,11 @@ async function preview(row,run) {
   return {question,options,multiple,kind:kind||'question',custom:!kind&&!multiple,multiline:multiline(row.view.agent,kind),token:candidate.token}
 }
 
-async function submit(answer,run,signal) {
+async function submit(answer,run,signal,poll={}) {
   const {id,indices,token}=answer
   const changed={ok:false,changed:true}
   const start=Date.now()
-  const current=async()=>(await snapshot(run,undefined,true)).get(id)
+  const current=async()=>(await snapshot(run,undefined,true,poll)).get(id)
   const row=await current()
   const binding=identity(row)
   if (!binding) return changed

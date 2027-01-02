@@ -15,11 +15,11 @@ async function revealOrca(pid=0,signal){
   await exec(helper,[],{windowsHide:true,timeout:3000,signal})
 }
 
-async function request(id,run,summaries=false,reveal=run?null:revealOrca,questions=null){
+async function request(id,run,summaries=false,reveal=run?null:revealOrca,questions=null,poll={}){
   if(id!==undefined){
     if(!/^[a-f0-9]{64}$/.test(id))return {ok:false}
     let revealed
-    const ok=await focus(id,()=>snapshot(run),run,async row=>{
+    const ok=await focus(id,()=>snapshot(run,undefined,false,poll),run,async row=>{
       if(reveal&&revealed===undefined){
         try { await reveal(); revealed=true }
         catch { revealed=false }
@@ -29,7 +29,7 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca,questio
     return ok&&revealed===false?{ok,revealed:false}:{ok}
   }
   const describe=summaries?require('../seat_summary.cjs').hoverDetails:undefined
-  const rows=await snapshot(run,describe,!!questions)
+  const rows=await snapshot(run,describe,!!questions,poll)
   return {ok:true,seats:await Promise.all(Array.from(rows.values(),async row=>{
     const result=seat(row)
     if(summaries && row.followKey)result.followKey=row.followKey
@@ -55,6 +55,7 @@ async function request(id,run,summaries=false,reveal=run?null:revealOrca,questio
 
 function create({signal,checkVersion,options}){
   const run=options?.run || (options?.cli?executeWith.bind(null,options.cli,signal):execute.bind(null,signal))
+  const poll=options?.orcaPoll || {}
   async function ready(){
     const status=await run('status')
     if(!status?.runtime?.reachable)throw Error('offline')
@@ -68,21 +69,21 @@ function create({signal,checkVersion,options}){
         const menu=require('./questions.cjs')
         try {
           return (await request(undefined,run,true,null,row=>
-            row.view.id===hover?menu.preview(row,run):undefined)).seats
+            row.view.id===hover?menu.preview(row,run):undefined,poll)).seats
         } catch { /* Older Orca hosts may lack --agent-wait. Keep status and focus. */ }
       }
-      const {seats}=await request(undefined,run,summaries)
+      const {seats}=await request(undefined,run,summaries,null,null,poll)
       const pending=seats.find(s=>s.id===hover && s.mode==='wait')
       if (pending) pending.hint='hook'
       return seats
     },
     async answer(answer){
       await ready()
-      return require('./questions.cjs').submit(answer,run,signal)
+      return require('./questions.cjs').submit(answer,run,signal,poll)
     },
     async focus(id){
       const pid=await ready()
-      return request(id,run,false,()=>revealOrca(pid,signal))
+      return request(id,run,false,()=>revealOrca(pid,signal),null,poll)
     }
   }
 }

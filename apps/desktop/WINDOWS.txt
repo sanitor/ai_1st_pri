@@ -9,9 +9,9 @@ Orca 和 AI 一小可以按任意顺序启动。离线时会自动重试。请�
 
 点小人向左展开同项目成员，再点任一成员收起，选中的小人留在主列。要回到对应的 AI 应用，点气泡底部的「打开会话」。
 齿轮打开设置，按项目换装或选成员编辑造型。右键小人可直达造型页。
-在设置标题旁点 English 或中文切换语言。点齿轮旁的 × 或按 Ctrl + 右键退出。
-任务摘录默认关闭。开启后可能显示私密内容，共享屏幕前请关闭。
-在设置左栏选择「来源」，在右侧点选应用。默认 Orca，一次连接一个来源。
+在应用设置切换语言。木牌上的 × 或 Ctrl + 右键关闭本教室。「来源 → 退出全部」退出并记住已开的教室。
+任务摘录默认开启。共享屏幕前请对相关教室开启隐私模式。
+在「设置 → 来源」打开教室。Orca 本机和每台已配对主机可各开一间，独立停靠和最小化。
 T3 Code（实验）请先启动桌面版，添加已注册的项目目录。点击目录名轮换，减号只移除监控。
 ThinkRail（实验）请启动 Windows 桌面稳定版。若无法唯一匹配聊天，点「打开会话」会前置窗口并提示手动选择。
 Codex（实验）只读本地 CODEX_HOME 的会话索引。点击打开 ChatGPT 桌面会话，未安装时复制 codex resume 命令。
@@ -23,9 +23,9 @@ Windows defaults to Direct3D 12.
 To select the renderer explicitly, run & ".\AI First Pri.exe" --driver d3d12 in PowerShell. Use --driver vulkan to switch back.
 Use & ".\AI First Pri.exe" --demo in PowerShell for an offline classroom. Right-click to customize a student.
 Click a student to expand their project. Click any member to fold the row and keep that student in view. Use Open session in the hover bubble to return to the AI app.
-Use the gear for project uniforms and student appearance. The adjacent X quits the app.
-Select English or 中文 in Settings to switch languages. Ctrl + right-click also quits. Excerpts are off by default.
-Select Source in the settings sidebar and choose an app. Only the selected source is polled.
+Use the gear for project uniforms and student appearance. The adjacent X closes this room.
+Select English or 中文 in Settings to switch languages. Ctrl + right-click closes this room. Use Quit all to restore all open rooms next time. Excerpts default to on.
+Open Settings > Source. Each Orca host has a separate room with independent docking and minimization.
 T3 Code (experimental) requires the T3 Code desktop app and a project folder already registered with T3.
 Use Add folder, click the folder name to cycle, or press minus to stop monitoring that folder.
 ThinkRail (experimental) connects to the stable Windows desktop app. Ambiguous chats require manual selection.

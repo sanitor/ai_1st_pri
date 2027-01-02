@@ -90,7 +90,7 @@ Tested on Apple Silicon, Windows 11 x64, Ubuntu 24.04 (X11 / GNOME 46) and Ubunt
 
 Settings checks the selected app and its dependencies. Hover over **Show location** to see paths, or click it to reveal the installation in Finder or File Explorer. If the app is missing, open its official download page and choose **Check again** after installing.
 
-Open Settings, select **Source** in the sidebar and choose an app on the right. The classroom displays one source at a time, starts with Orca and remembers your last choice. The table lists tested versions. Minimum compatible versions have yet to be established.
+Open **Settings → Source** to open rooms side by side. Each Orca host has a room. ThinkRail, T3 Code and local Codex each have one. Use **Find hosts** for paired Orca machines. Each room remembers its own dock and minimized state. Select the gear next to an app to configure it. The table lists tested versions. Minimum compatible versions have yet to be established.
 
 | AI desktop app | Tested version | Connection and navigation |
 | --- | --- | --- |

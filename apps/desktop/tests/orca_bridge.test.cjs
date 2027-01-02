@@ -286,6 +286,27 @@ test('paired remote Orca environments aggregate safely, isolate IDs, route --env
   assert.notEqual(localSeat.projectId,remoteSeat.projectId)
   assert.equal(localSeat.projectName,'ai_1st_pri')
   assert.equal(remoteSeat.projectName,'ai_1st_pri @workstation')
+  const {dispatch}=require('../sources/host.cjs')
+  const scoped=scope=>dispatch({source:'orca',orcaScope:scope},undefined,{
+    run:(cmd,...args)=>cmd==='status'?{runtime:{reachable:true,appVersion:'1.4.329'}}:run(cmd,...args)
+  })
+  calls.length=0
+  await assert.rejects(scoped('../bad'),/Invalid Orca host/)
+  const local=await scoped('local')
+  assert.deepEqual(local.seats.map(s=>s.id),[localSeat.id])
+  assert.ok(!calls.some(args=>args.includes('--environment')))
+  const [up,down]=local.orcaPoll.peers
+  const online=await scoped(up)
+  assert.deepEqual(online.seats.map(s=>s.id),[remoteSeat.id])
+  assert.deepEqual(online.orcaPoll.failed,[])
+  assert.equal(online.orcaPoll.hosts[up],'workstation')
+  const wrong=await dispatch({source:'orca',orcaScope:'local',focus:remoteSeat.id},undefined,{
+    run:(cmd,...args)=>cmd==='status'?{runtime:{reachable:true,appVersion:'1.4.329'}}:run(cmd,...args)
+  })
+  assert.equal(wrong.ok,false)
+  assert.ok(!calls.some(args=>args.includes('switch')))
+  assert.ok(!calls.some(args=>args.includes('peer-down')))
+  assert.deepEqual((await scoped(down)).orcaPoll.failed,[down])
   assert.equal(remoteSeat.reply,'Remote reply')
   assert.equal(remoteSeat.root,undefined)
   assert.doesNotMatch(JSON.stringify(remoteSeat),/\/remote\/secret|peer-1/)

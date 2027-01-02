@@ -29,9 +29,11 @@ func run() -> void:
 			assert(Ui.text(label) != label)
 	Ui.locale = "zh"
 	assert(Ui.text("等待") == "等待")
+	test_room_state()
 	test_update_notice()
 	test_minimized()
 	test_dock()
+	test_bubble_direction()
 	test_completion_leads()
 	test_initial_styles()
 	test_observed_completion()
@@ -139,7 +141,7 @@ func run() -> void:
 		var edge: float = width*(.5+Live.RIGHT_SHIFT)+2.11*roundi(width*180./136.)/span
 		assert(edge < width and edge >= width*.97)
 		for columns in [1,2,5]:
-			var total: int = maxi(width,90)*columns
+			var total: int = maxi(width,114)*columns
 			controls.layout_tools(total,2,false,false)
 			assert(controls.gear.position.x == controls.exit_button.position.x)
 			assert(controls.gear.position.y >= controls.exit_button.end.y)
@@ -147,7 +149,7 @@ func run() -> void:
 			assert(controls.minimize.end.x <= controls.exit_button.position.x)
 			assert(controls.board.encloses(controls.gear))
 			assert(controls.board.encloses(controls.minimize))
-			assert(controls.board.size == Vector2(86,34))
+			assert(controls.board.size == Vector2(110,34))
 			assert(controls.board.encloses(controls.exit_button))
 			assert(controls.board.end.x == total-2)
 			assert(controls.pages.position.y > controls.board.end.y)
@@ -175,6 +177,22 @@ func run() -> void:
 	print("PASS desktop unit: 3D desk geometry, routing, controls, selection and project outfits")
 	quit()
 
+
+func test_room_state() -> void:
+	var rooms := preload("res://classroom/rooms.gd").new()
+	assert(rooms.valid("orca") and rooms.valid("thinkrail"))
+	assert(rooms.valid("orca-"+"a".repeat(64)))
+	assert(not rooms.valid("orca-../bad") and not rooms.valid("orca-1234"))
+	var feed := preload("res://classroom/session_feed.gd").new()
+	feed.scope = "a".repeat(64)
+	assert(feed.failed(100,"offline").has("failure"))
+	feed.last_good = 500
+	assert(feed.failed(1000,"offline").has("stale") and feed.stale)
+	assert(feed.failed(30500,"offline").has("failure") and not feed.stale)
+	feed.scope = "local"
+	assert(feed.failed(1500,"offline").has("failure"))
+	rooms.shutdown()
+	print("PASS room identities and reconnection grace period")
 
 func test_initial_styles() -> void:
 	const Portrait := preload("res://render/portrait.gd")
@@ -417,6 +435,22 @@ func test_update_notice() -> void:
 	projects.save_preference("update_notice",{"from":"0.8.0","version":"0.8.1","channel":"stable","state":"ready"})
 	updates.restore(projects)
 	assert(updates.state == "idle")
+
+func test_bubble_direction() -> void:
+	var bubble := preload("res://render/status_bubble.gd").new()
+	root.add_child(bubble)
+	for left in [false,true]:
+		bubble.dock_left = left
+		bubble.present(false,0.,1.)
+		var center := bubble.position
+		var tip := Vector2.ZERO
+		for point in bubble.bubble_contour():
+			if point.y > tip.y:
+				tip = point
+		assert(tip.x < 0 if left else tip.x > 0)
+		bubble.present(false,0.,.1)
+		assert((bubble.position.x-center.x)*tip.x > 0)
+	bubble.free()
 
 func test_dock() -> void:
 	const Overlay := preload("res://overlay/windows_overlay.gd")

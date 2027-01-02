@@ -228,7 +228,9 @@ func refresh_entry() -> void:
 		invalid = value.contains("\n")
 	entry.tooltip_text = Ui.text(hint)
 	entry.add_theme_color_override("font_color",Color("b33422") if invalid else Color("542c1d"))
-	links.submit.disabled = invalid or (value.is_empty() and checked_indices().is_empty())
+	if header.get("stale",false):
+		entry.tooltip_text = Ui.text("重连中")
+	links.submit.disabled = header.get("stale",false) or invalid or (value.is_empty() and checked_indices().is_empty())
 	measured_width = 0
 
 # Layout is in desktop points, independent of character zoom.

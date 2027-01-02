@@ -3,10 +3,10 @@ extends SubViewport
 # A static miniature in its own world. Render once, with extra resolution for
 # antialiasing. Text and buttons stay at desktop resolution above the wood.
 func setup() -> void:
-	size = Vector2i(344,136)
+	size = Vector2i(440,136)
 	own_world_3d = true
 	transparent_bg = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	msaa_3d = Viewport.MSAA_4X
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -14,7 +14,7 @@ func setup() -> void:
 	camera.position = Vector3(0,0,100)
 	add_child(camera)
 	var plank := MeshInstance3D.new()
-	plank.mesh = make_board(Vector3(43,16.45,5),4.4)
+	plank.mesh = make_board(Vector3(55,16.45,5),4.4)
 	plank.rotation_degrees.x = -9.
 	var wood := ShaderMaterial.new()
 	wood.shader = preload("res://render/desk_sign.gdshader")

@@ -42,7 +42,7 @@ flowchart LR
 ## 从启动到第一帧
 
 1. [Windows 启动器](../apps/desktop/windows/Launcher.cs)从解压目录寻找 `runtime`，选择显示适配器后启动 Godot。[macOS 启动器](../apps/desktop/macos/Launcher.m)定位应用包内的引擎和资源，用 `execl` 进入 Godot。两端都把内置 Node 路径传给实时模式。源码运行由 [run.py](../apps/desktop/run.py) 准备模型和启动参数。
-2. [study.gd](../apps/desktop/study.gd) 是 `SceneTree` 入口。它加载模型与材质，创建相机、灯光和透明窗口，驱动每帧姿势和渲染。发布版使用项目模式、透视相机、实时 SSAO、自动 LOD 和异步命中测试。
+2. [study.gd](../apps/desktop/study.gd) 是 `SceneTree` 入口。[多教室管理器](multiple-classrooms.md)按来源与主机创建原生窗口。[StudyView](../apps/desktop/classroom/study_view.gd) 共享模型和纹理图集，为每个教室单独创建相机、灯光和材质，驱动姿势与渲染。发布版使用项目模式、透视相机、实时 SSAO、自动 LOD 和异步命中测试。
 3. [classroom_live.gd](../apps/desktop/classroom/classroom_live.gd) 创建控制器，恢复来源、缩放、语言和筛选，安排首次轮询。源码参数 `--orca` 是历史沿用的实时入口名，实际来源取决于设置。离线演示从 [classroom_demo.gd](../apps/desktop/classroom/classroom_demo.gd) 生成虚构会话，跳过真实来源和用户配置写入。
 
 ## 会话、交互和异常
@@ -71,7 +71,7 @@ sequenceDiagram
     end
 ```
 
-[SessionFeed](../apps/desktop/classroom/session_feed.gd) 同时只运行一个工作线程。每个快照或定位请求单独启动一次 [host.cjs](../apps/desktop/sources/host.cjs)。主线程逐帧检查完成情况，工作线程负责管道读写。请求上限为 25 秒，响应上限为 16 MiB。收到完整回复后仍须等待并回收 Node。取消、超时或超限时，若进程仍存活则发送取消行，宿主通过 AbortController 通知插件。等待退出的宽限期为 250 毫秒，超时则强制终止。退出应用时会使旧代次失效并等待线程结束。
+每间教室的 [SessionFeed](../apps/desktop/classroom/session_feed.gd) 同时只运行一个工作线程。每个快照或定位请求单独启动一次 [host.cjs](../apps/desktop/sources/host.cjs)。主线程逐帧检查完成情况，工作线程负责管道读写。请求上限为 25 秒，响应上限为 16 MiB。收到完整回复后仍须等待并回收 Node。取消、超时或超限时，若进程仍存活则发送取消行，宿主通过 AbortController 通知插件。等待退出的宽限期为 250 毫秒，超时则强制终止。退出应用时会使旧代次失效并等待线程结束。
 
 切换来源会清空旧座位、动画缓存、摘录和待定位目标，重新加载所选来源。旧请求即使稍后返回也不能覆盖新画面。这与同一来源暂时断线时保留座位的行为不同。
 

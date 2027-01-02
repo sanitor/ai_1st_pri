@@ -12,6 +12,14 @@ static func text(source: String) -> String:
 	return EN.get(source,source) if locale == "en" else source
 
 const EN := {
+	"展开主机":"Expand hosts","收起主机":"Collapse hosts","关闭教室并退出":"Close room and quit","返回来源":"Back to sources","已安装":"Installed",
+	"本机":"Local","远端":"Remote","打开教室":"Open room",
+	"查找主机":"Find hosts","正在查找主机…":"Searching for hosts…","切换到":"Show",
+	"当前教室":"This room","关闭教室":"Close room","退出全部":"Quit all",
+	"未发现已配对主机":"No paired hosts found","无法保存教室设置":"Could not save room settings",
+	"重连中":"Reconnecting","未打开":"Closed","当前来源":"Room source",
+	"各教室独立停靠，关闭后保留设置。":"Each room docks separately and keeps its settings when closed.",
+
 	"语言":"Language","缩放":"Zoom","停靠位置":"Dock position",
 	"运行帧率":"Frame rate","跟随显示器刷新率":"Match display refresh rate",
 	"拖动时临时提升至 60 FPS，松手后恢复。":"Temporarily targets 60 FPS while dragging.",

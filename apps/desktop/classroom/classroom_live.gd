@@ -97,27 +97,30 @@ func grow(study, count: int) -> void:
 		bubbles.append(icon)
 
 func setup_label(study,args) -> void:
-	Ui.locale = "zh" if replay or not feed.fixture.is_empty() else Ui.resolve(null,OS.get_locale_language())
+	if not study.manager:
+		Ui.locale = "zh" if replay or not feed.fixture.is_empty() else Ui.resolve(null,OS.get_locale_language())
 	if args.has("--projects"):
 		study.overlay.project_view = true
 		projects = preload("res://classroom/project_rows.gd").new()
-		projects.setup(study.root,label.heading.get_theme_font("font"),"" if replay or audit or demo else "user://orca-appearance.cfg")
-		if not replay:
+		projects.setup(study.root,label.heading.get_theme_font("font"),"" if replay or audit or demo else study.room_path)
+		if not replay and not study.manager:
 			Ui.locale = Ui.resolve(projects.settings.get_value("classroom","language",""),OS.get_locale_language())
+		controls = preload("res://classroom/classroom_controls.gd").new()
+		if study.manager:
+			study.manager.configure(study,self)
 		var saved = projects.settings.get_value("classroom","height",180)
 		if saved is int:
 			study.overlay.logical_height = clampi(saved,90,320)
 		study.overlay.restore_dock(projects.settings.get_value("classroom","dock",{}),args.has("--monitor"))
 		study.overlay.set_fps(projects.settings.get_value("classroom","fps",30))
 		projects.minimized = projects.settings.get_value("classroom","minimized",false) == true
-		controls = preload("res://classroom/classroom_controls.gd").new()
 		feed.restore(projects.settings)
 		attention.load_source(feed.source,projects.settings)
 		label.action.connect(local_action.bind(study))
 		controls.summaries = projects.settings.get_value("classroom","hover_excerpts",true) == true
 		controls.privacy = projects.settings.get_value("classroom","privacy",false) == true
 		controls.feed = feed
-		if not replay and not demo and not audit and not args.has("--orca-integration"):
+		if not study.manager and not replay and not demo and not audit and not args.has("--orca-integration"):
 			controls.updates.setup(projects,feed.node_path)
 		var tab = projects.settings.get_value("classroom","settings_tab",1)
 		controls.tab = tab if tab is int and tab in [0,1,2,3] else 1
@@ -178,14 +181,25 @@ func change_source(study, id: String, folders = null) -> void:
 	if not saved:
 		save_warning()
 
-func folder_chosen(ok: bool, paths: PackedStringArray, _filter: int, study, epoch: int) -> void:
-	if not ok or paths.is_empty() or epoch != feed.generation:
+func set_folders(study, selected, folders: Array) -> void:
+	if study.manager:
+		if not study.manager.save_folders(selected.source,folders):
+			save_warning()
+	else:
+		change_source(study,selected.source,folders)
+
+func folder_chosen(ok: bool, paths: PackedStringArray, _filter: int, study, epoch: int, selected = null) -> void:
+	if selected == null:
+		selected = feed
+	if not ok or paths.is_empty() or not is_instance_valid(controls) or controls.source_private():
+		return
+	if selected != controls.selected_feed() or epoch != selected.generation:
 		return
 	var path := paths[0].simplify_path()
-	var exists := feed.folders.any(func(item): return item == path if OS.get_name() == "Linux" else item.nocasecmp_to(path) == 0)
+	var exists: bool = selected.folders.any(func(item): return item == path if OS.get_name() == "Linux" else item.nocasecmp_to(path) == 0)
 	if not exists:
-		change_source(study,feed.source,feed.folders+[path])
-		controls.folder_index = feed.folders.size()-1
+		set_folders(study,selected,selected.folders+[path])
+		controls.folder_index = maxi(0,selected.folders.size()-1)
 
 func save_dock(overlay) -> void:
 	if not projects.save_preference("dock",overlay.preferred):
@@ -212,6 +226,9 @@ func control_action(key: String,study) -> void:
 	if audit or close_from > 0.:
 		return
 	if controls.privacy and key in ["summaries","questions","folder_add","folder_next","folder_remove","location"]:
+		return
+	if key.begins_with("room/") and study.manager:
+		controls.room_action(key)
 		return
 	if key.begins_with("fps/"):
 		study.overlay.set_fps(int(key.get_slice("/",1)))
@@ -252,34 +269,40 @@ func control_action(key: String,study) -> void:
 			controls.hint.text = url
 		return
 	if key.begins_with("update_"):
-		if not controls.updates.control(key,projects):
+		if not controls.updates.control(key,study.manager if study.manager else projects):
 			save_warning()
 		return
-	if not demo and key in ["location","download","recheck"]:
-		if key == "location" and not feed.location().is_empty():
-			OS.shell_show_in_file_manager(feed.location())
-		elif key == "download" and not feed.download().is_empty():
-			OS.shell_open(feed.download())
-		elif key == "recheck":
-			feed.recheck()
+	var target_feed = controls.selected_feed()
+	if controls.source_private() and (key.begins_with("folder_") or key == "location"):
 		return
-	if key.begins_with("source/") and not demo:
+	if not demo and key in ["location","download","recheck"]:
+		if key == "location" and not target_feed.location().is_empty():
+			OS.shell_show_in_file_manager(target_feed.location())
+		elif key == "download" and not target_feed.download().is_empty():
+			OS.shell_open(target_feed.download())
+		elif key == "recheck":
+			if study.manager:
+				study.manager.inspect_source(target_feed.source)
+			else:
+				target_feed.recheck()
+		return
+	if key.begins_with("source/") and not demo and not study.manager:
 		var id := key.get_slice("/",1)
-		if feed.source != id:
+		if target_feed.source != id:
 			change_source(study,id)
 			controls.folder_index = 0
 		return
-	if key.begins_with("folder_") and not demo and feed.spec().get("folders",false):
+	if key.begins_with("folder_") and not demo and target_feed.spec().get("folders",false):
 		if key == "folder_add":
 			DisplayServer.file_dialog_show(Ui.text("添加项目目录"),"","",false,
-				DisplayServer.FILE_DIALOG_MODE_OPEN_DIR,[],folder_chosen.bind(study,feed.generation))
-		elif not feed.folders.is_empty():
-			var list := feed.folders.duplicate()
+				DisplayServer.FILE_DIALOG_MODE_OPEN_DIR,[],folder_chosen.bind(study,target_feed.generation,target_feed))
+		elif not target_feed.folders.is_empty():
+			var list: Array = target_feed.folders.duplicate()
 			controls.folder_index %= list.size()
 			if key == "folder_remove":
 				list.remove_at(controls.folder_index)
 				controls.folder_index = 0
-				change_source(study,feed.source,list)
+				set_folders(study,target_feed,list)
 			else:
 				controls.folder_index = (controls.folder_index+1)%list.size()
 		return
@@ -291,6 +314,7 @@ func control_action(key: String,study) -> void:
 		if scope:
 			controls.agent = key == "scope/1"
 		controls.tab = tab
+		controls.source_details = ""
 		projects.settings.set_value("classroom","appearance_expanded",controls.expanded)
 		projects.settings.set_value("classroom","agent_tab",controls.agent)
 		if not projects.save_preference("settings_tab",tab):
@@ -317,7 +341,7 @@ func control_action(key: String,study) -> void:
 			projects.last_size = Vector2i.ZERO
 			if demo:
 				demo.refresh(study,self)
-			if not projects.save_preference("language",Ui.locale):
+			if not (study.manager if study.manager else projects).save_preference("language",Ui.locale):
 				save_warning()
 		"gear","close":
 			if controls.panel.visible:
@@ -408,7 +432,9 @@ func remember_frame(study) -> void:
 
 func shutdown() -> void:
 	if is_instance_valid(controls):
-		controls.updates.shutdown()
+		if not controls.rooms:
+			controls.updates.shutdown()
+		controls.rooms = null
 	feed.shutdown()
 
 func cell_at(index: int) -> Vector2i:
@@ -603,7 +629,7 @@ func refresh_attention(study) -> void:
 		arrange(study)
 
 func local_action(id: String, token: String, key: String, study) -> void:
-	if not online or id != label.seat_id or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
+	if not online or feed.stale or id != label.seat_id or not feed.pending_focus.is_empty() or not feed.pending_answer.is_empty():
 		return
 	if controls.privacy:
 		return
@@ -865,7 +891,15 @@ func poll(study, now: int) -> void:
 	if result.has("seats"):
 		accept(study,result.seats)
 		checks += 1
+	elif result.has("stale"):
+		for row in rows:
+			row.stale = true
+			row.canFocus = false
+			for field in ["prompt","artifacts","hint"]:
+				row.erase(field)
 	elif result.has("failure"):
+		if not feed.scope.is_empty():
+			label.clear_content()
 		attention.disconnect_source()
 		preview_id = ""
 		online = false
@@ -926,7 +960,7 @@ func tick(study, dt: float) -> void:
 		poll(study,now)
 	var poll_time := Time.get_ticks_msec()-now
 	if projects:
-		if controls.updates.tick(projects,now):
+		if not study.manager and controls.updates.tick(projects,now):
 			study.quit()
 			return
 		projects.layout(study,online,controls.privacy)
@@ -1042,6 +1076,10 @@ func tick(study, dt: float) -> void:
 			header.agent = Ui.text("成员")+" %02d"%(projects.groups[seat.projectId].find(seat)+1)
 		elif controls and controls.summaries and seat.linked:
 			header.agent = seat.get("conversation",seat.agent)
+		if study.manager and not controls.privacy and feed.scope == "local":
+			text = Ui.text("本机")+" · "+text
+		if seat.get("stale",false) and not controls.privacy:
+			text = ("Reconnecting... " if Ui.locale == "en" else "重连中... ")+text
 		if not speaker.is_empty():
 			header.speaker = Ui.text(speaker)
 		if speaker == "AI 回复" and question_target == id and not id.is_empty() and seat.has("artifacts"):
@@ -1054,6 +1092,14 @@ func tick(study, dt: float) -> void:
 			header.multiline = seat.prompt.get("multiline",true)
 			if prompt_kind in ["follow","queue"] and seat.has("followKey"):
 				header.followKey = seat.followKey
+		# During a transient peer failure keep a visible draft bound to the
+		# same session. No submit action or old token survives the failure.
+		if seat.get("stale",false) and not id.is_empty() and id == label.seat_id and question_target == id and feed.questions and not controls.privacy and seat.has("followKey") and seat.followKey == label.header.get("followKey"):
+			header.followKey = seat.followKey
+			header.kind = label.header.get("kind","")
+			header.entry = true
+			header.stale = true
+			header.multiline = label.header.get("multiline",true)
 		if seat.mode == "wait" and id in attention.queue:
 			header.navigation = true
 			header.count = "%d/%d"%[attention.queue.find(id)+1,attention.queue.size()]

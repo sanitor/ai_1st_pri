@@ -59,8 +59,8 @@ func run(study,live,path: String) -> void:
 	var sign = projects.signs[1]
 	assert(sign.desk is MeshInstance3D and sign.caption.font == live.label.heading.get_theme_font("font"))
 	assert(sign.desk.get_instance_shader_parameter("nameplate").x > 1.)
-	assert(live.controls.sign.find_children("*","MeshInstance3D",true,false).size() == 1)
-	var wood: Image = live.controls.sign.get_texture().get_image()
+	var wood: Image = live.controls.sign.get_image()
+	assert(wood.get_size() == Vector2i(440,136))
 	assert(wood.get_pixel(0,0).a < .1 and wood.get_pixel(172,68).a > .9)
 	assert(absf(wood.get_pixel(80,68).b - wood.get_pixel(275,68).b) < .08)
 	assert(live.label.paper.content_margin_top == live.label.paper.content_margin_left)

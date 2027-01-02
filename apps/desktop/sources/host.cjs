@@ -43,6 +43,11 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
   let warning = ''
   const checkVersion = actual => { warning = versionWarning(actual,spec.version) }
   const options = {...overrides,folders:spec.folders ? input.folders : []}
+  if (input.source==='orca' && Object.hasOwn(input,'orcaScope')) {
+    if (typeof input.orcaScope!=='string' || (input.orcaScope!=='local' && !/^[a-f0-9]{64}$/.test(input.orcaScope)))
+      throw Error('Invalid Orca host')
+    options.orcaPoll={scope:input.orcaScope}
+  }
   const source = create({spec,options,signal,checkVersion})
   try {
     const questions = spec.actions?.length > 0 && typeof source.answer === "function" && input.terminalQuestions===true &&
@@ -74,7 +79,9 @@ async function dispatch(input, signal = new AbortController().signal, overrides=
       return view
     })
     if (new Set(seats.map(s=>s.id)).size !== seats.length) throw Error('Duplicate session')
-    return {ok:true,seats,warning}
+    const reply={ok:true,seats,warning}
+    if (options.orcaPoll) reply.orcaPoll=options.orcaPoll
+    return reply
   } finally {
     await source.close?.()
   }
@@ -89,6 +96,7 @@ function failure(error) {
 async function handle(input,signal = new AbortController().signal) {
   plugin(input.source)
   const {installation,options} = await require('./install.cjs').inspect(input.source,signal,input.lookup)
+  if (input.inspectOnly===true) return {ok:true,installation}
   const reply = await dispatch(input,signal,options).catch(failure)
   return {...reply,installation}
 }

@@ -4,7 +4,7 @@
 
 ## English
 
-Choose one source in **Settings → Source**. These are the versions we tested, not minimum requirements. An action appears only when the client exposes enough information to identify its target. Disable Privacy mode and enable excerpts and bubble actions to reply.
+Open a room in **Settings → Source**. These are the versions we tested, not minimum requirements. An action appears only when the client exposes enough information to identify its target. Disable Privacy mode and enable excerpts and bubble actions to reply.
 
 | Source | Read and navigate | Answer or follow up |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The desktop runs on Apple Silicon, Windows x64 and Ubuntu x64. The interactive c
 
 ## 中文
 
-在「设置 → 来源」选择一个应用。表中列出实测版本，最低兼容版本尚未确定。客户端能确认目标时才会显示操作。想在气泡里答题，需要关闭隐私模式并开启摘录与气泡操作。
+在「设置 → 来源」打开应用对应的教室。表中列出实测版本，最低兼容版本尚未确定。客户端能确认目标时才会显示操作。想在气泡里答题，需要关闭隐私模式并开启摘录与气泡操作。
 
 | 来源 | 查看和定位 | 气泡里能处理的事 |
 | --- | --- | --- |
